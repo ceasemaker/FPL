@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Crest } from "../components/match/icons";
 import {
-  bestLineup, CHIP_NAMES, chipOptions, gamesIn, HIT, lineupAt, MAX_PER_CLUB, money, projected, sheetPoints, squadAt, summarise,
+  bestLineup, CHIP_NAMES, chipOptions, gamesIn, HIT, lineupAt, MAX_PER_CLUB, money, projected, sheetPoints, squadAt, summarise, tidyPlan, withTransfer,
   type ChipKey, type Lineup, type Plan, type PlannerData, type PlannerPlayer, type Transfer, type WeekSummary,
 } from "../components/planner/planModel";
 import { PlannerPitch } from "../components/planner/PlannerPitch";
@@ -41,6 +41,14 @@ function readPlans(id: number): Stored {
   return { active: "A", plans: { A: { name: "Plan A", transfers: [] } } };
 }
 
+/** Every plan fitted to the squad FPL has now (see tidyPlan). */
+const tidyStored = (data: PlannerData, s: Stored): Stored => ({
+  active: s.active,
+  plans: Object.fromEntries(Object.entries(s.plans ?? {}).filter(([, p]) => p).map(([k, p]) => [k, tidyPlan(data, { ...p, transfers: p.transfers ?? [] })])),
+});
+const pushSync = (code: string, managerId: number, plans: Stored) =>
+  fetch(`/api/planner/sync/${code}/`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ managerId, plans }) }).catch(() => undefined);
+
 export function PlannerPage() {
   const [params, setParams] = useSearchParams();
   const initialId = params.get("manager") ?? safeGet("fpl_manager_id") ?? "";
@@ -74,7 +82,16 @@ export function PlannerPage() {
       })
       .then((d) => {
         if (!alive) return;
-        setData(d); setStored(readPlans(d.managerId)); setGw(d.nextGameweek); setSelling(null);
+        // Saved plans can be weeks old: drop what no longer fits FPL's squad, and save the result.
+        const saved = readPlans(d.managerId);
+        const tidy = tidyStored(d, saved);
+        if (!tidy.plans[tidy.active]) tidy.plans[tidy.active] = { name: `Plan ${tidy.active}`, transfers: [], from: d.nextGameweek };
+        if (JSON.stringify(tidy) !== JSON.stringify(saved)) {
+          safeSet(storeKey(d.managerId), JSON.stringify(tidy));
+          const code = safeGet(SYNC_KEY);
+          if (code) pushSync(code, d.managerId, tidy);
+        }
+        setData(d); setStored(tidy); setGw(d.nextGameweek); setSelling(null);
         safeSet("fpl_manager_id", String(d.managerId));
         track("Planner Team Imported");
       })
@@ -85,15 +102,14 @@ export function PlannerPage() {
 
   // Push saved plans to the sync code a moment after each change.
   const pushTimer = useRef<number | null>(null);
-  const persist = (next: Stored) => {
+  const persist = (raw: Stored) => {
     if (!data) return;
+    const next = tidyStored(data, raw);
     setStored(next);
     safeSet(storeKey(data.managerId), JSON.stringify(next));
     if (syncCode) {
       if (pushTimer.current) window.clearTimeout(pushTimer.current);
-      pushTimer.current = window.setTimeout(() => {
-        fetch(`/api/planner/sync/${syncCode}/`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ managerId: data.managerId, plans: next }) }).catch(() => undefined);
-      }, 800);
+      pushTimer.current = window.setTimeout(() => { pushSync(syncCode, data.managerId, next); }, 800);
     }
   };
 
@@ -114,6 +130,16 @@ export function PlannerPage() {
     if (!stored) return;
     persist({ active: name, plans: { ...stored.plans, [name]: stored.plans[name] ?? { name: `Plan ${name}`, transfers: [] } } });
   };
+  const planUsed = (p?: Plan) => !!p && (p.transfers.length > 0 || Object.keys(p.chips ?? {}).length > 0 || Object.keys(p.lineups ?? {}).length > 0
+    || p.freeTransfers != null || p.bank != null);
+  // Back to FPL's squad as it is now: no transfers, chips, team sheets or corrections.
+  const resetPlan = () => {
+    if (!stored || !plan || !data) return;
+    if (!window.confirm(`Reset ${plan.name}? Its transfers, chips and team sheets will be cleared.`)) return;
+    persist({ ...stored, plans: { ...stored.plans, [stored.active]: { name: plan.name, transfers: [], from: data.nextGameweek } } });
+    setSelling(null);
+    track("Plan Reset");
+  };
   const freeSlot = stored ? PLAN_NAMES.find((n) => n !== stored.active && (!stored.plans[n] || (!stored.plans[n].transfers.length && !Object.keys(stored.plans[n].chips ?? {}).length))) : undefined;
   const copyPlan = () => {
     if (!stored || !plan || !freeSlot) return;
@@ -124,7 +150,8 @@ export function PlannerPage() {
     if (!data || !plan || gw == null) return;
     const holding = squadAt(data, plan, gw).find((h) => h.id === outId);
     if (!holding) return;
-    savePlan({ ...plan, transfers: [...plan.transfers, { gw, out: outId, in: inPlayer.id, sell: holding.selling, buy: inPlayer.price }] });
+    // Netted like FPL: buying back a player sold this week cancels that transfer rather than adding one.
+    savePlan(withTransfer(plan, { gw, out: outId, in: inPlayer.id, sell: holding.selling, buy: inPlayer.price }));
     setSelling(null);
     track("Transfer Planned");
   };
@@ -202,6 +229,7 @@ export function PlannerPage() {
             ))}
           </div>
           <button type="button" className="aero-button pl-ghost" onClick={copyPlan} disabled={!freeSlot}>Copy to a new plan</button>
+          <button type="button" className="aero-button pl-ghost" onClick={resetPlan} disabled={!planUsed(plan)} title="Clear this plan's transfers, chips and team sheets">Reset plan</button>
           <button type="button" className={`aero-button pl-ghost${syncCode ? " on" : ""}`} aria-pressed={panel === "sync"} onClick={() => setPanel(panel === "sync" ? null : "sync")}>{syncCode ? "Synced" : "Sync to another device"}</button>
         </div>
       </header>
