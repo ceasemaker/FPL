@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Crest } from "../components/match/icons";
 import {
-  bestLineup, CHIP_NAMES, chipOptions, gamesIn, HIT, lineupAt, MAX_PER_CLUB, money, projected, sheetPoints, squadAt, summarise, tidyPlan, withTransfer,
+  bestLineup, CHIP_NAMES, chipOptions, clashes, gamesIn, HIT, lineupAt, MAX_PER_CLUB, money, projected, sheetPoints, squadAt, summarise, tidyPlan, withTransfer,
   type ChipKey, type Lineup, type Plan, type PlannerData, type PlannerPlayer, type Transfer, type WeekSummary,
 } from "../components/planner/planModel";
 import { PlannerPitch } from "../components/planner/PlannerPitch";
@@ -28,6 +28,7 @@ const ORDER: Record<string, number> = { GKP: 0, DEF: 1, MID: 2, FWD: 3 };
 const POS_WORD: Record<string, string> = { GKP: "Goalkeepers", DEF: "Defenders", MID: "Midfielders", FWD: "Forwards" };
 const storeKey = (id: number) => `aerofpl_planner_v1_${id}`;
 const VIEW_KEY = "aerofpl_planner_view";
+const CLASH_KEY = "aerofpl_planner_clashes";
 interface Stored { active: string; plans: Record<string, Plan> }
 
 const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -63,6 +64,8 @@ export function PlannerPage() {
   const [syncCode, setSyncCode] = useState<string | null>(safeGet(SYNC_KEY));
   const [panel, setPanel] = useState<"sync" | null>(null);
   const [view, setView] = useState<"pitch" | "list">(safeGet(VIEW_KEY) === "list" ? "list" : "pitch");
+  // Squad players facing each other: shown unless the manager hides it.
+  const [showClashes, setShowClashes] = useState(safeGet(CLASH_KEY) !== "off");
   const prices = usePriceChanges();
 
   useEffect(() => { document.title = "Transfer planner · AeroFPL"; }, []);
@@ -296,6 +299,9 @@ export function PlannerPage() {
               ))}
             </div>
           ))}
+          <ClashLine show={showClashes} gw={gw} byId={byId} bench={new Set(thisXI?.sheet.bench ?? [])}
+            games={clashes(data, squad.map((h) => h.id), byId, gw)}
+            onToggle={(on) => { setShowClashes(on); safeSet(CLASH_KEY, on ? null : "off"); track("Clashes Toggled", { on }); }} />
           {record && (
             <p className="pl-record">Projected points come from the AeroFPL forecast. Tested on {record.playerWeeks.toLocaleString()} player-weeks across {record.seasons.join(", ")}, it was off by {record.modelError.toFixed(2)} points a week on average, against {record.formError.toFixed(2)} for a guess from form alone. It is a guide, not a promise.{data.projections.fplOnly.length ? " Players it has no history for show FPL's own expected points for the next gameweek only." : ""}{view === "list" ? " Faded rows are your bench." : " Tap a player to substitute, sell or give the armband."}</p>
           )}
@@ -411,6 +417,27 @@ function FixtureStrip({ data, team, from, count, gw }: { data: PlannerData; team
         );
       })}
     </span>
+  );
+}
+
+const listWords = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+// Squad players on opposite sides of a game this gameweek, in words. On by default.
+function ClashLine({ show, gw, games, byId, bench, onToggle }: {
+  show: boolean; gw: number; games: ReturnType<typeof clashes>; byId: Map<number, PlannerPlayer>; bench: Set<number>; onToggle: (on: boolean) => void;
+}) {
+  if (!show) return <p className="pl-clash off"><button type="button" className="pl-link" onClick={() => onToggle(true)}>Show players facing each other</button></p>;
+  const names = (ids: number[]) => listWords(ids.map((id) => `${byId.get(id)?.name ?? ""}${bench.has(id) ? " (bench)" : ""}`));
+  return (
+    <div className="pl-clash" role="status">
+      {games.length === 0 ? <p>None of your players face each other in GW{gw}.</p> : (
+        <>
+          <p><b>Facing each other in GW{gw}</b></p>
+          <ul>{games.map((g, i) => <li key={i}><b>{g.home} v {g.away}:</b> {names(g.homePlayers)} against {names(g.awayPlayers)}</li>)}</ul>
+        </>
+      )}
+      <button type="button" className="pl-link" onClick={() => onToggle(false)}>Hide</button>
+    </div>
   );
 }
 

@@ -151,6 +151,11 @@
 .pl-cap { font-size: var(--fs-caption); font-weight: 600; width: 16px; height: 16px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--aero-text); color: var(--aero-bg); }
 .pl-rot { color: var(--aero-text-muted); }
 .pl-rot.risky { color: var(--aero-warn); font-weight: 600; }
+.pl-clash { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 12px 20px 0; font-size: var(--fs-footnote); line-height: 1.4; color: var(--aero-text-muted); }
+.pl-clash p, .pl-clash ul { margin: 0; }
+.pl-clash ul { flex-basis: 100%; order: 1; padding-left: 18px; }
+.pl-clash b { color: var(--aero-text); font-weight: 600; }
+.pl-clash .pl-link { font-size: inherit; color: var(--aero-text-muted); }
 .pl-record { margin: 12px 20px 8px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--aero-text-muted); max-width: 80ch; }
 .pl-weeks button small.xp { color: var(--aero-text-dim); font-weight: 400; }
 .pl-weeks button small.bd { color: var(--aero-warn); }
