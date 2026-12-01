@@ -164,6 +164,27 @@ export function bestXI(data: PlannerData, ids: number[], byId: Map<number, Plann
     points: xi.reduce((s, r) => s + r.pts, 0), captainPts: captain?.pts ?? 0, benchPts: bench.reduce((s, r) => s + r.pts, 0) };
 }
 
+/** Two of the squad's clubs meeting in a gameweek, with the squad's players on each side (home side first). */
+export interface Clash { home: string; away: string; homePlayers: number[]; awayPlayers: number[] }
+
+/** Every league game in gameweek ``gw`` where squad players line up against each other. */
+export function clashes(data: PlannerData, ids: number[], byId: Map<number, PlannerPlayer>, gw: number): Clash[] {
+  const byClub = new Map<string, number[]>();
+  for (const id of ids) {
+    const club = byId.get(id)?.team;
+    if (club) byClub.set(club, [...(byClub.get(club) ?? []), id]);
+  }
+  const out: Clash[] = [];
+  for (const [club, players] of byClub) {
+    for (const f of data.fixtures[club]?.[String(gw)]?.fixtures ?? []) {
+      const rivals = byClub.get(f.oppCode);
+      if (!f.home || !rivals) continue; // each game once, from the home side
+      out.push({ home: byId.get(players[0])!.teamShort, away: f.opp, homePlayers: players, awayPlayers: rivals });
+    }
+  }
+  return out;
+}
+
 /** League games per club in a gameweek: 0 is a blank, 2 a double. */
 export const gamesIn = (data: PlannerData, team: string, gw: number) => data.fixtures[team]?.[String(gw)]?.fixtures.length ?? 0;
 

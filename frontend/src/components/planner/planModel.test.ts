@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { legalXI, lineupAt, sheetPoints, summarise, swapPlayers, tidyPlan, withTransfer, type Plan, type PlannerData, type PlannerPlayer } from "./planModel.ts";
+import { clashes, legalXI, lineupAt, sheetPoints, summarise, swapPlayers, tidyPlan, withTransfer, type Plan, type PlannerData, type PlannerPlayer } from "./planModel.ts";
 
 // A 15-man squad: ids 1-2 GKP, 3-7 DEF, 8-12 MID, 13-15 FWD, plus a spare defender (16) to buy.
 const POS: Record<number, PlannerPlayer["position"]> = {};
@@ -118,4 +118,16 @@ test("old plans lose past weeks, moves that no longer fit and stale corrections"
   assert.equal(tidy.from, 9);
   assert.equal(tidyPlan(weekData, { ...tidy, freeTransfers: 2 }).freeTransfers, 2, "this week's correction stays");
   assert.equal(lineupAt(weekData, tidy, 9, byId).captain, 13, "back to FPL's own captain");
+});
+
+// ------------------------------------------------------------------ players facing each other
+
+test("squad players on opposite sides of a game are listed once, home side first", () => {
+  const club = (id: number) => (id <= 3 ? "A" : id <= 5 ? "B" : "C");
+  const clubIds = new Map([...byId].map(([id, p]) => [id, { ...p, team: club(id), teamShort: club(id) + "AA" }]));
+  const fx = (opp: string, home: boolean) => ({ fixtures: [{ opp: opp + "AA", oppCode: opp, home, difficulty: 3 }], before: [] });
+  const games = { ...data, fixtures: { A: { "9": fx("B", false) }, B: { "9": fx("A", true) }, C: { "9": fx("D", true) } } } as unknown as PlannerData;
+  assert.deepEqual(clashes(games, [1, 2, 3, 4, 5, 6], clubIds, 9), [{ home: "BAA", away: "AAA", homePlayers: [4, 5], awayPlayers: [1, 2, 3] }]);
+  assert.deepEqual(clashes(games, [1, 6], clubIds, 9), [], "C's opponent has nobody in the squad");
+  assert.deepEqual(clashes(games, [1, 4], clubIds, 10), [], "no game that week");
 });
