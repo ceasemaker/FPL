@@ -32,6 +32,8 @@ export interface Plan {
   name: string; transfers: Transfer[]; bank?: number; freeTransfers?: number; chips?: Record<string, ChipKey>;
   /** Team sheets the manager set, by gameweek. Later weeks carry the latest one forward, like FPL. */
   lineups?: Record<string, Lineup>;
+  /** The gameweek the plan was last checked against FPL's squad; overrides from older weeks are dropped. */
+  from?: number;
 }
 export const CHIP_NAMES: Record<ChipKey, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
 const chipAt = (plan: Plan, gw: number) => plan.chips?.[String(gw)];
@@ -51,6 +53,49 @@ export function squadAt(data: PlannerData, plan: Plan, gw: number): Holding[] {
     squad = squad.map((h) => (h.id === t.out ? { id: t.in, purchase: t.buy, selling: t.buy } : h));
   }
   return squad;
+}
+
+/**
+ * Add a transfer the way FPL counts it: changes within one gameweek are netted.
+ * Selling a player bought earlier that week replaces that transfer, and buying
+ * back a player sold that week cancels it, so neither costs a second transfer.
+ */
+export function withTransfer(plan: Plan, t: Transfer): Plan {
+  let move = { ...t };
+  let rest = plan.transfers;
+  const boughtThisWeek = rest.find((x) => x.gw === t.gw && x.in === move.out);
+  if (boughtThisWeek) {
+    move = { ...move, out: boughtThisWeek.out, sell: boughtThisWeek.sell };
+    rest = rest.filter((x) => x !== boughtThisWeek);
+  }
+  const soldThisWeek = rest.find((x) => x.gw === t.gw && x.out === move.in);
+  if (soldThisWeek) {
+    move = { ...move, in: soldThisWeek.in, buy: soldThisWeek.buy };
+    rest = rest.filter((x) => x !== soldThisWeek);
+  }
+  return { ...plan, transfers: move.out === move.in ? rest : [...rest, move] };
+}
+
+/**
+ * Fit a saved plan to the squad FPL has now: drop transfers, chips and team sheets
+ * for gameweeks that have gone, transfers that no longer apply (the player going out
+ * has left, or the one coming in is already there), and a bank or free-transfer
+ * correction made in an earlier week. Repeated buys and sells in one week are netted.
+ */
+export function tidyPlan(data: PlannerData, plan: Plan): Plan {
+  const next = data.nextGameweek;
+  const upcoming = <T,>(rec?: Record<string, T>) =>
+    rec ? Object.fromEntries(Object.entries(rec).filter(([g]) => Number(g) >= next)) : undefined;
+  const { bank, freeTransfers, ...rest } = plan;
+  let out: Plan = { ...rest, ...(plan.from === next ? { bank, freeTransfers } : {}), from: next, transfers: [],
+    chips: upcoming(plan.chips), lineups: upcoming(plan.lineups) };
+  const ordered = plan.transfers.filter((t) => t.gw >= next).sort((a, b) => a.gw - b.gw);
+  for (const t of ordered) {
+    const squad = squadAt(data, out, t.gw);
+    if (!squad.some((h) => h.id === t.out) || squad.some((h) => h.id === t.in)) continue;
+    out = withTransfer(out, t);
+  }
+  return out;
 }
 
 export interface WeekSummary {
