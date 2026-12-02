@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { projected, swapPlayers, type ChipKey, type Lineup, type PlannerData, type PlannerPlayer } from "./planModel";
+import { projected, swapPlayers, type ChipKey, type Clash, type Lineup, type PlannerData, type PlannerPlayer } from "./planModel";
 import "./PlannerPitch.css";
 
 // The planner's squad on a pitch, laid out like FPL's Pick Team: the XI in
@@ -9,6 +9,10 @@ import "./PlannerPitch.css";
 
 const SHIRT = "https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_";
 const ROWS = ["GKP", "DEF", "MID", "FWD"] as const;
+// One colour per game, so two games' lines can be told apart.
+const CLASH_COLOURS = ["var(--aero-lime)", "var(--aero-info)", "var(--aero-warn)", "var(--aero-cup)"];
+
+interface Seg { x1: number; y1: number; x2: number; y2: number; colour: string; title: string }
 
 interface Props {
   data: PlannerData;
@@ -20,12 +24,46 @@ interface Props {
   selling: number | null;
   onChange: (sheet: Lineup) => void;
   onSell: (id: number) => void;
+  // Games where squad players face each other; each pair is joined by a line.
+  clashes?: Clash[];
 }
 
-export function PlannerPitch({ data, gw, sheet, byId, chip, newIds, selling, onChange, onSell }: Props) {
+export function PlannerPitch({ data, gw, sheet, byId, chip, newIds, selling, onChange, onSell, clashes = [] }: Props) {
   const [menu, setMenu] = useState<number | null>(null);
   const [subbing, setSubbing] = useState<number | null>(null);
+  const [segs, setSegs] = useState<Seg[]>([]);
   const root = useRef<HTMLDivElement>(null);
+
+  // Lines between opponents: measured from where the shirts actually sit, and
+  // measured again whenever the pitch changes size.
+  const clashKey = JSON.stringify(clashes);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      const at = (id: number) => {
+        const shirt = el.querySelector(`[data-pid="${id}"] .pp-shirt`);
+        if (!shirt) return null;
+        const r = shirt.getBoundingClientRect();
+        return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2 };
+      };
+      const next: Seg[] = [];
+      clashes.forEach((g, i) => {
+        const colour = CLASH_COLOURS[i % CLASH_COLOURS.length];
+        for (const h of g.homePlayers) for (const a of g.awayPlayers) {
+          const p = at(h), q = at(a);
+          if (p && q) next.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, colour, title: `${g.home} v ${g.away}: ${byId.get(h)?.name} against ${byId.get(a)?.name}` });
+        }
+      });
+      setSegs(next);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clashKey, sheet, gw, subbing, byId]);
 
   // Escape or a tap outside the pitch closes the menu and cancels a substitution.
   useEffect(() => {
@@ -60,7 +98,7 @@ export function PlannerPitch({ data, gw, sheet, byId, chip, newIds, selling, onC
     const opp = fixtures.length ? fixtures.map((f) => `${f.opp} (${f.home ? "H" : "A"})`).join(", ") : "No game";
     const cls = ["pp-card", newIds.has(id) && "is-new", subbing === id && "subbing", target && "target", dimmed && "dimmed", selling === id && "selling"].filter(Boolean).join(" ");
     return (
-      <div className="pp-slot" key={id}>
+      <div className={`pp-slot${menu === id ? " open" : ""}`} key={id} data-pid={id}>
         {benchSlot && <span className="pp-bench-label">{benchSlot}</span>}
         <button type="button" className={cls} onClick={() => tap(id)} aria-haspopup="menu" aria-expanded={menu === id}
           aria-label={`${p.name}, ${p.teamShort}, ${opp}${pts != null ? `, ${pts.toFixed(1)} projected` : ""}${sheet.captain === id ? ", captain" : sheet.vice === id ? ", vice-captain" : ""}`}>
@@ -92,6 +130,18 @@ export function PlannerPitch({ data, gw, sheet, byId, chip, newIds, selling, onC
     <div className="pp" ref={root}>
       {subbing != null && (
         <p className="pp-hint" role="status">Choose who {byId.get(subbing)?.name} swaps with. <button type="button" onClick={() => setSubbing(null)}>Cancel</button></p>
+      )}
+      {segs.length > 0 && (
+        <svg className="pp-clash-lines" aria-hidden="true">
+          {segs.map((s, i) => (
+            <g key={i} style={{ color: s.colour }}>
+              <title>{s.title}</title>
+              <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} />
+              <circle cx={s.x1} cy={s.y1} r={4} />
+              <circle cx={s.x2} cy={s.y2} r={4} />
+            </g>
+          ))}
+        </svg>
       )}
       <div className="pp-pitch">
         <svg className="pp-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
