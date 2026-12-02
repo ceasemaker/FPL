@@ -213,6 +213,7 @@ export function PlannerPage() {
     return [w.gw, { sheet, available, mine, best, total: mine.total - w.cost }];
   }));
   const thisXI = xiByWeek.get(gw);
+  const clashGames = clashes(data, squad.map((h) => h.id), byId, gw);
   const newIds = new Set(plan.transfers.filter((t) => t.gw <= gw).map((t) => t.in));
   const record = data.projections.record;
 
@@ -285,7 +286,8 @@ export function PlannerPage() {
           </div>
           {view === "pitch" && thisXI && (
             <PlannerPitch data={data} gw={gw} sheet={thisXI.sheet} byId={byId} chip={week?.chip} newIds={newIds}
-              selling={selling} onChange={setSheet} onSell={(id) => setSelling(selling === id ? null : id)} />
+              selling={selling} onChange={setSheet} onSell={(id) => setSelling(selling === id ? null : id)}
+              clashes={showClashes ? clashGames : []} />
           )}
           {view === "list" && <span className="pl-fx-head pl-fx-head-list">{data.gameweeks.map((g) => <b key={g.gameweek} className={g.gameweek === gw ? "on" : ""}>GW{g.gameweek}</b>)}</span>}
           {view === "list" && (["GKP", "DEF", "MID", "FWD"] as const).map((pos) => (
@@ -300,7 +302,7 @@ export function PlannerPage() {
             </div>
           ))}
           <ClashLine show={showClashes} gw={gw} byId={byId} bench={new Set(thisXI?.sheet.bench ?? [])}
-            games={clashes(data, squad.map((h) => h.id), byId, gw)}
+            games={clashGames}
             onToggle={(on) => { setShowClashes(on); safeSet(CLASH_KEY, on ? null : "off"); track("Clashes Toggled", { on }); }} />
           {record && (
             <p className="pl-record">Projected points come from the AeroFPL forecast. Tested on {record.playerWeeks.toLocaleString()} player-weeks across {record.seasons.join(", ")}, it was off by {record.modelError.toFixed(2)} points a week on average, against {record.formError.toFixed(2)} for a guess from form alone. It is a guide, not a promise.{data.projections.fplOnly.length ? " Players it has no history for show FPL's own expected points for the next gameweek only." : ""}{view === "list" ? " Faded rows are your bench." : " Tap a player to substitute, sell or give the armband."}</p>
