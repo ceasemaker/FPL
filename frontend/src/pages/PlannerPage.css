@@ -286,6 +286,7 @@
 
 /* Squad header: the title and the Pitch / List switch. */
 .pl-squad-head .aero-segmented button { min-width: 64px; }
+.pl-squad-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .pl-squad-head { align-items: center; padding-bottom: 12px; }
 /* List view: the six-week fixture header sits over the fixture column. */
 .pl-fx-head-list { display: grid; justify-content: end; padding: 0 96px 0 20px; font-size: var(--fs-caption); color: var(--aero-text-muted); }
