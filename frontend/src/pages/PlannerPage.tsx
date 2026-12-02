@@ -29,6 +29,7 @@ const POS_WORD: Record<string, string> = { GKP: "Goalkeepers", DEF: "Defenders",
 const storeKey = (id: number) => `aerofpl_planner_v1_${id}`;
 const VIEW_KEY = "aerofpl_planner_view";
 const CLASH_KEY = "aerofpl_planner_clashes";
+const LINES_KEY = "aerofpl_planner_clash_lines";
 interface Stored { active: string; plans: Record<string, Plan> }
 
 const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -66,6 +67,7 @@ export function PlannerPage() {
   const [view, setView] = useState<"pitch" | "list">(safeGet(VIEW_KEY) === "list" ? "list" : "pitch");
   // Squad players facing each other: shown unless the manager hides it.
   const [showClashes, setShowClashes] = useState(safeGet(CLASH_KEY) !== "off");
+  const [showLines, setShowLines] = useState(safeGet(LINES_KEY) !== "off");
   const prices = usePriceChanges();
 
   useEffect(() => { document.title = "Transfer planner · AeroFPL"; }, []);
@@ -278,16 +280,26 @@ export function PlannerPage() {
         <section className="mp-sheet pl-squad" aria-label={`Squad for gameweek ${gw}`}>
           <div className="pl-squad-head">
             <h2>Your team for GW{gw}</h2>
-            <div className="aero-segmented" role="group" aria-label="Show the squad as">
-              {(["pitch", "list"] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); safeSet(VIEW_KEY, v); }}>{v === "pitch" ? "Pitch" : "List"}</button>
-              ))}
+            <div className="pl-squad-tools">
+              {view === "pitch" && clashGames.length > 0 && (
+                <div className="aero-segmented">
+                  <button type="button" title="Lines join your players who face each other this gameweek"
+                    onClick={() => { setShowLines(!showLines); safeSet(LINES_KEY, showLines ? "off" : null); track("Clash Lines Toggled", { on: !showLines }); }}>
+                    {showLines ? "Hide lines" : "Show lines"}
+                  </button>
+                </div>
+              )}
+              <div className="aero-segmented" role="group" aria-label="Show the squad as">
+                {(["pitch", "list"] as const).map((v) => (
+                  <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); safeSet(VIEW_KEY, v); }}>{v === "pitch" ? "Pitch" : "List"}</button>
+                ))}
+              </div>
             </div>
           </div>
           {view === "pitch" && thisXI && (
             <PlannerPitch data={data} gw={gw} sheet={thisXI.sheet} byId={byId} chip={week?.chip} newIds={newIds}
               selling={selling} onChange={setSheet} onSell={(id) => setSelling(selling === id ? null : id)}
-              clashes={showClashes ? clashGames : []} />
+              clashes={showLines ? clashGames : []} />
           )}
           {view === "list" && <span className="pl-fx-head pl-fx-head-list">{data.gameweeks.map((g) => <b key={g.gameweek} className={g.gameweek === gw ? "on" : ""}>GW{g.gameweek}</b>)}</span>}
           {view === "list" && (["GKP", "DEF", "MID", "FWD"] as const).map((pos) => (
