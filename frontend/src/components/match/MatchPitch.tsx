@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { EventIcon } from "./icons";
+import { PitchBrand } from "../PitchBrand";
 import type { MatchData, MinuteState, Slot, Timeline } from "./matchModel";
 
 // Who was on the pitch at the cursor minute, in each side's formation.
@@ -84,6 +85,7 @@ export function MatchPitch({ data, state, slotMap, timeline }: { data: MatchData
         })}
       </div>
       {portrait && <p className="mp-edge">{data.home.short} defending this end</p>}
+      <PitchBrand variant="strip" />
       <div className="mp-bench">
         {[data.home.id, data.away.id].map((team, side) => (
           <div key={team} className={side ? "away" : "home"}>

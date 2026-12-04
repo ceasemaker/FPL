@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { PitchBrand } from "./PitchBrand";
 import PlayerGameweekModal from "./PlayerGameweekModal";
 
 interface Player {
@@ -347,6 +348,7 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
 
       {/* Formation Display */}
       <div className="formation-pitch">
+        <PitchBrand />
         <div className="formation-row">
           {gkp.map((p) => renderPlayerCard(p, allPlayers.get(p.element)))}
         </div>

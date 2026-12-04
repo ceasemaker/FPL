@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import "./planner/PlannerPitch.css";
+import { PitchBrand } from "./PitchBrand";
 
 // A read-only FPL squad on the pitch: the XI in formation rows, the bench
 // underneath in substitution order. Same look as the planner's pitch.
@@ -47,6 +48,7 @@ export function SquadPitch<P extends SquadPlayer>({ squad, stat, describe }: Pro
           <path d="M1 99h98" />
           <path d="M38 99a12 9 0 0 1 24 0" />
         </svg>
+        <PitchBrand />
         {ROWS.map((pos) => (
           <div className="pp-row" key={pos}>{squad.xi.filter((id) => byId.get(id)?.position === pos).map((id) => card(id))}</div>
         ))}
