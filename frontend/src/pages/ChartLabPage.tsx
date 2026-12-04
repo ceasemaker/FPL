@@ -349,6 +349,11 @@ export function ChartLabPage() {
       ctx.fillStyle = colour.textMuted;
       ctx.font = "11px Inter, sans-serif";
       ctx.fillText(date, pad + 160, headH + sh + 24);
+      ctx.fillStyle = colour.lime;
+      ctx.font = "600 12px Inter, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText("aerofpl.net", sw + pad, headH + sh + 24);
+      ctx.textAlign = "left";
       canvas.toBlob((blob) => {
         if (!blob) return;
         const link = document.createElement("a");

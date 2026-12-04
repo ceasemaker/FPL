@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { projected, swapPlayers, type ChipKey, type Clash, type Lineup, type PlannerData, type PlannerPlayer } from "./planModel";
 import "./PlannerPitch.css";
+import { PitchBrand } from "../PitchBrand";
 
 // The planner's squad on a pitch, laid out like FPL's Pick Team: the XI in
 // formation rows, the bench underneath in substitution order. Tap a player for
@@ -152,6 +153,7 @@ export function PlannerPitch({ data, gw, sheet, byId, chip, newIds, selling, onC
           <path d="M1 99h98" />
           <path d="M38 99a12 9 0 0 1 24 0" />
         </svg>
+        <PitchBrand />
         {ROWS.map((pos) => (
           <div className="pp-row" key={pos}>{sheet.xi.filter((id) => byId.get(id)?.position === pos).map((id) => card(id))}</div>
         ))}
