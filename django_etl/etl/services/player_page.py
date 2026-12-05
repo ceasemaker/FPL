@@ -120,6 +120,9 @@ def _per90_pool(season: int, min_minutes: int) -> dict[int, dict[int, dict]]:
         if o.get("minutes"):
             om = o["minutes"]
             # A stat we don't have stays out of ``values``: no plausible 0.
+            # Minutes come from the first minutes key found (classic first), so a
+            # count found only in sdp is divided by classic minutes. Both cover
+            # the same league season, so the difference is small; accepted.
             for k in ("shots", "boxShots", "chances", "boxTouches", "carries", "recoveries", "saves"):
                 if o.get(k) is not None:
                     values[k] = o[k] / om * 90
@@ -144,9 +147,11 @@ def _compare(code: int, position: int, season: int) -> dict:
             # We don't have this number for him: say so rather than show 0.
             rows.append({"key": key, "label": label, "value": None, "pct": None, "decimals": dp})
             continue
-        if len(values) < 10:
-            continue
         mine = me[key]
+        if len(values) < 10:
+            # Too few to rank fairly: show his number, no percentile.
+            rows.append({"key": key, "label": label, "value": round(mine, dp), "pct": None, "decimals": dp})
+            continue
         below = sum(1 for v in values if (v > mine if key in LOWER_IS_BETTER else v < mine))
         rows.append({"key": key, "label": label, "value": round(mine, dp), "pct": round(below / (len(values) - 1) * 100) if len(values) > 1 else None,
                      "decimals": dp})

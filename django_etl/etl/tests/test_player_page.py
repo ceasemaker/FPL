@@ -74,3 +74,12 @@ class PlayerCompareTests(TestCase):
             source=PlayerSeasonStat.SOURCE_SDP, competition_id=PlMatch.PREMIER_LEAGUE, season=SEASON,
             opta_player_id="1011", name="P1011", stats={"timePlayed": MINUTES, "attempts_ibox": 1})
         self.assertEqual(self._rows(1011)["boxShots"]["value"], 11.0)
+
+    def test_too_few_peers_shows_the_value_without_a_percentile(self):
+        # Only the sdp-only forward and nobody else lacks box stats, so drop
+        # nine classic rows: three forwards keep box shots, too few to rank.
+        PlayerSeasonStat.objects.filter(source=PlayerSeasonStat.SOURCE_CLASSIC,
+                                        opta_player_id__in=[str(1000 + i) for i in range(1, 10)]).delete()
+        row = self._rows(1011)["boxShots"]
+        self.assertEqual(row["value"], 11.0)
+        self.assertIsNone(row["pct"])

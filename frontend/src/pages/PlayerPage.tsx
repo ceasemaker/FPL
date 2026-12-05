@@ -135,8 +135,10 @@ export function PlayerPage() {
               <div className="pp-crow" key={r.key}>
                 <span className="l">{r.label}</span>
                 <span className="v">{r.value.toFixed(r.decimals)}</span>
-                <span className="bar" role="img" aria-label={r.pct != null ? `Better than ${r.pct}% of ${data.compare.positionName}` : "Not ranked"}><i style={{ width: `${Math.max(2, r.pct ?? 0)}%` }} className={(r.pct ?? 0) >= 80 ? "top" : (r.pct ?? 0) < 25 ? "low" : ""} /></span>
-                <span className="p">{r.pct != null ? `better than ${r.pct}%` : ""}</span>
+                {r.pct != null ? (
+                  <span className="bar" role="img" aria-label={`Better than ${r.pct}% of ${data.compare.positionName}`}><i style={{ width: `${Math.max(2, r.pct)}%` }} className={r.pct >= 80 ? "top" : r.pct < 25 ? "low" : ""} /></span>
+                ) : <span className="bar" aria-hidden="true" />}
+                <span className="p">{r.pct != null ? `better than ${r.pct}%` : "too few to rank"}</span>
               </div>
             ))}
           </div>
