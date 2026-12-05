@@ -470,6 +470,12 @@
 [data-edition="pink"] .decision-page .replay-scorecard article:first-child,
 [data-edition="pink"] .decision-page .research-evidence-grid article:first-child,
 [data-edition="pink"] .decision-page .research-status:first-child { padding-left: 0; border-left: 0; }
+/* Between the two breakpoints these grids wrap to two columns, so each row's first figure starts flush. */
+@media (min-width: 735px) and (max-width: 1068px) {
+  [data-edition="pink"] .decision-page .decision-kpis article:nth-child(odd),
+  [data-edition="pink"] .decision-page .replay-scorecard article:nth-child(odd),
+  [data-edition="pink"] .decision-page .research-evidence-grid article:nth-child(odd) { padding-left: 0; border-left: 0; }
+}
 [data-edition="pink"] .decision-page .decision-kpis span,
 [data-edition="pink"] .decision-page .replay-scorecard span,
 [data-edition="pink"] .decision-page .research-evidence-grid span {
