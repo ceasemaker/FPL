@@ -1,0 +1,244 @@
+/* The Pink: Teams (/teams and /teams/:id). Values follow Design.md and
+ * .impeccable/mocks/the-pink/style.css. Scoped to the preview. */
+
+[data-edition="pink"] .tm-page { width: 100%; min-width: 0; box-sizing: border-box; color: var(--ink); }
+/* Low specificity (:where), so every class below wins over it. */
+[data-edition="pink"] :where(.tm-page) :where(p, dl, dd, ol, ul, h1, figure) { margin: 0; padding: 0; }
+[data-edition="pink"] :where(.tm-page) :where(ol, ul) { list-style: none; }
+
+[data-edition="pink"] .tm-crumbs { display: flex; align-items: center; gap: 6px; padding-top: 8px; font: 600 13px/1.4 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .tm-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
+[data-edition="pink"] .tm-status { padding: 28px 0; font: 500 18px/1.4 var(--text); }
+[data-edition="pink"] .tm-standfirst { max-width: 62ch; font: 500 clamp(19px, 1.7vw, 23px)/1.35 var(--text); text-wrap: pretty; }
+[data-edition="pink"] .tm-block { min-width: 0; padding-top: 22px; }
+/* Hidden screen-reader text inside a sideways-scrolling table is placed
+ * absolutely; keep it inside the scroller, not out past the page edge. */
+[data-edition="pink"] .tm-page .pink-scroll-x { position: relative; }
+[data-edition="pink"] .tm-inline-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--ink); }
+[data-edition="pink"] .tm-row-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; text-decoration: none; }
+[data-edition="pink"] .tm-row-link:hover { text-decoration: underline; }
+[data-edition="pink"] .tm-row-name { font-weight: 800; }
+[data-edition="pink"] .tm-pts { font-weight: 800; }
+
+/* Column heads that sort: the whole head is the button, at least 44px. */
+[data-edition="pink"] .tm-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-edition="pink"] .tm-sort:hover { text-decoration: underline; text-underline-offset: 3px; }
+[data-edition="pink"] .tm-arrow { flex: none; fill: currentColor; }
+[data-edition="pink"] th[aria-sort] .tm-sort { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* Keys under halftone drawings. */
+[data-edition="pink"] .tm-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font: 600 12px/1.4 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .tm-key span { display: inline-flex; align-items: center; gap: 6px; }
+[data-edition="pink"] .tm-key i { display: inline-block; width: 22px; height: 8px; border: var(--rule-single); }
+
+/* ------------------------------------------------------------ /teams */
+
+[data-edition="pink"] .tm-index-lead { padding: 18px 0 24px; border-bottom: var(--rule-single); }
+[data-edition="pink"] .tm-index-lead h1 { font: 900 clamp(54px, 9.4vw, 136px)/0.84 var(--banner); text-transform: uppercase; letter-spacing: -0.005em; text-wrap: balance; }
+[data-edition="pink"] .tm-index-lead .tm-standfirst { margin-top: 18px; }
+
+[data-edition="pink"] .tm-scroll:focus-visible { outline-offset: 0; }
+/* Separate borders, so the pinned cells keep their rules while they stick. */
+[data-edition="pink"] .tm-league { min-width: 1080px; border-collapse: separate; border-spacing: 0; }
+[data-edition="pink"] .tm-league thead th { padding-top: 0; padding-bottom: 0; white-space: nowrap; }
+[data-edition="pink"] .tm-league tbody td { vertical-align: middle; }
+[data-edition="pink"] .tm-pin { position: sticky; z-index: 1; background: var(--pink); }
+[data-edition="pink"] .tm-pin--pos { left: 0; width: 40px; min-width: 40px; box-sizing: border-box; }
+[data-edition="pink"] .tm-league tbody .tm-pin--pos { font: 800 17px/1 var(--table); }
+[data-edition="pink"] .tm-league .tm-pin--club { left: 40px; min-width: 150px; padding-top: 0; padding-bottom: 0; text-align: left; }
+[data-edition="pink"] .tm-club-link { display: flex; align-items: center; min-height: 44px; font: 800 17px/1.15 var(--text); text-decoration: none; }
+[data-edition="pink"] .tm-club-link:hover { text-decoration: underline; }
+[data-edition="pink"] .tm-league tbody tr:hover > * { background-color: var(--pink-pale); }
+[data-edition="pink"] .tm-league .tm-pts { font: 900 20px/1 var(--banner); }
+[data-edition="pink"] .tm-league .tm-form-h, [data-edition="pink"] .tm-league .tm-form-cell { text-align: left; padding-left: 20px; }
+[data-edition="pink"] .tm-form { display: inline-flex; gap: 3px; vertical-align: middle; }
+[data-edition="pink"] .tm-res { display: inline-grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: var(--rule-single); font: 800 13px/1 var(--table); }
+[data-edition="pink"] .tm-res--W { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .tm-league thead .tm-gw { padding: 0 4px 14px; text-align: center; }
+[data-edition="pink"] .tm-league .tm-gw--first, [data-edition="pink"] .tm-league .tm-fx-cell--first { border-left: var(--rule-single); }
+[data-edition="pink"] .tm-league .tm-fx-cell { min-width: 62px; padding: 6px 4px; text-align: center; }
+[data-edition="pink"] .tm-fx { display: block; }
+[data-edition="pink"] .tm-fx + .tm-fx { margin-top: 5px; padding-top: 5px; border-top: var(--rule-hair); }
+[data-edition="pink"] .tm-fx__opp { display: block; font-weight: 700; }
+[data-edition="pink"] .tm-fdr { display: block; height: 7px; margin: 4px 8px 2px; border: var(--rule-single); }
+[data-edition="pink"] .tm-fx__d { font: 600 12px/1.2 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .tm-fx--blank { font: 600 12px/1.2 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .tm-league .tm-run { font: 800 17px/1 var(--table); }
+
+/* ------------------------------------------------------------ /teams/:id */
+
+/* The lead: the club's name, the deck, the standfirst, the last five and
+ * the season in every competition beside them. */
+[data-edition="pink"] .tm-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+  grid-template-areas: "h h" "deck deck" "sf comps" "foot comps";
+  grid-template-rows: auto auto auto 1fr;
+  gap: 0 var(--col-gap);
+  padding: 10px 0 28px;
+  border-bottom: var(--rule-single);
+}
+[data-edition="pink"] .tm-lead h1 { grid-area: h; font: 900 clamp(76px, 13vw, 188px)/0.82 var(--banner); text-transform: uppercase; letter-spacing: -0.01em; text-wrap: balance; }
+[data-edition="pink"] .tm-deck { grid-area: deck; display: flex; flex-wrap: wrap; gap: 6px 0; margin-top: 16px; font: 700 18px/1.3 var(--table); }
+[data-edition="pink"] .tm-deck > span { padding: 0 14px; border-left: var(--rule-single); }
+[data-edition="pink"] .tm-deck > span:first-child { padding-left: 0; border-left: 0; }
+[data-edition="pink"] .tm-lead__sf { grid-area: sf; margin-top: 22px; }
+[data-edition="pink"] .tm-lead__foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px 36px; margin-top: 24px; }
+[data-edition="pink"] .tm-lead__comps { grid-area: comps; margin-top: 22px; padding-left: var(--col-gap); border-left: var(--rule-single); }
+
+[data-edition="pink"] .tm-last5 { display: flex; flex-direction: column; gap: 8px; }
+[data-edition="pink"] .tm-last5__label,
+[data-edition="pink"] .tm-season > span,
+[data-edition="pink"] .tm-filters__lead { font: 800 12px/1.2 var(--table); text-transform: uppercase; letter-spacing: 0.07em; }
+[data-edition="pink"] .tm-last5 ol { display: flex; gap: 6px; }
+[data-edition="pink"] .tm-chip {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 54px;
+  min-height: 54px;
+  border: 2px solid var(--ink);
+  text-decoration: none;
+}
+[data-edition="pink"] .tm-chip b { font: 900 26px/1 var(--banner); }
+[data-edition="pink"] .tm-chip small { font: 600 12px/1 var(--table); }
+[data-edition="pink"] .tm-chip--W { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .tm-chip:hover { background: var(--pink-deep); color: var(--ink); }
+[data-edition="pink"] .tm-season { display: flex; flex-direction: column; gap: 6px; }
+[data-edition="pink"] .tm-season select { min-height: 44px; min-width: 130px; padding: 0 12px; background: var(--pink-pale); color: var(--ink); font: 700 16px/1 var(--table); }
+
+[data-edition="pink"] .tm-comps th, [data-edition="pink"] .tm-comps td { padding-left: 6px; padding-right: 6px; }
+[data-edition="pink"] .tm-comps tbody th { font-weight: 800; }
+[data-edition="pink"] .tm-comps td small { font: 500 12px var(--table); color: var(--ink-soft); }
+
+/* The filters: which games count. */
+[data-edition="pink"] .tm-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 18px 0; border-bottom: var(--rule-single); }
+[data-edition="pink"] .tm-filters__lead { flex-basis: 100%; }
+[data-edition="pink"] .tm-seg { display: flex; max-width: 100%; overflow-x: auto; border: var(--rule-single); scrollbar-width: none; }
+[data-edition="pink"] .tm-seg button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 700 15px/1 var(--table);
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+[data-edition="pink"] .tm-seg button + button { border-left: var(--rule-single); }
+[data-edition="pink"] .tm-seg button:hover { background: var(--pink-deep); }
+[data-edition="pink"] .tm-seg button[aria-pressed="true"] { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .tm-seg button:focus-visible { outline-offset: -5px; outline-color: var(--pink-deep); }
+[data-edition="pink"] .tm-count { flex-basis: 100%; font: 600 15px/1.4 var(--table); }
+[data-edition="pink"] .tm-filters + .tm-block { margin-top: 12px; }
+
+/* Game-by-game xG. */
+[data-edition="pink"] .tm-xg { margin-top: 14px; }
+[data-edition="pink"] .tm-xg svg { display: block; }
+[data-edition="pink"] .tm-xg-col { cursor: pointer; }
+[data-edition="pink"] .tm-xg-col:focus { outline: none; }
+[data-edition="pink"] .tm-xg-hit { fill: transparent; }
+[data-edition="pink"] .tm-xg-col:hover .tm-xg-hit { fill: var(--pink-deep); }
+[data-edition="pink"] .tm-xg-col:focus-visible .tm-xg-hit { fill: var(--pink-deep); stroke: var(--ink); stroke-width: 3px; }
+[data-edition="pink"] .tm-xg-num { font: 700 12px var(--table); }
+[data-edition="pink"] .tm-xg-opp { font: 700 12px var(--table); }
+[data-edition="pink"] .tm-xg-res { font: 900 17px var(--banner); }
+
+/* Per game, for and against. */
+[data-edition="pink"] .tm-fa { min-width: 620px; }
+[data-edition="pink"] .tm-fa tbody th { font-weight: 700; }
+[data-edition="pink"] .tm-fa__v { font: 800 20px/1 var(--banner); }
+[data-edition="pink"] .tm-fa__split { width: 36%; }
+[data-edition="pink"] .tm-split { display: flex; height: 12px; border: var(--rule-single); }
+[data-edition="pink"] .tm-split i { display: block; height: 100%; }
+[data-edition="pink"] .tm-split i + i { flex: 1; border-left: 2px solid var(--ink); }
+
+/* Bands of columns, split by a 1px rule. */
+[data-edition="pink"] .tm-cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 var(--col-gap); padding-top: 22px; }
+[data-edition="pink"] .tm-cols--even { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 18px; }
+[data-edition="pink"] .tm-cols > section { min-width: 0; }
+[data-edition="pink"] .tm-cols > section + section { border-left: var(--rule-single); padding-left: var(--col-gap); }
+
+/* Shot zones. */
+[data-edition="pink"] .tm-zones { margin-top: 14px; }
+[data-edition="pink"] .tm-zones svg { display: block; width: 100%; max-width: 640px; height: auto; }
+[data-edition="pink"] .tm-z-label { font: 800 13px var(--table); text-transform: uppercase; letter-spacing: 0.06em; }
+[data-edition="pink"] .tm-z-num { font: 900 24px var(--banner); }
+[data-edition="pink"] .tm-z-word { font: 700 12px var(--table); }
+[data-edition="pink"] .tm-z-cell { font: 900 21px var(--banner); }
+[data-edition="pink"] .tm-z-small { font: 600 12px var(--table); }
+
+/* Fixtures and results. */
+[data-edition="pink"] .tm-log { min-width: 820px; }
+[data-edition="pink"] .tm-log th, [data-edition="pink"] .tm-log td { white-space: nowrap; }
+[data-edition="pink"] .tm-log :is(th, td):nth-child(-n + 4) { text-align: left; }
+[data-edition="pink"] .tm-log tbody th { padding-top: 0; padding-bottom: 0; }
+[data-edition="pink"] .tm-log__res { font-weight: 800; }
+[data-edition="pink"] .tm-log__res small { font-weight: 500; color: var(--ink-soft); }
+[data-edition="pink"] .tm-log__todo { color: var(--ink-soft); }
+[data-edition="pink"] .tm-log td.tm-log__todo { text-align: left; }
+[data-edition="pink"] .tm-log tr.tm-log__sep th { padding: 20px 0 8px; border-bottom: var(--rule-heading); font: 800 12px/1.2 var(--table); text-transform: uppercase; letter-spacing: 0.07em; }
+
+/* Squad. */
+[data-edition="pink"] .tm-squad { min-width: 620px; }
+[data-edition="pink"] .tm-squad thead th { padding-top: 0; padding-bottom: 0; }
+[data-edition="pink"] .tm-squad thead th:first-child { padding-bottom: 14px; }
+[data-edition="pink"] .tm-squad tbody th { padding-top: 0; padding-bottom: 0; white-space: nowrap; }
+[data-edition="pink"] .tm-squad td small { font: 500 12px var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .tm-squad__pos { margin-left: 8px; font: 600 12px var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .tm-squad__flag { margin-left: 8px; cursor: help; }
+
+/* The league table beside the squad. */
+[data-edition="pink"] .tm-mini tbody th { padding-top: 0; padding-bottom: 0; text-align: left; }
+[data-edition="pink"] .tm-mini th:nth-child(2) { text-align: left; }
+[data-edition="pink"] .tm-mini__me > * { background: var(--pink-deep); }
+
+/* Set pieces. */
+[data-edition="pink"] .tm-sp { margin-bottom: 34px; }
+[data-edition="pink"] .tm-sp dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 4px 0; border-bottom: var(--rule-hair); }
+[data-edition="pink"] .tm-sp dt { font: 800 12px/1.2 var(--table); text-transform: uppercase; letter-spacing: 0.07em; }
+[data-edition="pink"] .tm-sp dd { font: 500 15px/1.3 var(--table); }
+[data-edition="pink"] .tm-sp dd a { display: inline-flex; align-items: center; min-height: 44px; }
+[data-edition="pink"] .tm-sp__main { font-weight: 800; }
+
+/* ------------------------------------------------------------ tablet */
+@media (max-width: 1080px) {
+  [data-edition="pink"] .tm-lead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "h" "deck" "sf" "foot" "comps"; grid-template-rows: none; }
+  [data-edition="pink"] .tm-lead__comps { margin-top: 28px; padding: 22px 0 0; border-left: 0; border-top: var(--rule-double); }
+}
+
+/* ------------------------------------------------------------ phone */
+@media (max-width: 760px) {
+  [data-edition="pink"] .tm-index-lead h1 { font-size: 64px; }
+  [data-edition="pink"] .tm-standfirst { font-size: 18px; }
+  [data-edition="pink"] .tm-lead h1 { font-size: 64px; line-height: 0.86; }
+  [data-edition="pink"] .tm-deck { font-size: 16px; }
+  [data-edition="pink"] .tm-deck > span { padding: 0 10px; }
+  [data-edition="pink"] .tm-lead__foot { gap: 18px; }
+  [data-edition="pink"] .tm-chip { width: 52px; }
+  [data-edition="pink"] .tm-league .tm-pin--club { min-width: 128px; border-right: var(--rule-single); }
+  /* No edge bleed for the league table: the pinned columns stick at the
+   * page margin, so nothing scrolls past them into the margin. */
+  [data-edition="pink"] .tm-page .tm-scroll { margin: 0; padding: 0; }
+  [data-edition="pink"] .tm-club-link { font-size: 16px; }
+  [data-edition="pink"] .tm-cols,
+  [data-edition="pink"] .tm-cols--even { grid-template-columns: minmax(0, 1fr); }
+  [data-edition="pink"] .tm-cols > section + section { margin-top: 28px; padding: 22px 0 0; border-left: 0; border-top: var(--rule-double); }
+  [data-edition="pink"] .tm-sp dl > div { grid-template-columns: 92px minmax(0, 1fr); }
+}

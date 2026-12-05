@@ -1,99 +1,38 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { compById } from "../components/match/competitions";
 import { Crest } from "../components/match/icons";
 import { ZonesPanel } from "../components/match/MatchSections";
 import { availability, SET_PIECE_LABEL } from "../components/availability";
 import { WatchStar } from "../components/WatchStar";
+import { PinkTeamPage } from "../components/pink/teams/PinkTeamPage";
+import { PinkTeamsPage } from "../components/pink/teams/PinkTeamsPage";
+import { isPink } from "../edition";
+import {
+  FOR_AGAINST, ordinal, seasonLabel, squadRows, SQUAD_COLS, summary, teamFigures, totals, useClubList, useTeamPage,
+  type SetPieces, type SquadRow, type Stats, type TableRow, type TeamMatch,
+} from "./teamPageModel";
 import "./MatchPage.css";
 import "./TeamPage.css";
 
 // The Team page (/teams/:teamId, Opta team id): one club's season in every
 // competition. The filters choose which games count (competition, venue, the
 // last few); every total, the shot zones and the game-by-game xG follow them.
-
-type Stats = Record<string, number | null>;
-interface TeamMatch {
-  matchId: string; kickoff: string | null; competitionId: number; competition: string; round: string; home: boolean;
-  opp: { id: string; name: string; short: string }; status: "finished" | "upcoming"; gf: number | null; ga: number | null;
-  res: "W" | "D" | "L" | null; penalties: [number, number] | null; formation: string; for: Stats | null; against: Stats | null;
-}
-interface TableRow { team: string; name: string; short: string; pos: number; p: number; w: number; d: number; l: number; gf: number; ga: number; gd: number; pts: number }
-interface SquadRow {
-  optaId: string; fplId: number | null; name: string; short: string; position: string; apps: number; starts: number; minutes: number;
-  goals: number; assists: number; fplPoints: number | null; price: number | null; status: string | null; news: string; chance: number | null;
-}
-interface Taker { id: number; name: string; count: number }
-type SetPieces = Record<"penalties" | "corners" | "freeKicks", Taker[]>;
-interface TeamData {
-  team: { id: string; name: string; short: string }; season: number; seasons: number[]; table: TableRow[]; position: number | null;
-  matches: TeamMatch[]; leagueAverages: Stats; squad: SquadRow[]; setPieces: SetPieces | null;
-}
-type Group = "all" | "league" | "europe" | "cup";
-
-const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 - 20) % 10] ?? ["th", "st", "nd", "rd"][n % 100] ?? "th"}`;
-const seasonLabel = (s: number) => `${s}/${String((s + 1) % 100).padStart(2, "0")}`;
-const words = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-const said = (n: number) => words[n] ?? String(n);
+// Data and logic live in teamPageModel.ts; The Pink preview prints the same
+// data from components/pink/teams.
 
 export function TeamPage() {
-  const { teamId } = useParams();
-  const [params, setParams] = useSearchParams();
-  const [data, setData] = useState<TeamData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const season = params.get("season");
-  const group = (params.get("comp") ?? "all") as Group;
-  const venue = params.get("venue") ?? "all";
-  const lastN = Number(params.get("last") ?? 0);
-  const set = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(patch)) { if (!v) next.delete(k); else next.set(k, v); }
-    setParams(next, { replace: true });
-  };
+  return isPink ? <PinkTeamPage /> : <ClassicTeamPage />;
+}
 
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    fetch(`/api/teams/${teamId}/${season ? `?season=${season}` : ""}`)
-      .then((r) => { if (!r.ok) throw new Error(r.status === 404 ? "We don't have this club." : "Something went wrong loading this club. Try again in a minute."); return r.json() as Promise<TeamData>; })
-      .then((d) => { if (alive) setData(d); })
-      .catch((e: Error) => { if (alive) setError(e.message); });
-    return () => { alive = false; };
-  }, [teamId, season]);
-
-  useEffect(() => { if (data) document.title = `${data.team.name} · AeroFPL`; }, [data]);
-
-  const groups = useMemo(() => {
-    const present = new Set((data?.matches ?? []).map((m) => compById(m.competitionId, m.competition).group));
-    return ([["all", "Every competition"], ["league", "Premier League"], ["europe", "Europe"], ["cup", "Domestic cups"]] as [Group, string][])
-      .filter(([k]) => k === "all" || present.has(k));
-  }, [data]);
-
-  const played = useMemo(() => {
-    if (!data) return [];
-    const rows = data.matches.filter((m) => m.status === "finished"
-      && (group === "all" || compById(m.competitionId, m.competition).group === group)
-      && (venue === "all" || (venue === "home") === m.home));
-    return lastN ? rows.slice(-lastN) : rows;
-  }, [data, group, venue, lastN]);
-  const withStats = played.filter((m) => m.for && m.against);
+function ClassicTeamPage() {
+  const t = useTeamPage();
+  const { data, error, group, venue, lastN, set, groups, played, withStats } = t;
 
   if (error) return <main className="aero-page mp-page tp-page"><p className="mp-crumbs"><Link to="/teams">Teams</Link></p><p className="mp-error" role="alert">{error} <Link to="/teams">Back to Teams</Link></p></main>;
   if (!data) return <main className="aero-page mp-page tp-page" aria-busy="true"><div className="mp-skeleton" /><div className="mp-skeleton tall" /></main>;
 
-  const me = data.table.find((r) => r.team === data.team.id);
-  const finished = data.matches.filter((m) => m.status === "finished");
-  const upcoming = data.matches.filter((m) => m.status === "upcoming").slice(0, 6);
-  const sum = (side: "for" | "against", k: string) => withStats.reduce((s, m) => s + (m[side]?.[k] ?? 0), 0);
-  // Averages skip games without the stat (no xG outside the league).
-  const per = (side: "for" | "against", k: string) => {
-    const vals = withStats.map((m) => m[side]?.[k]).filter((v): v is number => v != null);
-    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-  };
-  const withXg = withStats.filter((m) => m.for?.expectedGoals != null);
-  const goalsFor = played.reduce((s, m) => s + (m.gf ?? 0), 0), goalsAgainst = played.reduce((s, m) => s + (m.ga ?? 0), 0);
-  const record = { W: played.filter((m) => m.res === "W").length, D: played.filter((m) => m.res === "D").length, L: played.filter((m) => m.res === "L").length };
-  const scope = `${group === "all" ? "" : `${groups.find(([k]) => k === group)?.[1]} `}${venue === "all" ? "" : `${venue} `}`;
+  const { me, finished, upcoming, sum, per, withXg, goalsFor, goalsAgainst, record, scope } = teamFigures(t, data);
 
   return (
     <main className="aero-page mp-page tp-page">
@@ -179,35 +118,6 @@ export function TeamPage() {
   );
 }
 
-function totals(ms: TeamMatch[], side: "for" | "against"): Stats {
-  const out: Stats = {};
-  for (const m of ms) for (const [k, v] of Object.entries(m[side] ?? {})) out[k] = (out[k] ?? 0) + (v ?? 0);
-  return out;
-}
-
-function summary(d: TeamData, me: TableRow | undefined): string {
-  const fin = d.matches.filter((m) => m.status === "finished");
-  if (!fin.length) return `${d.team.name} haven't played yet in ${seasonLabel(d.season)}.`;
-  const parts: string[] = [];
-  if (me && me.p) parts.push(`${d.team.name} are ${ordinal(me.pos)} with ${me.pts} points from ${me.p} league games.`);
-  const league = fin.filter((m) => m.competitionId === 8 && m.for?.expectedGoals != null && m.against);
-  if (league.length >= 3) {
-    const xg = league.reduce((s, m) => s + (m.for?.expectedGoals ?? 0), 0) / league.length;
-    const xga = league.reduce((s, m) => s + (m.against?.expectedGoals ?? 0), 0) / league.length;
-    const avg = d.leagueAverages.expectedGoals ?? 0;
-    const desc = (v: number, lowIsGood: boolean) => { const r = v / (avg || 1); const good = lowIsGood ? r < 0.85 : r > 1.15; const bad = lowIsGood ? r > 1.15 : r < 0.85; return good ? "clearly better than" : bad ? "clearly worse than" : "close to"; };
-    parts.push(`In the league they create ${xg.toFixed(2)} expected goals a game and allow ${xga.toFixed(2)}; the average team manages ${avg.toFixed(2)}, so their attack is ${desc(xg, false)} average and their defence ${desc(xga, true)} average.`);
-  }
-  let run = 0;
-  const last = fin[fin.length - 1].res;
-  for (let i = fin.length - 1; i >= 0 && fin[i].res !== "L"; i--) run++;
-  const won5 = fin.slice(-5).filter((m) => m.res === "W").length;
-  if (run >= 4) parts.push(`Unbeaten in ${said(run)} in all competitions.`);
-  else if (last === "L") parts.push(`Lost their last game; ${said(won5)} wins in the last five in all competitions.`);
-  else parts.push(`${won5 === 5 ? "Five wins from five" : `${said(won5)[0].toUpperCase()}${said(won5).slice(1)} win${won5 === 1 ? "" : "s"} in the last five`} in all competitions.`);
-  return parts.join(" ");
-}
-
 function XgStrip({ matches, team }: { matches: TeamMatch[]; team: string }) {
   const max = Math.max(1.5, ...matches.map((m) => Math.max(m.for?.expectedGoals ?? 0, m.against?.expectedGoals ?? 0)));
   return (
@@ -233,17 +143,7 @@ function XgStrip({ matches, team }: { matches: TeamMatch[]; team: string }) {
 }
 
 function ForAgainst({ per, avg, team }: { per: (s: "for" | "against", k: string) => number | null; avg: Stats; team: string }) {
-  const rows: [string, string, number?, string?][] = [
-    ["Expected goals (xG)", "expectedGoals", 2],
-    ["Shots", "totalScoringAtt", 1],
-    ["Shots on target", "ontargetScoringAtt", 1],
-    ["Shots inside the box", "attemptsIbox", 1],
-    ["Big chances", "bigChanceCreated", 1],
-    ["Touches in the opposition box", "touchesInOppBox", 1],
-    ["Possession", "possessionPercentage", 0, "%"],
-    ["Passes completed", "accuratePass", 0],
-    ["Corners won", "wonCorners", 1],
-  ];
+  const rows = FOR_AGAINST;
   return (
     <section className="mp-sheet mp-compare" aria-label="Per game, for and against">
       <div className="mp-compare-head"><span>{team}</span><span>Opponents</span></div>
@@ -297,8 +197,8 @@ function MatchLog({ matches, upcoming }: { matches: TeamMatch[]; upcoming: TeamM
 
 function Squad({ rows }: { rows: SquadRow[] }) {
   const [sort, setSort] = useState<keyof SquadRow>("minutes");
-  const cols: [keyof SquadRow, string][] = [["apps", "Apps"], ["minutes", "Mins"], ["goals", "Goals"], ["assists", "Assists"], ["fplPoints", "FPL pts"], ["price", "Price"]];
-  const shown = rows.filter((r) => r.apps > 0 || r.fplPoints != null).sort((a, b) => ((b[sort] as number) ?? -1) - ((a[sort] as number) ?? -1));
+  const cols = SQUAD_COLS;
+  const shown = squadRows(rows, sort);
   return (
     <div className="mp-sheet tp-squad">
       <table>
@@ -343,8 +243,11 @@ function MiniTable({ rows, team, season }: { rows: TableRow[]; team: string; sea
 
 // /teams: the clubs, in league order.
 export function TeamsPage() {
-  const [data, setData] = useState<{ season: number; clubs: { id: string; name: string; short: string; pos?: number; p?: number; w?: number; d?: number; l?: number; gd?: number; pts?: number }[] } | null>(null);
-  useEffect(() => { document.title = "Teams · AeroFPL"; fetch("/api/teams/").then((r) => r.json()).then(setData).catch(() => setData({ season: 0, clubs: [] })); }, []);
+  return isPink ? <PinkTeamsPage /> : <ClassicTeamsPage />;
+}
+
+function ClassicTeamsPage() {
+  const data = useClubList();
   return (
     <main className="aero-page mp-page tp-page">
       <header className="tp-index-head"><h1>Teams</h1><p>Every Premier League club: their season in every competition, the squad and the shot zones.</p></header>
