@@ -1,62 +1,11 @@
 import { useEffect, useState } from "react";
+import {
+  CAPTAIN_BASELINES, captainShortfalls, deadlineText, LINEUP_BASELINES, METHOD_NOTES, seasonLabel, SHORT_LABELS, signed,
+  STRATEGY_ORDER, verdictOf, type Interval, type LabPayload,
+} from "../components/modelLab/modelLab";
+import { PinkModelLab } from "../components/pink/labs/PinkModelLab";
+import { isPink } from "../edition";
 import "./ModelLabPage.css";
-
-interface Interval { mean: number; low: number; high: number; weeks: number }
-interface Evaluation {
-  createdAt: string;
-  version: string;
-  testSeasons: string[];
-  accuracy: { player_weeks: number; model_mae: number; form_mae: number; model_corr: number; form_corr: number };
-  captain: {
-    weeks: number;
-    points_per_week: Record<string, number>;
-    versus: Record<string, Interval>;
-    by_season: Record<string, Record<string, number>>;
-    regret: number;
-  };
-  lineup: { squad_weeks: number; points_per_week: Record<string, number>; versus: Record<string, Interval> };
-  accepted: { captain: boolean; lineup: boolean };
-}
-interface Pick { label: string; player: string; predicted: number | null; points: number | null }
-interface LabPayload {
-  accepted: boolean;
-  season: number | null;
-  nextGameweek: number | null;
-  nextDeadline: string | null;
-  nextPickLogged: boolean;
-  model: { version: string | null; trainedAt: string | null; trainingRows: number | null; trainedThrough: { season: number; gameweek: number } | null };
-  evaluation: Evaluation | null;
-  record: { gameweek: number; deadline: string | null; settled: boolean; picks: Record<string, Pick> }[];
-  totals: Record<string, { label: string; points: number; weeks: number }>;
-}
-
-const CAPTAIN_BASELINES: Record<string, string> = {
-  elite: "Top-100 managers' captain",
-  premium: "Priciest attacker who started last week",
-  form: "Best form over the last six",
-};
-const LINEUP_BASELINES: Record<string, string> = {
-  manager: "The manager's own XI and captain",
-  form: "XI and captain picked by form",
-};
-const STRATEGY_ORDER = ["model", "ep_next", "most_captained", "premium_form"];
-const SHORT_LABELS: Record<string, string> = {
-  model: "AeroFPL model",
-  ep_next: "FPL expected points",
-  most_captained: "FPL most captained",
-  premium_form: "Priciest attacker",
-};
-
-const seasonLabel = (s: number | string) => `${s}/${String((Number(s) + 1) % 100).padStart(2, "0")}`;
-const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
-const deadlineText = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-
-function verdictOf(i: Interval): { word: string; tone: "better" | "worse" | "unclear" } {
-  if (i.low > 0) return { word: "Better", tone: "better" };
-  if (i.high < 0) return { word: "Worse", tone: "worse" };
-  return { word: "No clear difference", tone: "unclear" };
-}
 
 /** Difference vs each baseline with its 95% interval, on one shared scale around zero. */
 function IntervalChart({ rows, unit }: { rows: { key: string; label: string; interval: Interval }[]; unit: string }) {
@@ -119,7 +68,10 @@ export function ModelLabPage() {
   }, []);
 
   const ev = data?.evaluation ?? null;
-  const losses = ev ? Object.entries(ev.captain.versus).filter(([, i]) => i.low <= 0).map(([k]) => CAPTAIN_BASELINES[k]?.toLowerCase()) : [];
+  const losses = ev ? captainShortfalls(ev).map((k) => CAPTAIN_BASELINES[k]?.toLowerCase()) : [];
+
+  // The Pink preview: the same record in plain words, ruled tables and bars.
+  if (isPink) return <PinkModelLab data={data} error={error} />;
 
   return (
     <main className="aero-page ml-page">
@@ -300,10 +252,7 @@ export function ModelLabPage() {
         <section className="ml-panel ml-method" aria-labelledby="ml-method-title">
           <h2 id="ml-method-title">What the model uses, and what it doesn't</h2>
           <ul>
-            <li>Four seasons of FPL gameweek data: minutes, starts, xG, xA, bonus and points, with last season's rates as the starting point for this one.</li>
-            <li>Each club's recent xG for and against, and the same for its opponents; home or away; double and blank gameweeks.</li>
-            <li>Not yet: team news history, bookmaker odds, or penalty duty. Live picks skip players FPL flags as injured or below a 75% chance of playing.</li>
-            <li>Players with no FPL history (new signings, promoted squads) get no forecast rather than a guess.</li>
+            {METHOD_NOTES.map((note) => <li key={note}>{note}</li>)}
           </ul>
         </section>
       )}

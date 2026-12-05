@@ -1,4 +1,6 @@
+import { isPink } from "../../edition";
 import { colour, series } from "../../styles/tokens";
+import { PinkBarChart, pinkDash, PINK_FONT } from "../pink/labs/PinkCharts";
 // SVG charts for Chart Lab, ported from the A.R.G.U.S. Chart Lab
 // (power_rankings analytics.html: svgScatter / svgLineChart / svgBars).
 // Plain SVG keeps them dependency-free and lets the PNG export serialise
@@ -6,8 +8,17 @@ import { colour, series } from "../../styles/tokens";
 
 export const SERIES_COLORS = series;
 
+/** Dash pattern for the nth trend line: one ink in The Pink, so lines differ by dash; none in classic. */
+export const seriesDash = (index: number): string | undefined => (isPink ? pinkDash(index) : undefined);
+
 const AXIS_TEXT = colour.textMuted;
 const GRID = "rgba(255,255,255,0.07)";
+
+// The Pink preview prints these charts in one ink (styles/tokens.ts gives the
+// ink and papers): faint ink gridlines, and dots told apart by shape (hollow
+// or solid) rather than by colour. Classic values are unchanged.
+const grid = isPink ? { stroke: colour.text, strokeOpacity: 0.14 } : { stroke: GRID };
+const svgFont = isPink ? { fontFamily: PINK_FONT.table } : {};
 
 export function formatValue(value: number): string {
   const magnitude = Math.abs(value);
@@ -111,16 +122,16 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
   });
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label={`${yLabel} against ${xLabel}`}>
+    <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label={`${yLabel} against ${xLabel}`} {...svgFont}>
       {niceTicks(ymin, ymax).map((t) => (
         <g key={`y${t}`}>
-          <line x1={L} x2={w - R} y1={Y(t)} y2={Y(t)} stroke={GRID} />
+          <line x1={L} x2={w - R} y1={Y(t)} y2={Y(t)} {...grid} />
           <text x={L - 8} y={Y(t) + 3.5} textAnchor="end" fontSize={tickFont} fill={AXIS_TEXT}>{formatValue(t)}</text>
         </g>
       ))}
       {niceTicks(xmin, xmax).map((t) => (
         <g key={`x${t}`}>
-          <line x1={X(t)} x2={X(t)} y1={T} y2={T + ih} stroke={GRID} strokeOpacity="0.6" />
+          <line x1={X(t)} x2={X(t)} y1={T} y2={T + ih} {...grid} strokeOpacity={isPink ? 0.1 : "0.6"} />
           <text x={X(t)} y={h - 28} textAnchor="middle" fontSize={tickFont} fill={AXIS_TEXT}>{formatValue(t)}</text>
         </g>
       ))}
@@ -147,7 +158,9 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
       <text x={14} y={T + ih / 2} textAnchor="middle" fontSize={titleFont} fill={colour.textDim} transform={`rotate(-90 14 ${T + ih / 2})`}>{yLabel}</text>
       {plain.filter((p) => !labelled?.has(p.id)).map((p) => (
         <circle key={p.id} className="lab-dot" cx={X(p.x)} cy={Y(p.y)} r={radius(p, 3.6)}
-          fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.5)" strokeWidth={0.6}
+          {...(isPink
+            ? { fill: "none", stroke: colour.text, strokeOpacity: 0.5, strokeWidth: 1 }
+            : { fill: "rgba(255,255,255,0.22)", stroke: "rgba(255,255,255,0.5)", strokeWidth: 0.6 })}
           onClick={() => onToggle(p.id)}>
           <title>{`${p.name} (${p.detail}) · ${xLabel}: ${formatValue(p.x)} · ${yLabel}: ${formatValue(p.y)}${p.size !== undefined ? ` · ${sizeLabel ?? "size"} ${formatValue(p.size)}` : ""} — click to highlight`}</title>
         </circle>
@@ -157,11 +170,13 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
         return (
           <g key={p.id}>
             <circle className="lab-dot" cx={cx} cy={cy} r={radius(p, 5.8)}
-              fill={strong ? colour.lime : "rgba(255,255,255,0.55)"} stroke={colour.ink} strokeWidth={1.2}
+              {...(isPink
+                ? { fill: strong ? colour.text : colour.ink, stroke: colour.text, strokeWidth: strong ? 1.2 : 1.8 }
+                : { fill: strong ? colour.lime : "rgba(255,255,255,0.55)", stroke: colour.ink, strokeWidth: 1.2 })}
               onClick={() => onToggle(p.id)}>
               <title>{`${p.name} (${p.detail}) · ${xLabel}: ${formatValue(p.x)} · ${yLabel}: ${formatValue(p.y)}${p.size !== undefined ? ` · ${sizeLabel ?? "size"} ${formatValue(p.size)}` : ""} — click to ${strong ? "remove" : "highlight"}`}</title>
             </circle>
-            <text x={pick.lx} y={pick.ly} textAnchor={pick.anchor} fontSize={nameFont} fontWeight="600" fill={strong ? colour.lime : colour.text}
+            <text x={pick.lx} y={pick.ly} textAnchor={pick.anchor} fontSize={nameFont} fontWeight={isPink && strong ? 800 : 600} fill={strong ? colour.lime : colour.text}
               stroke={colour.ink} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">{p.name}</text>
           </g>
         );
@@ -194,17 +209,17 @@ export function LineChart({ series, yLabel, compact = false }: { series: LineSer
   const labelEvery = Math.max(1, Math.ceil(count / (compact ? 6 : 12)));
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label={yLabel}>
+    <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label={yLabel} {...svgFont}>
       {niceTicks(min, max).map((t) => (
         <g key={t}>
-          <line x1={L} x2={w - R} y1={Y(t)} y2={Y(t)} stroke={GRID} />
+          <line x1={L} x2={w - R} y1={Y(t)} y2={Y(t)} {...grid} />
           <text x={L - 8} y={Y(t) + 3.5} textAnchor="end" fontSize={tickFont} fill={AXIS_TEXT}>{formatValue(t)}</text>
         </g>
       ))}
       {labels.map((label, i) => (i % labelEvery === 0 || i === count - 1) && (
         <text key={label} x={X(i)} y={h - 12} textAnchor="middle" fontSize={tickFont} fill={AXIS_TEXT}>{label}</text>
       ))}
-      {series.map((s) => {
+      {series.map((s, seriesIndex) => {
         const index = new Map(labels.map((label, i) => [label, i]));
         const pts = s.values
           .filter((v) => v.value !== null)
@@ -212,7 +227,7 @@ export function LineChart({ series, yLabel, compact = false }: { series: LineSer
         return (
           <g key={s.name}>
             {pts.length > 1 && (
-              <polyline fill="none" stroke={s.color} strokeWidth={2.2} strokeLinejoin="round"
+              <polyline fill="none" stroke={s.color} strokeWidth={2.2} strokeLinejoin="round" strokeDasharray={seriesDash(seriesIndex)}
                 points={pts.map((p) => `${X(p.i).toFixed(1)},${Y(p.value as number).toFixed(1)}`).join(" ")} />
             )}
             {pts.map((p) => (
@@ -242,6 +257,8 @@ export interface BarItem {
 // line under the name, for details too long to share a line (club names).
 export function BarChart({ items, format = formatValue, compact = false, stacked = false, label = "Bar chart" }: { items: BarItem[]; format?: (value: number) => string; compact?: boolean; stacked?: boolean; label?: string }) {
   if (!items.length) return <p className="aero-empty lab-chart-empty">No players match these filters.</p>;
+  // The Pink: halftone bars with the name over each bar and the number beside it.
+  if (isPink) return <PinkBarChart items={items} format={format} compact={compact} stacked={stacked} label={label} />;
   const twoLines = stacked && !compact;
   const w = compact ? 400 : 720, labelW = compact ? 118 : twoLines ? 215 : 190, valueW = compact ? 48 : 64, rowH = twoLines ? 40 : 30;
   const maxLabel = compact ? 15 : twoLines ? 28 : 18;
@@ -298,6 +315,9 @@ export interface ChangeItem {
 
 // Before → after per row: a grey dot for the earlier value, a lime dot for the
 // later one, joined by a line. Reads like a ranking with the old value kept in view.
+// Before dots: grey in classic; hollow in The Pink, so before and after differ by shape.
+const beforeDot = isPink ? { fill: colour.ink, stroke: colour.text } : { fill: colour.mark, stroke: colour.ink };
+
 export function ChangeChart({ items, beforeLabel, afterLabel, digits = 2, compact = false }: { items: ChangeItem[]; beforeLabel: string; afterLabel: string; digits?: number; compact?: boolean }) {
   if (!items.length) return <p className="aero-empty lab-chart-empty">No players match these filters.</p>;
   const w = compact ? 400 : 720, labelW = compact ? 118 : 200, valueW = compact ? 46 : 70, rowH = 30, top = 26;
@@ -312,9 +332,9 @@ export function ChangeChart({ items, beforeLabel, afterLabel, digits = 2, compac
   const fmt = (v: number) => v.toFixed(digits);
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label={`Change from ${beforeLabel} to ${afterLabel}`}>
+    <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label={`Change from ${beforeLabel} to ${afterLabel}`} {...svgFont}>
       <g fontSize="11" fill={AXIS_TEXT}>
-        <circle cx={legendX + 6} cy={10} r={5} fill={colour.mark} />
+        <circle cx={legendX + 6} cy={10} r={5} {...(isPink ? beforeDot : { fill: colour.mark })} />
         <text x={legendX + 16} y={14}>{beforeLabel}</text>
         <circle cx={legendX + 116} cy={10} r={5} fill={colour.lime} />
         <text x={legendX + 126} y={14}>{afterLabel}</text>
@@ -329,9 +349,11 @@ export function ChangeChart({ items, beforeLabel, afterLabel, digits = 2, compac
               {item.label.length > maxLabel ? `${item.label.slice(0, maxLabel - 1)}…` : item.label}
               {!compact && <tspan fill={AXIS_TEXT} fontWeight="400" fontSize="10.5">{`  ${item.detail}`}</tspan>}
             </text>
-            <line x1={labelW} x2={labelW + trackW} y1={y} y2={y} stroke={GRID} />
-            <line x1={X(item.before)} x2={X(item.after)} y1={y} y2={y} stroke={rise ? colour.limeDeep : colour.negativeDeep} strokeWidth={4} strokeLinecap="round" />
-            <circle cx={X(item.before)} cy={y} r={5.5} fill={colour.mark} stroke={colour.ink} strokeWidth={2}>
+            <line x1={labelW} x2={labelW + trackW} y1={y} y2={y} {...grid} />
+            {isPink
+              ? <line x1={X(item.before)} x2={X(item.after)} y1={y} y2={y} stroke={colour.text} strokeWidth={2} strokeDasharray={rise ? undefined : "3 3"} />
+              : <line x1={X(item.before)} x2={X(item.after)} y1={y} y2={y} stroke={rise ? colour.limeDeep : colour.negativeDeep} strokeWidth={4} strokeLinecap="round" />}
+            <circle cx={X(item.before)} cy={y} r={5.5} {...beforeDot} strokeWidth={2}>
               <title>{`${item.label}, ${beforeLabel}: ${fmt(item.before)}`}</title>
             </circle>
             <circle cx={X(item.after)} cy={y} r={6} fill={colour.lime} stroke={colour.ink} strokeWidth={2}>

@@ -5,6 +5,7 @@ import {
   LineChart,
   ScatterChart,
   SERIES_COLORS,
+  seriesDash,
   type BarItem,
   type LineSeries,
   type ScatterPoint,
@@ -18,6 +19,8 @@ import { describeFormula, formulaTitle, POSITION_WORDS, sameFormula } from "../c
 import { compileFormula, FORMULA_FUNCTIONS, type StatValues } from "../utils/formula";
 import "./ChartLabPage.css";
 import { colour } from "../styles/tokens";
+import { isPink } from "../edition";
+import { LabsHeader } from "../components/pink/labs/LabsHeader";
 
 // Chart Lab, adapted from the A.R.G.U.S. Chart Lab in the power_rankings
 // repo: trend / scatter / bar charts, saved charts and PNG export. The FPL
@@ -120,6 +123,18 @@ const QUESTIONS: { group: string; items: Question[] }[] = [
   ] },
 ];
 const FORMS: [Mode, string][] = [["scatter", "Scatter"], ["bars", "Ranking"], ["trend", "Trend"]];
+
+const INTRO = "Charts that answer one question at a time. Pick a question, or build your own from this season's stats as a ranking, a scatter or a gameweek trend.";
+
+// A series key: its colour in classic; in The Pink (one ink) a short line in its dash.
+function SeriesKey({ index }: { index: number }) {
+  if (!isPink) return <i style={{ background: SERIES_COLORS[index % SERIES_COLORS.length] }} />;
+  return (
+    <svg className="lab-key" viewBox="0 0 24 8" aria-hidden="true">
+      <line x1="0" x2="24" y1="4" y2="4" stroke="currentColor" strokeWidth="2.2" strokeDasharray={seriesDash(index)} />
+    </svg>
+  );
+}
 
 // Stats that add up across gameweeks; price and ownership do not.
 const NON_SUMMABLE = new Set(["price", "own"]);
@@ -410,23 +425,24 @@ export function ChartLabPage() {
     ctx.fillStyle = colour.ink;
     ctx.fillRect(0, 0, sw + pad * 2, sh + headH + footH + pad);
     ctx.fillStyle = colour.text;
-    ctx.font = "700 19px Inter, sans-serif";
+    const face = isPink ? "'Sofia Sans', sans-serif" : "Inter, sans-serif";
+    ctx.font = `700 19px ${face}`;
     ctx.fillText(chartTitle, pad, 34);
     ctx.fillStyle = colour.textMuted;
-    ctx.font = "12px Inter, sans-serif";
+    ctx.font = `12px ${face}`;
     ctx.fillText(chartSubtitle, pad, 54);
     const image = new Image();
     image.onload = () => {
       ctx.drawImage(image, pad, headH, sw, sh);
       ctx.fillStyle = colour.lime;
-      ctx.font = "800 13px Inter, sans-serif";
+      ctx.font = `800 13px ${face}`;
       ctx.fillText("AEROFPL CHART LAB", pad, headH + sh + 24);
       const date = new Date().toISOString().slice(0, 10);
       ctx.fillStyle = colour.textMuted;
-      ctx.font = "11px Inter, sans-serif";
+      ctx.font = `11px ${face}`;
       ctx.fillText(date, pad + 160, headH + sh + 24);
       ctx.fillStyle = colour.lime;
-      ctx.font = "600 12px Inter, sans-serif";
+      ctx.font = `600 12px ${face}`;
       ctx.textAlign = "right";
       ctx.fillText("aerofpl.net", sw + pad, headH + sh + 24);
       ctx.textAlign = "left";
@@ -465,7 +481,9 @@ export function ChartLabPage() {
   if (error) {
     return (
       <main className="aero-page chart-lab-page">
-        <div className="aero-header"><div><h1>Chart Lab</h1></div></div>
+        {isPink
+          ? <LabsHeader current="chart" standfirst={INTRO} />
+          : <div className="aero-header"><div><h1>Chart Lab</h1></div></div>}
         <p className="aero-note">Could not load Chart Lab data ({error}).</p>
       </main>
     );
@@ -473,12 +491,14 @@ export function ChartLabPage() {
 
   return (
     <main className="aero-page chart-lab-page">
-      <div className="aero-header">
-        <div>
-          <h1>Chart Lab</h1>
-          <p>Charts that answer one question at a time. Pick a question, or build your own from this season's stats as a ranking, a scatter or a gameweek trend.</p>
+      {isPink ? <LabsHeader current="chart" standfirst={INTRO} /> : (
+        <div className="aero-header">
+          <div>
+            <h1>Chart Lab</h1>
+            <p>{INTRO}</p>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className={`lab-layout${controlsOpen ? " controls-open" : ""}`}>
         <button type="button" className="aero-button lab-controls-toggle" aria-expanded={controlsOpen} aria-controls="lab-controls"
@@ -583,10 +603,10 @@ export function ChartLabPage() {
               const player = playersById.get(id);
               return (
                 <div key={id} className="lab-selected">
-                  <i style={{ background: SERIES_COLORS[index % SERIES_COLORS.length] }} />
+                  <SeriesKey index={index} />
                   <span>{player?.name ?? `#${id}`}</span>
                   <small>{player ? `${player.team ?? "—"} ${player.position}` : ""}</small>
-                  <button aria-label={`Remove ${player?.name ?? id}`} onClick={() => toggleSelected(id)}>✕</button>
+                  <button aria-label={`Remove ${player?.name ?? id}`} onClick={() => toggleSelected(id)}>{isPink ? "Remove" : "✕"}</button>
                 </div>
               );
             })}
@@ -610,8 +630,8 @@ export function ChartLabPage() {
           </>)}
 
           <div className="lab-actions">
-            <button className="aero-button" onClick={saveChart}>★ Save chart</button>
-            <button className="aero-button" onClick={exportPng}>⤓ Export PNG</button>
+            <button className="aero-button" onClick={saveChart}>{isPink ? "Save chart" : "★ Save chart"}</button>
+            <button className="aero-button" onClick={exportPng}>{isPink ? "Export PNG" : "⤓ Export PNG"}</button>
           </div>
 
           {saved.length > 0 && (
@@ -620,7 +640,7 @@ export function ChartLabPage() {
               {saved.map((chart, index) => (
                 <div key={chart.name} className="lab-saved-row">
                   <button onClick={() => setConfig(withDefaults(chart.config))} title={chart.name}>{chart.name}</button>
-                  <button aria-label={`Delete ${chart.name}`} onClick={() => deleteSaved(index)}>✕</button>
+                  <button aria-label={`Delete ${chart.name}`} onClick={() => deleteSaved(index)}>{isPink ? "Delete" : "✕"}</button>
                 </div>
               ))}
             </div>
@@ -658,7 +678,7 @@ export function ChartLabPage() {
                   <>
                     <LineChart series={lineSeries} yLabel={words(config.formula)} compact={narrow} />
                     <div className="lab-legend">
-                      {lineSeries.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>)}
+                      {lineSeries.map((s, index) => <span key={s.name}><SeriesKey index={index} />{s.name}</span>)}
                     </div>
                   </>
                 ) : <p className="aero-empty lab-chart-empty">Fix the formula in the chart options to draw the chart.</p>}

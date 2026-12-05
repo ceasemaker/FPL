@@ -2,6 +2,8 @@ import { track } from "@amplitude/unified";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SquadOptimizer } from "./OptimizeTeamPage";
+import { LabsHeader } from "../components/pink/labs/LabsHeader";
+import { isPink } from "../edition";
 import "./DecisionDashboardPage.css";
 import "./OptimizeTeamPage.css";
 
@@ -281,6 +283,9 @@ const formatInterval = (interval?: [number, number]) =>
 
 type LabMode = "players" | "decisions" | "optimizer";
 
+// The Pink preview: the lead says plainly what this is and how far to trust it.
+const PINK_INTRO = "Player projections and transfer ideas from a saved run of our model. It is a prototype: its suggestions have not passed their tests, so treat them as ideas to check, not instructions.";
+
 export function DecisionDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   // No fallback ID: a default showed a stranger's team as "My team".
@@ -524,7 +529,9 @@ export function DecisionDashboardPage() {
               })}
             </div>
             <div className="player-lab-footnote">
-              <strong>Authority:</strong> {playerAnalysis.meta.authority}
+              {isPink
+                ? <span>These figures help you decide; they do not decide for you. The transfer optimiser has not passed its tests yet.</span>
+                : <><strong>Authority:</strong> {playerAnalysis.meta.authority}</>}
               <span>Snapshot {playerAnalysis.meta.snapshot_date} · {playerAnalysis.meta.player_count} players</span>
             </div>
           </>
@@ -532,7 +539,30 @@ export function DecisionDashboardPage() {
       </section>
   );
 
+  // Above each mode: classic puts the manager picker first; The Pink opens
+  // with the Labs header, then the mode switch, then the picker.
+  const top = (picker: boolean) => isPink ? (
+    <>
+      <LabsHeader current="decision" standfirst={PINK_INTRO} />
+      <LabModeSwitch mode={mode} onChange={setMode} />
+      {picker && <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />}
+    </>
+  ) : (
+    <>
+      {picker && <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />}
+      <LabModeSwitch mode={mode} onChange={setMode} />
+    </>
+  );
+
   if (mode === "players") {
+    if (isPink) {
+      return (
+        <main className="page decision-page">
+          {top(false)}
+          {renderPlayerWorkbench()}
+        </main>
+      );
+    }
     return (
       <main className="page decision-page">
         <LabModeSwitch mode={mode} onChange={setMode} />
@@ -549,8 +579,7 @@ export function DecisionDashboardPage() {
   if (mode === "optimizer") {
     return (
       <main className="page decision-page">
-        <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
-        <LabModeSwitch mode={mode} onChange={setMode} />
+        {top(true)}
         <SquadOptimizer defaultManagerId={managerId} />
       </main>
     );
@@ -558,8 +587,7 @@ export function DecisionDashboardPage() {
   if (!managerId) {
     return (
       <main className="page decision-page">
-        <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
-        <LabModeSwitch mode={mode} onChange={setMode} />
+        {top(true)}
         {error && <div className="decision-error" role="alert">{error}</div>}
         <p className="aero-note decision-stale" role="status">
           Enter your FPL manager ID above to see your team. It is the number in the address of your team's Points
@@ -571,8 +599,7 @@ export function DecisionDashboardPage() {
   if (error) {
     return (
       <main className="page decision-page">
-        <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
-        <LabModeSwitch mode={mode} onChange={setMode} />
+        {top(true)}
         <div className="decision-error">
           <strong>We could not load Decision Lab for manager {managerId}.</strong>
           <span>{error}</span>
@@ -584,8 +611,7 @@ export function DecisionDashboardPage() {
   if (!data) {
     return (
       <main className="page decision-page">
-        <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
-        <LabModeSwitch mode={mode} onChange={setMode} />
+        {top(true)}
         <div className="decision-loading">Building your decision room…</div>
       </main>
     );
@@ -598,8 +624,7 @@ export function DecisionDashboardPage() {
 
   return (
     <main className="page decision-page">
-      <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
-      <LabModeSwitch mode={mode} onChange={setMode} />
+      {top(true)}
 
       {data.meta.is_stale ? (
         <section className="decision-panel">
@@ -616,7 +641,7 @@ export function DecisionDashboardPage() {
       <section className="decision-hero">
         <div>
           <span className="decision-kicker">Manager {data.meta.manager_id} · GW{data.gameweek.next}</span>
-          <h1>{data.manager.name} decision room</h1>
+          {isPink ? <h2>{data.manager.name} decision room</h2> : <h1>{data.manager.name} decision room</h1>}
           <p>True value, ownership exposure and transfer risk—grounded in four archived seasons and an explicit research gate.</p>
         </div>
         <div className="profile-switch" aria-label="Rank strategy">
@@ -630,7 +655,7 @@ export function DecisionDashboardPage() {
 
       <section className="decision-callout prototype-callout">
         <div>
-          <span className="decision-label">Prototype suggestion · manager remains the authority</span>
+          <span className="decision-label">{isPink ? "Prototype suggestion. You make the call." : "Prototype suggestion · manager remains the authority"}</span>
           <strong>{action}</strong>
           <p>
             {data.decision.recommended_action === "roll_transfer"
@@ -856,6 +881,17 @@ export function DecisionDashboardPage() {
               ))}
             </div>
           )}
+          {isPink && replay.weekly_mean.length > 0 && (() => {
+            // The Pink: say what the bars show and which way they point; both ways draw upwards.
+            const last = replay.weekly_mean[replay.weekly_mean.length - 1];
+            const gap = Math.abs(last.cumulative_delta).toFixed(1);
+            return (
+              <p className="pink-lab-caption replay-trend-key">
+                The model's path against the managers' own, points so far, gameweek by gameweek. Solid bars are ahead, dashed bars behind.
+                By GW{last.gameweek} it was {gap} points {last.cumulative_delta < 0 ? "behind" : "ahead"} on average.
+              </p>
+            );
+          })()}
           <div className="replay-trend" aria-label="Average cumulative model advantage by gameweek">
             {replay.weekly_mean.map((week) => {
               const scale = Math.min(100, Math.abs(week.cumulative_delta) / 4);
