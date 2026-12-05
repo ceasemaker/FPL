@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useLandingData } from "../hooks/useLandingData";
 import { useBestValuePlayers, useTop100Template } from "../hooks/useTop100Data";
@@ -8,6 +8,7 @@ import { Crest } from "../components/match/icons";
 import { PriceChangeBadge } from "../components/priceChange/PriceChange";
 import { SquadPitch, type Squad, type SquadPlayer } from "../components/SquadPitch";
 import type { CaptainRecord, PlayerMover, ValuePlayer } from "../types";
+import { isPink } from "../edition";
 import "./HomePage.css";
 
 interface Fixture { event:number; opponent:string|null; location:"H"|"A"; difficulty:number|null }
@@ -15,7 +16,16 @@ interface FixtureTeam { team_id:number; team_name:string; team_short_name:string
 interface FixtureResponse { start_gameweek:number; teams:FixtureTeam[] }
 const positions:Record<string,string>={goalkeepers:"GK",defenders:"DEF",midfielders:"MID",forwards:"FWD"};
 
+// The Pink preview (src/edition.ts) prints its own deadline-first Home; the
+// classic Home below is untouched. Loaded on demand so classic visitors
+// never download it.
+const PinkHome=lazy(()=>import("../components/pink/home/PinkHome").then(m=>({default:m.PinkHome})));
+
 export function HomePage(){
+  return isPink?<Suspense fallback={null}><PinkHome/></Suspense>:<ClassicHome/>;
+}
+
+function ClassicHome(){
   const navigate=useNavigate();
   const {data,isLoading,error}=useLandingData();
   const {data:elite}=useTop100Template();
