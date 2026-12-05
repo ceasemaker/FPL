@@ -1,11 +1,12 @@
-import { track } from "@amplitude/unified";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Crest } from "../components/match/icons";
 import { PriceChangeBadge } from "../components/priceChange/PriceChange";
 import { WatchStar } from "../components/WatchStar";
+import { useWatchlistData, useWatchlistSync } from "../components/watchlist/useWatchlistData";
+import { addCandidates, band, cellNote, money, next3 as next3For, watchRows, type WatchPlayer as W, type WatchSort as Sort } from "../components/watchlist/watchlistModel";
 import { direction, usePriceChanges } from "../hooks/usePriceChanges";
-import { getSyncCode, mergeRemoteWatchlist, readWatchlist, setSyncCode, useWatchlist } from "../hooks/useWatchlist";
+import { useWatchlist } from "../hooks/useWatchlist";
 import "./MatchPage.css";
 import "./TeamPage.css";
 import "./WatchlistPage.css";
@@ -15,62 +16,23 @@ import "./WatchlistPage.css";
 // form, projected points and the next five gameweeks of fixtures. A sync code
 // (shared with the transfer planner) opens the same list on another device.
 
-interface Cell { opp: string; home: boolean; difficulty: number | null; cleanSheet: number | null; goals: number | null }
-interface W {
-  id: number; name: string; team: string; teamShort: string; position: string; price: number; form: number; points: number;
-  ownership: number; status: string; news: string; chance: number | null;
-  projected: Record<string, number | null>; fixtures: Record<string, Cell[]>;
-  rotation: { starts: number; clubGames: number; next14: number } | null;
-}
-interface Payload { gameweeks: number[]; players: W[]; fixtureModel: boolean }
-type Sort = "added" | "projected" | "price" | "form" | "move";
-
-const money = (t: number) => `£${(t / 10).toFixed(1)}m`;
-
-// One colour band per fixture: clean-sheet chance for keepers and defenders,
-// projected goals for midfielders and forwards, FPL difficulty without the model.
-function band(c: Cell, pos: string): number {
-  if ((pos === "GKP" || pos === "DEF") && c.cleanSheet != null) { const v = c.cleanSheet; return v >= 0.45 ? 1 : v >= 0.35 ? 2 : v >= 0.27 ? 3 : v >= 0.2 ? 4 : 5; }
-  if ((pos === "MID" || pos === "FWD") && c.goals != null) { const v = c.goals; return v >= 2 ? 1 : v >= 1.6 ? 2 : v >= 1.3 ? 3 : v >= 1 ? 4 : 5; }
-  return c.difficulty ?? 0;
-}
-const cellNote = (c: Cell, pos: string) => ((pos === "GKP" || pos === "DEF") && c.cleanSheet != null ? `${Math.round(c.cleanSheet * 100)}%`
-  : (pos === "MID" || pos === "FWD") && c.goals != null ? c.goals.toFixed(1) : `FDR ${c.difficulty ?? "–"}`);
-
 export function WatchlistPage() {
   const { ids } = useWatchlist();
-  const [data, setData] = useState<Payload | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error } = useWatchlistData(ids);
   const [sort, setSort] = useState<Sort>("added");
   const [pos, setPos] = useState("all");
   const [q, setQ] = useState("");
   const prices = usePriceChanges();
-  const key = ids.join(",");
 
   useEffect(() => { document.title = "Watchlist · AeroFPL"; }, []);
-  useEffect(() => {
-    if (!ids.length) { setData({ gameweeks: [], players: [], fixtureModel: false }); return; }
-    let alive = true;
-    fetch(`/api/watchlist/?ids=${key}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (alive) setData(d); })
-      .catch(() => { if (alive) setError("Your watchlist couldn't be loaded. Try again in a minute."); });
-    return () => { alive = false; };
-  }, [key]);
 
   const gws = data?.gameweeks ?? [];
-  const next3 = (p: W) => gws.slice(0, 3).reduce((s, g) => s + (p.projected[String(g)] ?? 0), 0);
-  const rows = useMemo(() => {
-    const list = (data?.players ?? []).filter((p) => ids.includes(p.id) && (pos === "all" || p.position === pos));
-    const move = (p: W) => prices?.byId.get(p.id)?.progress ?? -999;
-    if (sort === "projected") return [...list].sort((a, b) => next3(b) - next3(a));
-    if (sort === "price") return [...list].sort((a, b) => b.price - a.price);
-    if (sort === "form") return [...list].sort((a, b) => b.form - a.form);
-    if (sort === "move") return [...list].sort((a, b) => move(b) - move(a));
-    return [...list].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  }, [data, ids, pos, sort, prices]);
+  const next3 = (p: W) => next3For(p, gws);
+  const rows = useMemo(() => watchRows(data, ids, pos, sort, (id) => prices?.byId.get(id)?.progress ?? null), [data, ids, pos, sort, prices]);
 
   const rising = rows.filter((p) => direction(prices?.byId.get(p.id) ?? null) === "rise");
   const flagged = rows.filter((p) => p.status !== "a");
-  const search = q.trim().length >= 2 ? (prices?.players ?? []).filter((p) => !ids.includes(p.id) && `${p.name} ${p.team}`.toLowerCase().includes(q.toLowerCase())).slice(0, 8) : [];
+  const search = addCandidates(prices?.players ?? [], ids, q);
 
   return (
     <main className="aero-page mp-page tp-page wl-page">
@@ -162,36 +124,14 @@ export function WatchlistPage() {
 
 // Same code as the transfer planner's: one code carries plans and watchlist.
 function WatchlistSync() {
-  const [code, setCode] = useState<string | null>(getSyncCode);
-  const [entry, setEntry] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const create = async () => {
-    setBusy(true);
-    const r = await fetch("/api/planner/sync/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ watchlist: readWatchlist() }) }).catch(() => null);
-    setBusy(false);
-    if (!r?.ok) { setMsg("Couldn't create a code. Try again."); return; }
-    const d = await r.json();
-    setSyncCode(d.code); setCode(d.code); setMsg(null); track("Planner Sync Created", { from: "watchlist" });
-  };
-  const join = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    const r = await fetch(`/api/planner/sync/${entry.trim().toLowerCase()}/`).catch(() => null);
-    setBusy(false);
-    if (!r?.ok) { setMsg("Nothing is saved under that code."); return; }
-    const d = await r.json();
-    setSyncCode(d.code); setCode(d.code); mergeRemoteWatchlist(d.watchlist, d.code);
-    setMsg("Synced. Players from both devices are on your list.");
-  };
+  const { code, entry, setEntry, msg, busy, create, join, copy, stop } = useWatchlistSync();
 
   return (
     <section className="wl-sync" aria-label="Sync">
       {code ? (
         <p>Synced under <b className="wl-code">{code}</b>. Enter the code on another device, here or in the transfer planner, to see the same list. Changes save as you make them.
-          <button type="button" className="wl-x" onClick={() => navigator.clipboard?.writeText(code).then(() => setMsg("Copied."))}>Copy</button>
-          <button type="button" className="wl-x" onClick={() => { setSyncCode(null); setCode(null); setMsg("This device has stopped syncing. Your list stays here."); }}>Stop syncing here</button>
+          <button type="button" className="wl-x" onClick={copy}>Copy</button>
+          <button type="button" className="wl-x" onClick={stop}>Stop syncing here</button>
         </p>
       ) : (
         <form onSubmit={join}>

@@ -2,35 +2,8 @@ import { useEffect, useId, useMemo, useState } from "react";
 import "./PriceChangePredictorPage.css";
 import { PlayerModal } from "../components/PlayerModal";
 import { PriceTracker } from "../components/priceChange/PriceTracker";
+import { usePricePredictor } from "../hooks/usePricePredictor";
 import { colour, series as chartSeries } from "../styles/tokens";
-
-interface PriceSignalPlayer {
-  id: number;
-  web_name: string;
-  team: string | null;
-  now_cost: number;
-  transfer_delta: number;
-  signal: number;
-  selected_by_percent: number | null;
-  cost_change_event: number | null;
-  status: string | null;
-  image_url: string | null;
-}
-
-interface OfficialPriceChanges {
-  risers: PriceSignalPlayer[];
-  fallers: PriceSignalPlayer[];
-  riser_count: number;
-  faller_count: number;
-}
-
-interface PredictorResponse {
-  risers: PriceSignalPlayer[];
-  fallers: PriceSignalPlayer[];
-  /** Price changes the FPL API has already applied — facts, not estimates. */
-  official?: OfficialPriceChanges;
-  limit: number;
-}
 
 interface PriceHistoryPoint {
   timestamp: string;
@@ -257,9 +230,7 @@ function MultiLineChart({
 }
 
 export function PriceChangePredictorPage() {
-  const [data, setData] = useState<PredictorResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data, loading, error } = usePricePredictor();
   const [modalPlayerId, setModalPlayerId] = useState<number | null>(null);
 
   const [historySeries, setHistorySeries] = useState<PriceHistorySeries[]>([]);
@@ -283,24 +254,6 @@ export function PriceChangePredictorPage() {
     Array<{ id: number; web_name: string; team: string | null; direction: "in" | "out" }>
   >([]);
   const [customSeries, setCustomSeries] = useState<PriceHistorySeries[]>([]);
-
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await fetch("/api/price-predictor/?limit=10");
-        if (!response.ok) throw new Error("Failed to load price predictors.");
-        const payload = (await response.json()) as PredictorResponse;
-        setData(payload);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load price predictors.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
 
   useEffect(() => {
     const loadHistory = async () => {

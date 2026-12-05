@@ -1,28 +1,14 @@
 import { useEffect, useState } from "react";
+import { direction, type PriceChange } from "../components/priceChange/priceModel";
 
 // FPL's own price-change tracker (/api/price-changes/), loaded once per page
 // and shared by every table, card and profile; refreshed every 15 minutes,
 // as FPL refreshes it.
 
-export interface PriceProjection { offset: number; percent: number | null; likelihood: number | null }
-export interface PriceChange {
-  id: number;
-  name: string;
-  team: string | null;
-  position: string;
-  price: number;
-  ownership: number | null;
-  status: string | null;
-  progress: number | null;
-  predicted: number | null;
-  likelihood: number | null;
-  label: string;
-  projections: PriceProjection[];
-  hourlyRate: number | null;
-  trend: "up" | "down" | "flat";
-  lockedUntil: string | null;
-  calibrating: boolean;
-}
+export type { PriceChange, PriceProjection } from "../components/priceChange/priceModel";
+// FPL's likelihood score -5..+5: 4 or more is likely, 5 very likely.
+export { direction };
+
 export interface PriceChangeData {
   meta: { deadlines: string[]; lastUpdated: string | null };
   players: PriceChange[];
@@ -57,10 +43,4 @@ export function usePriceChanges(): PriceChangeData | null {
 export function usePriceChange(id: number | null | undefined): PriceChange | null {
   const data = usePriceChanges();
   return id == null ? null : data?.byId.get(id) ?? null;
-}
-
-// FPL's likelihood score -5..+5: 4 or more is likely, 5 very likely.
-export function direction(change: PriceChange | null): "rise" | "drop" | "hold" {
-  const l = change?.likelihood ?? 0;
-  return l >= 4 ? "rise" : l <= -4 ? "drop" : "hold";
 }

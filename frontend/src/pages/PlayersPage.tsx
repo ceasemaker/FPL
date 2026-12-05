@@ -1,9 +1,11 @@
-import { useState, useMemo } from "react";
+import { lazy, Suspense, useState, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePlayers, type Player } from "../hooks/usePlayers";
 import { PlayerModal } from "../components/PlayerModal";
 import { PlayerNotes, PlayersTable } from "../components/PlayersTable";
 import { availability, AVAILABILITY_FILTERS, type AvailabilityFilter, matchesAvailability, splitNews } from "../components/availability";
+import { byOwnership, calculateBestValue, filterPlayers, positionLabel as getPositionLabel } from "../components/players/playersModel";
+import { isPink } from "../edition";
 import "./PlayersPage.css";
 
 const TEAM_BADGE_BASE = "https://resources.premierleague.com/premierleague25/badges-alt/";
@@ -13,24 +15,16 @@ function getTeamBadgeUrl(teamCode: number | null): string | null {
   return `${TEAM_BADGE_BASE}${teamCode}.svg`;
 }
 
-function getPositionLabel(elementType: number): string {
-  switch (elementType) {
-    case 1: return "GKP";
-    case 2: return "DEF";
-    case 3: return "MID";
-    case 4: return "FWD";
-    default: return "—";
-  }
-}
-
-function calculateBestValue(player: Player): number {
-  if (player.now_cost === 0 || player.minutes_last_3 === 0) return 0;
-  const pointsPer90 = (player.points_last_3 / player.minutes_last_3) * 90;
-  const costInMillions = player.now_cost / 10;
-  return pointsPer90 / costInMillions;
-}
+// The Pink preview (src/edition.ts) prints its own Players section, with views
+// for cards, compare, price changes, watching and defensive points; the classic
+// page below is untouched. Loaded on demand so classic visitors never download it.
+const PinkPlayers = lazy(() => import("../components/pink/players/PinkPlayers").then((m) => ({ default: m.PinkPlayers })));
 
 export function PlayersPage() {
+  return isPink ? <Suspense fallback={null}><PinkPlayers /></Suspense> : <ClassicPlayersPage />;
+}
+
+function ClassicPlayersPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get("search") || "");
@@ -95,28 +89,13 @@ export function PlayersPage() {
   const filteredPlayers = useMemo(() => {
     if (!data?.players) return [];
 
-    const list = data.players.filter(player => {
-      // Team Filter
-      if (teamFilter !== "all" && player.team !== teamFilter) return false;
-
-      // Position Filter
-      if (positionFilter !== "all" && player.element_type !== Number(positionFilter)) return false;
-
-      // FDR Filter
-      if (player.avg_fdr !== null && player.avg_fdr > maxFdr) return false;
-
-      if (!matchesAvailability(availabilityFilter, player.status, player.chance)) return false;
-
-      // Best Value Filter
-      if (minBestValue > 0) {
-        const val = calculateBestValue(player);
-        if (val < minBestValue) return false;
-      }
-
-      return true;
-    });
+    const list = filterPlayers(
+      data.players,
+      { team: teamFilter, position: positionFilter, maxFdr, minBestValue },
+      (player) => matchesAvailability(availabilityFilter, player.status, player.chance),
+    );
     // Looking at injuries: the ones that hit the most managers first.
-    return injuryView ? [...list].sort((a, b) => (b.selected_by_percent ?? 0) - (a.selected_by_percent ?? 0)) : list;
+    return injuryView ? byOwnership(list) : list;
   }, [data?.players, teamFilter, positionFilter, maxFdr, availabilityFilter, minBestValue, injuryView]);
 
   const injurySummary = useMemo(() => {

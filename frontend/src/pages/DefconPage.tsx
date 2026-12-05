@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Crest } from "../components/match/icons";
 import { WatchStar } from "../components/WatchStar";
+import { defconRows, defconThreshold, hitRatePerMillion, type DefconSort as Sort } from "../components/defcon/defconModel";
+import { useDefcon } from "../components/defcon/useDefcon";
 import "./MatchPage.css";
 import "./TeamPage.css";
 import "./DefconPage.css";
@@ -10,37 +12,19 @@ import "./DefconPage.css";
 // defensive-contribution bonus. The hit rate (matches with the points over
 // matches played) is what repeats; volume per match and recent form follow.
 
-interface Recent { gw: number; hits: number; matches: number; dc: number }
-interface Row {
-  id: number; name: string; team: string; teamShort: string; position: "DEF" | "MID" | "FWD"; threshold: number;
-  price: number; ownership: number; matches: number; hits: number; hitRate: number; perMatch: number; per90: number | null;
-  minutes: number; points: number; recent: Recent[]; recentHits: number; recentMatches: number;
-}
-interface Payload { gameweek: number; thresholds: Record<string, number>; recentGameweeks: number; players: Row[]; available: boolean }
-type Sort = "hitRate" | "perMatch" | "recent" | "points" | "value";
-
 export function DefconPage() {
-  const [data, setData] = useState<Payload | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error } = useDefcon();
   const [pos, setPos] = useState<"DEF" | "MID" | "FWD">("DEF");
   const [minMatches, setMinMatches] = useState(4);
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>("hitRate");
 
-  useEffect(() => {
-    document.title = "DEFCON · AeroFPL";
-    fetch("/api/defcon/").then((r) => (r.ok ? r.json() : Promise.reject())).then(setData)
-      .catch(() => setError("DEFCON couldn't be loaded. Try again in a minute."));
-  }, []);
+  useEffect(() => { document.title = "DEFCON · AeroFPL"; }, []);
 
-  const rows = useMemo(() => (data?.players ?? [])
-    .filter((p) => p.position === pos && p.matches >= minMatches && (maxPrice == null || p.price <= maxPrice * 10))
-    .sort((a, b) => sort === "perMatch" ? b.perMatch - a.perMatch : sort === "recent" ? b.recentHits / (b.recentMatches || 1) - a.recentHits / (a.recentMatches || 1)
-      : sort === "points" ? b.points - a.points : sort === "value" ? b.hitRate / b.price - a.hitRate / a.price : b.hitRate - a.hitRate || b.perMatch - a.perMatch),
-  [data, pos, minMatches, maxPrice, sort]);
+  const rows = useMemo(() => defconRows(data?.players ?? [], pos, minMatches, maxPrice, sort), [data, pos, minMatches, maxPrice, sort]);
 
   const top = rows[0];
-  const threshold = data?.thresholds[pos] ?? (pos === "DEF" ? 10 : 12);
+  const threshold = defconThreshold(data, pos);
 
   return (
     <main className="aero-page mp-page tp-page dc-page">
@@ -86,7 +70,7 @@ export function DefconPage() {
                     <td className="n"><span className="dc-dots" aria-label={`${p.recentHits} of the last ${p.recentMatches} matches`}>{p.recent.map((r) => <i key={r.gw} className={r.hits ? "hit" : ""} title={`GW${r.gw}: ${r.dc} actions${r.hits ? ", points" : ""}`} />)}</span></td>
                     <td className="n">{p.perMatch.toFixed(1)}</td>
                     <td className="n">{p.points}</td>
-                    <td className="n">{(p.hitRate / (p.price / 10) * 100).toFixed(0)}</td>
+                    <td className="n">{hitRatePerMillion(p).toFixed(0)}</td>
                     <td className="n">£{(p.price / 10).toFixed(1)}m</td>
                   </tr>
                 ))}

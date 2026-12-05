@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import { direction, usePriceChanges, type PriceChange } from "../../hooks/usePriceChanges";
 import { Countdown, TrendArrow } from "./PriceChange";
+import { pct, trackerRows, type TrackerFilter as Filter } from "./priceModel";
 import "./PriceChange.css";
 
-type Filter = "all" | "rise" | "drop";
-const pct = (v: number | null) => (v === null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`);
 const PAGE = 30;
 
 // FPL's own price-change tracker as a sortable list: who is close to rising
@@ -13,7 +12,7 @@ export function PriceTracker({ onOpen }: { onOpen?: (id: number) => void }) {
   const data = usePriceChanges();
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(PAGE);
-  const rows = useMemo(() => (data?.players ?? []).filter((p) => filter === "all" || direction(p) === filter), [data, filter]);
+  const rows = useMemo(() => trackerRows(data?.players ?? [], filter), [data, filter]);
   const next = data?.meta.deadlines[0];
 
   return (

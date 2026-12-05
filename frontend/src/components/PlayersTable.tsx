@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Player } from "../hooks/usePlayers";
 import "./PlayersTable.css";
 import { availability, SET_PIECE_LABEL, splitNews } from "./availability";
-import { direction, usePriceChanges } from "../hooks/usePriceChanges";
+import { usePriceChanges } from "../hooks/usePriceChanges";
+import { likelyProgress } from "./priceChange/priceModel";
+import { calculateBestValue, nextSort, positionLabel, sortPlayers, type SortConfig, type SortField } from "./players/playersModel";
 import { PriceChangeBadge } from "./priceChange/PriceChange";
 import { WatchStar } from "./WatchStar";
 
@@ -15,55 +17,7 @@ interface PlayersTableProps {
     defaultSort?: SortConfig;
 }
 
-export type SortField =
-    | "web_name"
-    | "team"
-    | "element_type"
-    | "now_cost"
-    | "total_points"
-    | "form"
-    | "avg_fdr"
-    | "expected_goals"
-    | "goals_scored"
-    | "assists"
-    | "expected_assists"
-    | "clean_sheets"
-    | "expected_clean_sheets"
-    | "selected_by_percent"
-    | "best_value"
-    | "price_change";
-
-export interface SortConfig {
-    field: SortField;
-    direction: "asc" | "desc";
-}
-
-function getPositionLabel(elementType: number): string {
-    switch (elementType) {
-        case 1: return "GKP";
-        case 2: return "DEF";
-        case 3: return "MID";
-        case 4: return "FWD";
-        default: return "-";
-    }
-}
-
-function calculateBestValue(player: Player): number {
-    if (player.now_cost === 0) return 0;
-    // Points per 90 (last 3 GWs) / Cost
-    // Cost is in 0.1m units (e.g. 100 = 10.0m)
-    // We want to normalize this.
-    // Let's just do (Points Last 3) / (Cost / 10)
-    // But wait, user said "Points per 90 (last 3 GWs) ÷ Cost"
-    // Points per 90 = (Points / Minutes) * 90
-
-    if (player.minutes_last_3 === 0) return 0;
-
-    const pointsPer90 = (player.points_last_3 / player.minutes_last_3) * 90;
-    const costInMillions = player.now_cost / 10;
-
-    return pointsPer90 / costInMillions;
-}
+export type { SortConfig, SortField };
 
 export function PlayersTable({
     players,
@@ -77,94 +31,13 @@ export function PlayersTable({
     const prices = usePriceChanges();
     // FPL's progress towards the next price change, only where FPL rates a
     // rise or drop likely (the same rule the badge uses); 0 otherwise.
-    const priceProgress = (id: number) => {
-        const change = prices?.byId.get(id) ?? null;
-        return change && change.progress !== null && direction(change) !== "hold" ? change.progress : 0;
-    };
+    const priceProgress = (id: number) => likelyProgress(prices?.byId.get(id));
 
     const handleSort = (field: SortField) => {
-        setSortConfig((prev) => ({
-            field,
-            direction: prev.field === field && prev.direction === "desc" ? "asc" : "desc",
-        }));
+        setSortConfig((prev) => nextSort(prev, field));
     };
 
-    const sortedPlayers = [...players].sort((a, b) => {
-        const { field, direction } = sortConfig;
-        let valA: number | string = 0;
-        let valB: number | string = 0;
-
-        switch (field) {
-            case "web_name":
-                valA = a.web_name;
-                valB = b.web_name;
-                break;
-            case "team":
-                valA = a.team || "";
-                valB = b.team || "";
-                break;
-            case "element_type":
-                valA = a.element_type;
-                valB = b.element_type;
-                break;
-            case "now_cost":
-                valA = a.now_cost;
-                valB = b.now_cost;
-                break;
-            case "total_points":
-                valA = a.total_points;
-                valB = b.total_points;
-                break;
-            case "form":
-                valA = a.form || 0;
-                valB = b.form || 0;
-                break;
-            case "avg_fdr":
-                valA = a.avg_fdr || 0;
-                valB = b.avg_fdr || 0;
-                break;
-            case "expected_goals":
-                valA = a.expected_goals || 0;
-                valB = b.expected_goals || 0;
-                break;
-            case "goals_scored":
-                valA = a.goals_scored;
-                valB = b.goals_scored;
-                break;
-            case "assists":
-                valA = a.assists;
-                valB = b.assists;
-                break;
-            case "expected_assists":
-                valA = a.expected_assists || 0;
-                valB = b.expected_assists || 0;
-                break;
-            case "clean_sheets":
-                valA = a.clean_sheets;
-                valB = b.clean_sheets;
-                break;
-            case "expected_clean_sheets":
-                valA = a.expected_clean_sheets;
-                valB = b.expected_clean_sheets;
-                break;
-            case "selected_by_percent":
-                valA = a.selected_by_percent || 0;
-                valB = b.selected_by_percent || 0;
-                break;
-            case "best_value":
-                valA = calculateBestValue(a);
-                valB = calculateBestValue(b);
-                break;
-            case "price_change":
-                valA = priceProgress(a.id);
-                valB = priceProgress(b.id);
-                break;
-        }
-
-        if (valA < valB) return direction === "asc" ? -1 : 1;
-        if (valA > valB) return direction === "asc" ? 1 : -1;
-        return 0;
-    });
+    const sortedPlayers = sortPlayers(players, sortConfig, priceProgress);
 
     const SortIcon = ({ field }: { field: SortField }) => {
         if (sortConfig.field !== field) return <span className="sort-icon">↕</span>;
@@ -236,7 +109,7 @@ export function PlayersTable({
                                     </div>
                                 </td>
                                 <td className="text">{player.team}</td>
-                                <td className="text">{getPositionLabel(player.element_type)}</td>
+                                <td className="text">{positionLabel(player.element_type, "-")}</td>
                                 <td>£{(player.now_cost / 10).toFixed(1)}m</td>
                                 <td className="td-price-change">
                                     {priceProgress(player.id) !== 0 ? <PriceChangeBadge athleteId={player.id} /> : <span className="pc-none" aria-label="No likely change">–</span>}
