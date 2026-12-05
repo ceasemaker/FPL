@@ -24,16 +24,11 @@ interface Rating {
 const POS_WORD: Record<string, string> = { GKP: "Goalkeeper", DEF: "Defence", MID: "Midfield", FWD: "Attack" };
 const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 
-export function RateTeamPage() {
-  const [params, setParams] = useSearchParams();
-  const initial = params.get("manager") ?? safeGet("fpl_manager_id") ?? "";
-  const [draft, setDraft] = useState(initial);
-  const [id, setId] = useState<number | null>(/^\d+$/.test(initial) ? Number(initial) : null);
+/** The rating for a manager ID: loads when the ID changes (null waits). Shared with My team's Rating tab. */
+export function useRating(id: number | null) {
   const [data, setData] = useState<Rating | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => { document.title = "Rate my team · AeroFPL"; }, []);
   useEffect(() => {
     if (!id) return;
     let alive = true;
@@ -45,6 +40,17 @@ export function RateTeamPage() {
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [id]);
+  return { data, error, setError, loading };
+}
+
+export function RateTeamPage() {
+  const [params, setParams] = useSearchParams();
+  const initial = params.get("manager") ?? safeGet("fpl_manager_id") ?? "";
+  const [draft, setDraft] = useState(initial);
+  const [id, setId] = useState<number | null>(/^\d+$/.test(initial) ? Number(initial) : null);
+  const { data, error, setError, loading } = useRating(id);
+
+  useEffect(() => { document.title = "Rate my team · AeroFPL"; }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -53,8 +59,6 @@ export function RateTeamPage() {
     const next = new URLSearchParams(params); next.set("manager", draft.trim()); setParams(next, { replace: true });
   };
 
-  const t = data?.top100;
-  const span = data?.weeks.length ? (data.weeks.length > 1 ? `GW${data.weeks[0]}–${data.weeks[data.weeks.length - 1]}` : `GW${data.weeks[0]}`) : "";
   return (
     <main className="aero-page mp-page tp-page pl-page rt-page">
       <header className="tp-index-head">
@@ -66,6 +70,17 @@ export function RateTeamPage() {
         <input id="rt-id" className="aero-input" inputMode="numeric" placeholder="e.g. 576154" value={draft} onChange={(e) => setDraft(e.target.value)} />
         <button type="submit" className="aero-button primary" disabled={loading}>{loading ? "Rating…" : "Rate my team"}</button>
       </form>
+      <RatingResults data={data} error={error} loading={loading} planHref={data?.manager ? `/planner?manager=${data.manager.id}` : "/planner"} />
+    </main>
+  );
+}
+
+/** The rating itself: score, by position, weakest links. `planHref` is where "Plan transfers for these" goes. */
+export function RatingResults({ data, error, loading, planHref }: { data: Rating | null; error: string | null; loading: boolean; planHref: string }) {
+  const t = data?.top100;
+  const span = data?.weeks.length ? (data.weeks.length > 1 ? `GW${data.weeks[0]}–${data.weeks[data.weeks.length - 1]}` : `GW${data.weeks[0]}`) : "";
+  return (
+    <>
       {error && <p className="mp-error" role="alert">{error}</p>}
       {loading && <div className="mp-skeleton tall" aria-busy="true" />}
       {data && !data.available && <p className="mp-note">{data.reason}</p>}
@@ -109,12 +124,12 @@ export function RateTeamPage() {
                 ))}
               </ul>
               {data.flagged.length > 0 && <p className="mp-note">Flagged by FPL: {data.flagged.map((p) => p.name).join(", ")}.</p>}
-              <Link className="aero-button primary rt-plan" to={`/planner?manager=${data.manager.id}`}>Plan transfers for these</Link>
+              <Link className="aero-button primary rt-plan" to={planHref}>Plan transfers for these</Link>
             </section>
           </div>
           {data.record && <p className="mp-foot">Projections from the AeroFPL points forecast: tested on {data.record.playerWeeks.toLocaleString()} player-weeks ({data.record.seasons.join(", ")}), off by {data.record.modelError.toFixed(2)} points a week on average against {data.record.formError.toFixed(2)} for form alone. The top-100 squads are from gameweek {t?.gameweek ?? "–"}; each squad is scored the same way (best legal XI each week, captain doubled, no transfers).</p>}
         </>
       )}
-    </main>
+    </>
   );
 }

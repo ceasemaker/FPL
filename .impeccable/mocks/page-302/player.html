@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroFPL · Page 430 · Haaland</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Red+Hat+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="../_data/data.js"></script>
+</head>
+<body>
+<div class="screen">
+  <header class="tt-head">
+    <span class="pnum">P430</span>
+    <span class="svc">AeroFPL</span>
+    <form class="jump" onsubmit="return false">
+      <label for="jump">Page</label>
+      <input id="jump" data-jump inputmode="numeric" maxlength="3" autocomplete="off" placeholder="___" aria-describedby="jumphint">
+    </form>
+    <span class="date" data-date></span>
+    <span class="clock" data-clock aria-hidden="true"></span>
+  </header>
+  <p id="jumphint" class="jump-msg" data-jump-msg aria-live="polite">Players › Forwards › Haaland</p>
+
+  <nav class="index" aria-label="Pages">
+    <a href="home.html"><b>100</b><span>Home</span></a>
+    <a href="#"><b>300</b><span>Matches</span></a>
+    <a href="player.html" aria-current="page"><b>400</b><span>Players</span></a>
+    <a href="#"><b>500</b><span>Stats Explorer</span></a>
+    <a href="#"><b>600</b><span>Teams</span></a>
+    <a href="#"><b>700</b><span>My team</span></a>
+    <a href="#"><b>800</b><span>Labs</span></a>
+  </nav>
+
+  <main>
+    <header class="p-head">
+      <canvas class="pix" width="22" height="28" data-pix="" aria-hidden="true"></canvas>
+      <div>
+        <h1 data-name>Haaland</h1>
+        <p class="sub" data-sub></p>
+      </div>
+      <p class="tags"><span class="tag official">Official FPL</span></p>
+    </header>
+
+    <dl class="facts" data-facts></dl>
+
+    <p class="summary" data-summary></p>
+
+    <section aria-labelledby="h-gw">
+      <div class="band"><h2 id="h-gw">In FPL this gameweek</h2><span class="pg">P431</span></div>
+      <div class="gw" data-gw></div>
+    </section>
+
+    <section aria-labelledby="h-next">
+      <div class="band"><h2 id="h-next">What's next</h2><span class="pg">P432</span></div>
+      <div class="next" data-next></div>
+      <div class="legend"><span><i style="background:var(--green)"></i>Easy (2)</span><span><i style="background:var(--white)"></i>Medium (3)</span><span><i style="background:var(--red)"></i>Hard (4)</span><span>Official FPL difficulty</span></div>
+    </section>
+
+    <section aria-labelledby="h-cmp">
+      <div class="band green"><h2 id="h-cmp">How he compares</h2><span class="pg">P433</span></div>
+      <p class="note" style="margin-bottom:8px"><span class="tag pl">PL only</span> Per 90 minutes, ranked among 22 forwards with at least 600 league minutes. Longer bar means better.</p>
+      <div data-compare></div>
+    </section>
+
+    <div class="duo">
+      <section aria-labelledby="h-games">
+        <div class="band quiet"><h2 id="h-games">Last five games</h2><span class="pg">P434</span></div>
+        <div class="scroll-x">
+          <table class="tt">
+            <thead><tr><th scope="col">Gameweek</th><th scope="col">Result</th><th scope="col" class="hide-sm">Mins</th><th scope="col">Goals</th><th scope="col" class="hide-sm">Assists</th><th scope="col">xG</th><th scope="col">Points</th></tr></thead>
+            <tbody data-games></tbody>
+          </table>
+        </div>
+      </section>
+      <section aria-labelledby="h-comp">
+        <div class="band quiet"><h2 id="h-comp">Season by competition</h2><span class="pg">P435</span></div>
+        <div class="scroll-x">
+          <table class="tt">
+            <thead><tr><th scope="col">Competition</th><th scope="col">Apps</th><th scope="col">Goals</th><th scope="col" class="hide-sm">Assists</th><th scope="col">xG</th></tr></thead>
+            <tbody data-comps></tbody>
+          </table>
+        </div>
+        <p class="note" style="margin-top:10px">We have no expected-goals figures for the Champions League, so that cell says so instead of showing 0.</p>
+      </section>
+    </div>
+  </main>
+
+  <p class="foot">Illustrative data for a design mock. Type 100 for Home, 400 for Players.</p>
+</div>
+
+<div class="fastext">
+  <nav aria-label="Quick actions">
+    <a class="fk-red" href="#">Add to plan</a>
+    <a class="fk-green" href="#">Compare</a>
+    <a class="fk-yellow" href="#h-games">Every game</a>
+    <a class="fk-cyan" href="#">Stats Explorer</a>
+  </nav>
+</div>
+
+<script>
+(function () {
+  const P = window.AERO.player;
+  const posName = { FWD: "Forward", MID: "Midfielder", DEF: "Defender", GKP: "Goalkeeper" };
+  document.querySelector(".p-head canvas").dataset.pix = P.image_url;
+  document.querySelector("[data-sub]").textContent = `${P.first_name} ${P.second_name} · ${P.team} · ${posName[P.pos]}`;
+  document.querySelector("[data-facts]").innerHTML = `
+    <div><dt>Price</dt><dd>£${P.now_cost.toFixed(1)}m</dd></div>
+    <div><dt>Owned by</dt><dd>${P.selected_by_percent.toFixed(1)}%</dd></div>
+    <div><dt>Status</dt><dd class="ok">Available</dd></div>
+    <div><dt>Starts</dt><dd>${P.starts}</dd></div>`;
+  document.querySelector("[data-summary]").innerHTML = P.summary
+    .replace("14 league goals", "<b>14 league goals</b>")
+    .replace("0.97 expected goals per 90", "<b>0.97 expected goals per 90</b>");
+
+  document.querySelector("[data-gw]").innerHTML = `
+    <div><p class="k">Form <span class="tag official">Official FPL</span></p><p class="v">${P.form.toFixed(1)}<small>pts a game</small></p><p class="note">Average over his last four games</p></div>
+    <div><p class="k">Total points</p><p class="v">${P.total_points}</p><p class="note">${P.minutes.toLocaleString("en-GB")} minutes this season</p></div>
+    <div><p class="k">Price <span class="tag est">FPL estimate</span></p><p class="v">${P.price_progress}%<small>to a rise</small></p>
+      <span class="bar est track"><i style="--w:${P.price_progress}%;--c:var(--green)"></i></span></div>`;
+
+  document.querySelector("[data-next]").innerHTML = P.next.map(([opp, ha, d, gw]) => `
+    <span class="fx d${d}"><span class="gwn">GW${gw}</span>${opp}<small>${ha === "H" ? "Home" : "Away"} · ${d}</small></span>`).join("");
+
+  document.querySelector("[data-compare]").innerHTML = P.compares.map((c) => {
+    const cls = c.pct >= 90 ? "top" : c.pct <= 20 ? "low" : "mid";
+    const ord = (n) => n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
+    return `<div class="cmp-row ${cls}"><span class="lbl">${c.label}</span><span class="p90">${c.per90.toFixed(2)}</span>
+      <span class="bar track"><i style="--w:${c.pct}%"></i></span><span class="rk">${ord(c.rank)} of ${c.of}</span></div>`;
+  }).join("");
+
+  document.querySelector("[data-games]").innerHTML = P.gameLog.slice().reverse().map((g) => {
+    const r = g.result[0] === "W" ? "w" : g.result[0] === "L" ? "l" : "dr";
+    return `<tr><td style="white-space:nowrap">GW${g.gw} ${g.opp} (${g.ha})</td><td><span class="${r}">${g.result}</span></td><td class="hide-sm">${g.min}</td><td>${g.g}</td><td class="hide-sm">${g.a}</td><td>${g.xg.toFixed(2)}</td><td class="pts">${g.pts}</td></tr>`;
+  }).join("");
+
+  document.querySelector("[data-comps]").innerHTML = P.competitions.map((c) => `
+    <tr><td>${c.comp}</td><td>${c.apps}</td><td>${c.goals}</td><td class="hide-sm">${c.assists}</td><td>${c.xg == null ? '<span class="none">no xG</span>' : c.xg.toFixed(1)}</td></tr>`).join("");
+})();
+</script>
+<script src="tt.js"></script>
+</body>
+</html>

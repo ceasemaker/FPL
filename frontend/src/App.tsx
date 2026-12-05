@@ -23,14 +23,18 @@ const MatchPage = lazy(() => import("./pages/MatchPage").then((m) => ({ default:
 const MatchFromFixture = lazy(() => import("./pages/MatchPage").then((m) => ({ default: m.MatchFromFixture })));
 const ModelLabPage = lazy(() => import("./pages/ModelLabPage").then((m) => ({ default: m.ModelLabPage })));
 const DecisionDashboardPage = lazy(() => import("./pages/DecisionDashboardPage").then((m) => ({ default: m.DecisionDashboardPage })));
+const MyTeamPage = lazy(() => import("./pages/MyTeamPage").then((m) => ({ default: m.MyTeamPage })));
 
 import { Navigation } from "./components/Navigation";
+import { PinkShell } from "./components/pink/PinkShell";
+import { isPink } from "./edition";
 
 
 export default function App() {
   return (
     <>
-      <Navigation />
+      {/* The Pink preview (src/edition.ts) swaps the sidebar for its masthead. */}
+      {isPink ? <PinkShell /> : <Navigation />}
       <Suspense fallback={<div className="page">Loading...</div>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -47,6 +51,7 @@ export default function App() {
           <Route path="/analyse" element={<AnalyzeManagerPage />} />
           <Route path="/analyze" element={<Navigate to="/analyse" replace />} />
           <Route path="/planner" element={<PlannerPage />} />
+          <Route path="/my-team" element={<MyTeamPage />} />
           <Route path="/watchlist" element={<WatchlistPage />} />
           <Route path="/team-news" element={<Navigate to="/players?status=flagged" replace />} />
           <Route path="/rate-my-team" element={<RateTeamPage />} />

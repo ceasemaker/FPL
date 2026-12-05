@@ -7,8 +7,6 @@ import "./AnalyzeManagerPage.css";
 export function AnalyzeManagerPage() {
   const [managerId, setManagerId] = useState<string>("");
   const [activeManagerId, setActiveManagerId] = useState<string | null>(null);
-  const [view, setView] = useState<"history" | "gameweek">("gameweek");
-  const [selectedGameweek, setSelectedGameweek] = useState<number | null>(null);
   // A manager opened from a link (?manager=123, e.g. the homepage's top 100)
   // is shown but not remembered, so it never replaces the visitor's own ID.
   const [linkedId] = useState(() => {
@@ -19,16 +17,12 @@ export function AnalyzeManagerPage() {
   // Load from localStorage on mount
   useEffect(() => {
     const savedManagerId = linkedId ?? localStorage.getItem("fpl_manager_id");
-    const savedView = localStorage.getItem("fpl_manager_view");
     // The gameweek isn't remembered: the page always opens on the latest one.
     localStorage.removeItem("fpl_selected_gameweek");
 
     if (savedManagerId) {
       setManagerId(savedManagerId);
       setActiveManagerId(savedManagerId);
-    }
-    if (savedView === "history" || savedView === "gameweek") {
-      setView(savedView);
     }
   }, []);
 
@@ -38,10 +32,6 @@ export function AnalyzeManagerPage() {
       localStorage.setItem("fpl_manager_id", activeManagerId);
     }
   }, [activeManagerId]);
-
-  useEffect(() => {
-    localStorage.setItem("fpl_manager_view", view);
-  }, [view]);
 
   const handleAnalyze = () => {
     if (managerId.trim()) {
@@ -89,51 +79,8 @@ export function AnalyzeManagerPage() {
         </p>
       </section>
 
-      {activeManagerId && (
-        <p className="aero-note analyze-data-note" role="status">
-          <strong>What you are seeing:</strong> the selected manager’s official public FPL squad and scores. The gameweek selector controls the snapshot; the team panel labels whether it is current or historical and when it was loaded.
-        </p>
-      )}
-
       {activeManagerId ? (
-        <>
-          <div className="analyze-views" role="tablist" aria-label="Manager view">
-            <button
-              role="tab"
-              aria-selected={view === "gameweek"}
-              className={view === "gameweek" ? "active" : ""}
-              onClick={() => setView("gameweek")}
-            >
-              Gameweek team
-            </button>
-            <button
-              role="tab"
-              aria-selected={view === "history"}
-              className={view === "history" ? "active" : ""}
-              onClick={() => setView("history")}
-            >
-              Season history
-            </button>
-          </div>
-
-          <div className="analyze-content-grid">
-            <div className="analyze-main-content">
-              {view === "history" ? (
-                <ManagerHistory managerId={activeManagerId} />
-              ) : (
-                <ManagerGameweek
-                  managerId={activeManagerId}
-                  selectedGameweek={selectedGameweek}
-                  onGameweekChange={setSelectedGameweek}
-                />
-              )}
-            </div>
-
-            <aside className="analyze-sidebar">
-              <ManagerSummary managerId={activeManagerId} />
-            </aside>
-          </div>
-        </>
+        <ManagerAnalysis managerId={activeManagerId} />
       ) : (
         <section className="aero-card analyze-empty">
           <h2>Ready when you are</h2>
@@ -141,5 +88,64 @@ export function AnalyzeManagerPage() {
         </section>
       )}
     </main>
+  );
+}
+
+/** The analysis for one manager: the data note, Gameweek team / Season history, and the summary.
+ * Shared by /analyse and the My team page's Season tab. */
+export function ManagerAnalysis({ managerId }: { managerId: string }) {
+  const [view, setView] = useState<"history" | "gameweek">(() => {
+    const saved = localStorage.getItem("fpl_manager_view");
+    return saved === "history" || saved === "gameweek" ? saved : "gameweek";
+  });
+  const [selectedGameweek, setSelectedGameweek] = useState<number | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem("fpl_manager_view", view);
+  }, [view]);
+
+  return (
+    <>
+      <p className="aero-note analyze-data-note" role="status">
+        <strong>What you are seeing:</strong> the selected manager’s official public FPL squad and scores. The gameweek selector controls the snapshot; the team panel labels whether it is current or historical and when it was loaded.
+      </p>
+
+      <div className="analyze-views" role="tablist" aria-label="Manager view">
+        <button
+          role="tab"
+          aria-selected={view === "gameweek"}
+          className={view === "gameweek" ? "active" : ""}
+          onClick={() => setView("gameweek")}
+        >
+          Gameweek team
+        </button>
+        <button
+          role="tab"
+          aria-selected={view === "history"}
+          className={view === "history" ? "active" : ""}
+          onClick={() => setView("history")}
+        >
+          Season history
+        </button>
+      </div>
+
+      <div className="analyze-content-grid">
+        <div className="analyze-main-content">
+          {view === "history" ? (
+            <ManagerHistory managerId={managerId} />
+          ) : (
+            <ManagerGameweek
+              managerId={managerId}
+              selectedGameweek={selectedGameweek}
+              onGameweekChange={setSelectedGameweek}
+            />
+          )}
+        </div>
+
+        <aside className="analyze-sidebar">
+          <ManagerSummary managerId={managerId} />
+        </aside>
+      </div>
+    </>
   );
 }

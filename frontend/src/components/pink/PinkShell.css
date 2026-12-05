@@ -1,0 +1,118 @@
+/* The Pink shell: edition line, masthead, section index, deadline strip.
+ * Follows .impeccable/mocks/the-pink/style.css (Masthead, Pinned strip). */
+
+[data-edition="pink"] .pink-shell {
+  width: 100%;
+  max-width: var(--sheet-max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  color: var(--ink);
+}
+
+/* ---- Edition line: dateline and data freshness. */
+[data-edition="pink"] .pink-edition {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 0 10px;
+  border-bottom: var(--rule-single);
+  font: 600 13px/1.3 var(--table);
+  letter-spacing: 0.01em;
+}
+[data-edition="pink"] .pink-edition__line { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+[data-edition="pink"] .pink-edition__fresh,
+[data-edition="pink"] .pink-edition__preview { color: var(--ink-soft); font-weight: 500; }
+
+[data-edition="pink"] .pink-search { display: flex; flex: none; align-items: center; border: var(--rule-single); background: var(--pink-pale); }
+[data-edition="pink"] .pink-search label { padding: 0 8px; font-weight: 700; }
+[data-edition="pink"] .pink-search input {
+  width: 200px;
+  padding: 7px 10px 7px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 14px var(--text);
+  outline-offset: 0;
+}
+
+/* ---- Masthead: the word AeroFPL only. */
+[data-edition="pink"] .pink-masthead {
+  display: block;
+  padding: 18px 0 10px;
+  text-align: center;
+  text-decoration: none;
+  font: 900 clamp(64px, 11vw, 148px)/0.86 var(--banner);
+  letter-spacing: -0.01em;
+}
+[data-edition="pink"] .pink-masthead:hover { text-decoration: none; }
+
+/* ---- Section index: seven items between a double and a single rule. */
+[data-edition="pink"] .pink-index {
+  display: flex;
+  justify-content: center;
+  border-top: var(--rule-double);
+  border-bottom: var(--rule-single);
+  font: 700 15px/1 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+[data-edition="pink"] .pink-index a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 13px 18px 11px;
+  border-bottom: 3px solid transparent;
+  text-decoration: none;
+  white-space: nowrap;
+}
+[data-edition="pink"] .pink-index a + a { border-left: var(--rule-hair); }
+[data-edition="pink"] .pink-index a:hover { background: var(--pink-deep); }
+[data-edition="pink"] .pink-index a[aria-current="page"] { border-bottom-color: var(--ink); background: var(--pink-deep); }
+[data-edition="pink"] .pink-index a:focus-visible { outline-offset: -3px; }
+
+/* ---- Pinned deadline strip: phones only. */
+[data-edition="pink"] .pink-strip {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--ink);
+  color: var(--pink);
+  font: 700 15px/1.2 var(--table);
+  transform: translateY(-100%);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-edition="pink"] .pink-strip.is-shown { transform: none; }
+[data-edition="pink"] .pink-strip b { font: 800 22px/1 var(--banner); letter-spacing: 0.01em; }
+[data-edition="pink"] .pink-strip a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pink); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-edition="pink"] .pink-strip { transition: none; }
+}
+
+@media (max-width: 1080px) {
+  [data-edition="pink"] .pink-index a { padding-inline: 12px; }
+}
+
+@media (max-width: 760px) {
+  [data-edition="pink"] .pink-strip { display: flex; }
+  [data-edition="pink"] .pink-edition { flex-wrap: wrap; gap: 8px; padding: 10px 0 8px; font-size: 12px; }
+  [data-edition="pink"] .pink-edition__line { gap: 2px 12px; }
+  [data-edition="pink"] .pink-search { display: none; }
+  [data-edition="pink"] .pink-masthead { padding: 10px 0 8px; text-align: left; font-size: 56px; }
+  [data-edition="pink"] .pink-index {
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+    font-size: 13px;
+  }
+  [data-edition="pink"] .pink-index::-webkit-scrollbar { display: none; }
+  [data-edition="pink"] .pink-index a { flex: none; padding: 12px 12px 10px; }
+}
