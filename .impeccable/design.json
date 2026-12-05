@@ -1,347 +1,458 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T00:00:00+00:00",
+  "generatedAt": "2026-10-26T17:06:31+00:00",
   "title": "Design System: AeroFPL",
   "extensions": {
     "colorMeta": {
-      "pink": {
-        "role": "neutral",
-        "displayName": "Salmon Newsprint",
-        "canonical": "#f2d3c7",
+      "lime": {
+        "role": "primary",
+        "displayName": "Spring Bud Lime",
+        "canonical": "#a5ff01",
         "tonalRamp": [
-          "#180501",
-          "#341e15",
-          "#523930",
-          "#71574d",
-          "#92766b",
-          "#b4978c",
-          "#dbbdb1",
-          "#ffe7db"
+          "#1c2a05",
+          "#2f4709",
+          "#45670d",
+          "#5f7a2e",
+          "#78c800",
+          "#8fe800",
+          "#a5ff01",
+          "#b6ff33"
         ]
       },
-      "pink-deep": {
-        "role": "neutral",
-        "displayName": "Pressed Pink",
-        "canonical": "#e9c0b1"
+      "lime-hover": {
+        "role": "primary",
+        "displayName": "Lime Hover",
+        "canonical": "#b6ff33"
       },
-      "pink-pale": {
-        "role": "neutral",
-        "displayName": "Pale Newsprint",
-        "canonical": "#f7e2d9"
+      "lime-wash": {
+        "role": "primary",
+        "displayName": "Lime Wash",
+        "canonical": "rgba(165, 255, 1, 0.10)"
       },
       "ink": {
-        "role": "primary",
-        "displayName": "Press Black",
-        "canonical": "#1a1414",
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#101011",
         "tonalRamp": [
-          "#0f0a0a",
-          "#292222",
-          "#453e3e",
-          "#635b5b",
-          "#837b7b",
-          "#a49c9c",
-          "#cac2c2",
-          "#f5ecec"
+          "#101011",
+          "#1b1b1d",
+          "#262628",
+          "#2e2e31",
+          "#636366",
+          "#86868b",
+          "#a1a1a6",
+          "#f5f5f7"
         ]
       },
-      "ink-soft": {
+      "surface": {
         "role": "neutral",
-        "displayName": "Faded Ink",
-        "canonical": "#4a3530"
+        "displayName": "Graphite",
+        "canonical": "#1b1b1d"
       },
-      "ink-muted": {
+      "surface-raised": {
         "role": "neutral",
-        "displayName": "Pencil",
-        "canonical": "#6b4f48"
+        "displayName": "Raised Graphite",
+        "canonical": "#262628"
       },
-      "rule": {
+      "surface-hover": {
         "role": "neutral",
-        "displayName": "Column Rule",
-        "canonical": "#1a1414"
+        "displayName": "Hover Graphite",
+        "canonical": "#2e2e31"
       },
-      "hair": {
+      "fill": {
+        "role": "neutral",
+        "displayName": "Tertiary Fill",
+        "canonical": "rgba(118, 118, 128, 0.24)"
+      },
+      "segment-on": {
+        "role": "neutral",
+        "displayName": "Selected Segment",
+        "canonical": "#636366"
+      },
+      "line": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "rgba(26, 20, 20, 0.28)"
+        "canonical": "rgba(255, 255, 255, 0.09)"
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "rgba(255, 255, 255, 0.14)"
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Off-white",
+        "canonical": "#f5f5f7"
+      },
+      "text-soft": {
+        "role": "neutral",
+        "displayName": "Soft Text",
+        "canonical": "#d1d1d6"
+      },
+      "text-dim": {
+        "role": "neutral",
+        "displayName": "Secondary Text",
+        "canonical": "#a1a1a6"
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Tertiary Text",
+        "canonical": "#86868b"
+      },
+      "negative": {
+        "role": "status",
+        "displayName": "Coral",
+        "canonical": "#ff4c5e",
+        "tonalRamp": [
+          "#2a0d11",
+          "#4a161d",
+          "#7a3b3b",
+          "#b8303f",
+          "#ff4c5e",
+          "#ff7a87",
+          "#ffb4bc",
+          "#ffe0e4"
+        ]
+      },
+      "negative-soft": {
+        "role": "status",
+        "displayName": "Soft Coral",
+        "canonical": "#ff7a87"
+      },
+      "warn": {
+        "role": "status",
+        "displayName": "Amber",
+        "canonical": "#e2b75b",
+        "tonalRamp": [
+          "#2a210d",
+          "#4a3a17",
+          "#76602a",
+          "#a8873f",
+          "#e2b75b",
+          "#f5d06f",
+          "#f8e0a0",
+          "#fcf0d2"
+        ]
+      },
+      "warn-soft": {
+        "role": "status",
+        "displayName": "Soft Amber",
+        "canonical": "#f5d06f"
+      },
+      "info": {
+        "role": "tertiary",
+        "displayName": "Info Cyan",
+        "canonical": "#64d2ff"
+      },
+      "us": {
+        "role": "secondary",
+        "displayName": "Us Light",
+        "canonical": "#e8e8e8"
+      },
+      "them": {
+        "role": "secondary",
+        "displayName": "Them Grey",
+        "canonical": "#8f8f8f"
+      },
+      "europe": {
+        "role": "secondary",
+        "displayName": "Europe Blue",
+        "canonical": "#7aa7ff"
+      },
+      "cup": {
+        "role": "secondary",
+        "displayName": "Cup Violet",
+        "canonical": "#c59bff"
+      },
+      "fdr-2": {
+        "role": "status",
+        "displayName": "FDR Easy Pale Lime",
+        "canonical": "#b8e986"
+      },
+      "fdr-3": {
+        "role": "status",
+        "displayName": "FDR 3 Sage",
+        "canonical": "#95ae67"
+      },
+      "fdr-4": {
+        "role": "status",
+        "displayName": "FDR 4 Amber",
+        "canonical": "#e2b75b"
+      },
+      "fdr-5": {
+        "role": "status",
+        "displayName": "FDR 5 Coral",
+        "canonical": "#ff4c5e"
+      },
+      "pitch-a": {
+        "role": "neutral",
+        "displayName": "Pitch Stripe A",
+        "canonical": "#17241a"
+      },
+      "pitch-b": {
+        "role": "neutral",
+        "displayName": "Pitch Stripe B",
+        "canonical": "#1a291d"
+      },
+      "pitch-line": {
+        "role": "neutral",
+        "displayName": "Pitch Line",
+        "canonical": "#2b3a2d"
       }
     },
-    "halftone": [
-      {
-        "name": "tone-20",
-        "value": "radial-gradient(#1a1414 22%, transparent 24%) 0 0 / 4px 4px",
-        "purpose": "Lightest screen: fixture difficulty 2."
-      },
-      {
-        "name": "tone-40",
-        "value": "radial-gradient(#1a1414 34%, transparent 36%) 0 0 / 4px 4px",
-        "purpose": "Estimate bars, difficulty 3, pitch player dots."
-      },
-      {
-        "name": "tone-60",
-        "value": "radial-gradient(#1a1414 46%, transparent 48%) 0 0 / 4px 4px",
-        "purpose": "Default ranked bar fill."
-      },
-      {
-        "name": "tone-80",
-        "value": "radial-gradient(#1a1414 58%, transparent 60%) 0 0 / 4px 4px",
-        "purpose": "Official or standout bars, difficulty 4."
-      },
-      {
-        "name": "tone-solid",
-        "value": "#1a1414",
-        "purpose": "Difficulty 5."
-      },
-      {
-        "name": "photo-screen",
-        "value": "filter: grayscale(1) contrast(1.7) brightness(0.82); mix-blend-mode: multiply; overlay radial-gradient(transparent 52%, #f2d3c7 56%) 0 0 / 3px 3px",
-        "purpose": "Every photo is printed as a halftone on the pink."
-      }
-    ],
-    "rules": [
-      {
-        "name": "hairline",
-        "value": "1px solid rgba(26, 20, 20, 0.28)",
-        "purpose": "Between list and table rows."
-      },
-      {
-        "name": "single",
-        "value": "1px solid #1a1414",
-        "purpose": "Under the edition line, between columns, under the lead."
-      },
-      {
-        "name": "heading",
-        "value": "2px solid #1a1414",
-        "purpose": "Under section heads and table headers; 2px solid boxes for official blocks."
-      },
-      {
-        "name": "estimate",
-        "value": "2px dashed #1a1414",
-        "purpose": "Estimate boxes and their heading rules."
-      },
-      {
-        "name": "double",
-        "value": "4px double #1a1414",
-        "purpose": "Above the section index, between bands, above the colophon."
-      }
-    ],
     "typographyMeta": {
-      "masthead": {
-        "displayName": "Masthead",
-        "purpose": "The word AeroFPL only. 56px and left-aligned on phones."
+      "large-title": {
+        "displayName": "Large title",
+        "purpose": "The Home heading only."
       },
-      "banner": {
-        "displayName": "Banner",
-        "purpose": "One lead story per page, in capitals; on Home the deadline countdown. 64px on phones."
+      "title": {
+        "displayName": "Title",
+        "purpose": "Page titles in the page header."
       },
-      "feature-name": {
-        "displayName": "Feature name",
-        "purpose": "Player name on a player page, capitals. 76px on phones."
+      "section": {
+        "displayName": "Section",
+        "purpose": "Section headings, fact-strip figures, the sidebar wordmark."
       },
-      "section-head": {
-        "displayName": "Section head",
-        "purpose": "Block headings in capitals with a 2px rule under. 30px on phones."
-      },
-      "section-head-small": {
-        "displayName": "Section head (quiet)",
-        "purpose": "Quieter lower-half blocks."
-      },
-      "figure-large": {
-        "displayName": "Large figure",
-        "purpose": "Fact figures; the clock uses 40px at 800."
-      },
-      "figure": {
-        "displayName": "Figure",
-        "purpose": "Ranked values and per-90 figures."
-      },
-      "standfirst": {
-        "displayName": "Standfirst",
-        "purpose": "One-paragraph summary under a banner, max about 46ch. 18px on phones."
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Panel titles and player names in panels."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "News lines, notes in boxes, record lines. Tabular figures on."
+        "purpose": "Copy, table cells, controls, sidebar labels."
       },
-      "name": {
-        "displayName": "Name",
-        "purpose": "Player names in lists; 19px in the Stop Press."
+      "data": {
+        "displayName": "Data",
+        "purpose": "Numbers in tables: Body at 500 with tabular figures, right-aligned."
       },
-      "table": {
-        "displayName": "Table",
-        "purpose": "Table cells and fixture lists."
+      "footnote": {
+        "displayName": "Footnote",
+        "purpose": "Meta, notes, column headers, field labels, segmented-control text."
       },
-      "table-head": {
-        "displayName": "Table head",
-        "purpose": "Column heads in capitals."
-      },
-      "index": {
-        "displayName": "Section index",
-        "purpose": "The seven nav items in capitals. 13px on phones."
-      },
-      "meta": {
-        "displayName": "Meta",
-        "purpose": "Edition line, notes under blocks, breadcrumbs, colophon."
-      },
-      "tag": {
-        "displayName": "Tag",
-        "purpose": "Provenance tags and the In your team mark, capitals."
-      },
-      "button": {
-        "displayName": "Button",
-        "purpose": "Primary action, capitals."
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Chips, FDR, price-change text, legends. The smallest size (12px)."
       }
     },
-    "shadows": [],
-    "motion": [
+    "shadows": [
       {
-        "name": "strip-slide",
-        "value": "transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Phone deadline strip slides down; none under prefers-reduced-motion."
+        "name": "segment-lift",
+        "value": "0 1px 3px rgba(0, 0, 0, 0.3)",
+        "purpose": "Selected option in a segmented control; the only resting shadow."
       },
       {
-        "name": "button-reverse",
-        "value": "background 0.1s ease, color 0.1s ease",
-        "purpose": "Button hover reversal."
+        "name": "inset-hairline",
+        "value": "inset 0 1px var(--aero-line)",
+        "purpose": "Row separators in tables and fact strips."
+      },
+      {
+        "name": "lime-ring",
+        "value": "0 0 0 2px var(--aero-lime) inset",
+        "purpose": "Selected card in compare mode; a just-on pitch token."
+      },
+      {
+        "name": "token-lift",
+        "value": "0 2px 6px rgba(0, 0, 0, 0.4)",
+        "purpose": "Player tokens over the pitch stripes."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid #a5ff01; outline-offset: 2px",
+        "purpose": "Focus on every interactive element; no glow."
+      },
+      {
+        "name": "sidebar-material",
+        "value": "background: rgba(24, 24, 26, 0.72); backdrop-filter: saturate(180%) blur(20px)",
+        "purpose": "The sidebar and phone top bar; the one translucent surface."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "0.15s ease",
+        "purpose": "Colour and background changes on hover and press."
+      },
+      {
+        "name": "segment",
+        "value": "0.2s ease-out",
+        "purpose": "The selected segment changing."
+      },
+      {
+        "name": "sheet-rise",
+        "value": "0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Phone bottom sheet opening."
+      },
+      {
+        "name": "pitch-glide",
+        "value": "0.35s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Pitch tokens following the user's match cursor."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition-duration and animation-duration 0.01ms",
+        "purpose": "Global under prefers-reduced-motion."
       }
     ],
     "breakpoints": [
       {
         "name": "tablet",
-        "value": "1080px"
+        "value": "1068px"
       },
       {
         "name": "phone",
-        "value": "760px"
+        "value": "734px"
       }
-    ],
-    "focus": {
-      "value": "outline: 3px solid #1a1414; outline-offset: 3px",
-      "selection": "background #1a1414; color #f2d3c7"
-    }
+    ]
   },
   "components": [
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one action per lead, e.g. Check my team. Reverses on hover.",
-      "html": "<a class=\"ds-btn\" href=\"#\">Check my team</a>",
-      "css": ":host{--pink:#f2d3c7;--pink-deep:#e9c0b1;--pink-pale:#f7e2d9;--ink:#1a1414;--ink-soft:#4a3530;--hair:rgba(26,20,20,0.28);--tone-20:radial-gradient(#1a1414 22%,transparent 24%) 0 0/4px 4px;--tone-40:radial-gradient(#1a1414 34%,transparent 36%) 0 0/4px 4px;--tone-60:radial-gradient(#1a1414 46%,transparent 48%) 0 0/4px 4px;--tone-80:radial-gradient(#1a1414 58%,transparent 60%) 0 0/4px 4px;}.ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 26px;background:var(--ink);color:var(--pink);border:2px solid var(--ink);font:800 17px/1 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.06em;text-decoration:none;border-radius:0;transition:background 0.1s ease,color 0.1s ease;}.ds-btn:hover{background:var(--pink);color:var(--ink);}.ds-btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px;}"
+      "description": "The one lime action in a screen area.",
+      "html": "<button class=\"ds-btn-primary\">Save plan</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 18px;border:0;border-radius:980px;background:var(--aero-lime,#a5ff01);color:var(--aero-bg,#101011);font:500 0.9375rem/1 -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif;cursor:pointer;transition:background .15s ease}.ds-btn-primary:hover{background:#b6ff33}.ds-btn-primary:focus-visible{outline:2px solid var(--aero-lime,#a5ff01);outline-offset:2px}"
     },
     {
-      "name": "Section Index",
-      "kind": "nav",
-      "refersTo": "index-item",
-      "description": "The seven-item nav between a double rule and a single rule; current page gets Pressed Pink and a 3px underline.",
-      "html": "<nav class=\"ds-index\" aria-label=\"Sections\"><a href=\"#\" aria-current=\"page\">Home</a><a href=\"#\">Matches</a><a href=\"#\">Players</a><a href=\"#\">Stats Explorer</a><a href=\"#\">Teams</a><a href=\"#\">My team</a><a href=\"#\">Labs</a></nav>",
-      "css": ":host{--pink:#f2d3c7;--pink-deep:#e9c0b1;--pink-pale:#f7e2d9;--ink:#1a1414;--ink-soft:#4a3530;--hair:rgba(26,20,20,0.28);--tone-20:radial-gradient(#1a1414 22%,transparent 24%) 0 0/4px 4px;--tone-40:radial-gradient(#1a1414 34%,transparent 36%) 0 0/4px 4px;--tone-60:radial-gradient(#1a1414 46%,transparent 48%) 0 0/4px 4px;--tone-80:radial-gradient(#1a1414 58%,transparent 60%) 0 0/4px 4px;}.ds-index{display:flex;justify-content:center;background:var(--pink);color:var(--ink);border-top:4px double var(--ink);border-bottom:1px solid var(--ink);font:700 15px/1 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.06em;overflow-x:auto;}.ds-index a{color:inherit;text-decoration:none;padding:13px 18px 11px;min-height:44px;display:inline-flex;align-items:center;border-bottom:3px solid transparent;white-space:nowrap;}.ds-index a+a{border-left:1px solid var(--hair);}.ds-index a:hover{background:var(--pink-deep);}.ds-index a[aria-current=\"page\"]{background:var(--pink-deep);border-bottom-color:var(--ink);}.ds-index a:focus-visible{outline:3px solid var(--ink);outline-offset:-3px;}"
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The default button: raised graphite pill.",
+      "html": "<button class=\"ds-btn\">Share link</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 18px;border:0;border-radius:980px;background:var(--aero-surface-raised,#262628);color:var(--aero-text,#f5f5f7);font:500 0.9375rem/1 -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif;cursor:pointer;transition:background .15s ease}.ds-btn:hover{background:var(--aero-surface-hover,#2e2e31)}.ds-btn:disabled{opacity:.45;cursor:not-allowed}.ds-btn:focus-visible{outline:2px solid var(--aero-lime,#a5ff01);outline-offset:2px}"
     },
     {
-      "name": "Provenance Tags",
-      "kind": "chip",
-      "refersTo": "tag-official",
-      "description": "Solid black = official, dashed = estimate, solid outline = scope limit, struck = out of date. The words always state the state.",
-      "html": "<div class=\"ds-wrap\"><span class=\"ds-prov ds-solid\">Official FPL</span> <span class=\"ds-prov ds-est\">Estimate</span> <span class=\"ds-prov\">PL only</span> <span class=\"ds-prov ds-stale\">Out of date</span></div>",
-      "css": ":host{--pink:#f2d3c7;--pink-deep:#e9c0b1;--pink-pale:#f7e2d9;--ink:#1a1414;--ink-soft:#4a3530;--hair:rgba(26,20,20,0.28);--tone-20:radial-gradient(#1a1414 22%,transparent 24%) 0 0/4px 4px;--tone-40:radial-gradient(#1a1414 34%,transparent 36%) 0 0/4px 4px;--tone-60:radial-gradient(#1a1414 46%,transparent 48%) 0 0/4px 4px;--tone-80:radial-gradient(#1a1414 58%,transparent 60%) 0 0/4px 4px;}.ds-wrap{background:var(--pink);padding:12px;display:flex;gap:8px;flex-wrap:wrap;}.ds-prov{display:inline-block;font:700 11px/1 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.1em;padding:4px 6px 3px;border:1px solid var(--ink);color:var(--ink);white-space:nowrap;}.ds-est{border-style:dashed;}.ds-stale{text-decoration:line-through;}.ds-solid{background:var(--ink);color:var(--pink);}"
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "segmented-option-selected",
+      "description": "Five options or fewer; the selected segment is grey, never lime, at a concentric inner radius.",
+      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Position\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">GK</button><button aria-pressed=\"false\">DEF</button><button aria-pressed=\"false\">MID</button><button aria-pressed=\"false\">FWD</button></div>",
+      "css": ".ds-seg{display:inline-flex;padding:2px;border-radius:10px;background:var(--aero-fill,rgba(118,118,128,.24))}.ds-seg button{height:32px;min-width:44px;padding:0 14px;border:0;border-radius:calc(10px - 2px);background:none;color:var(--aero-text,#f5f5f7);font:500 0.8125rem/1 -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif;cursor:pointer;transition:background .2s ease-out}.ds-seg button[aria-pressed=true]{background:var(--aero-segment-on,#636366);box-shadow:0 1px 3px rgba(0,0,0,.3)}.ds-seg button:focus-visible{outline:2px solid #a5ff01;outline-offset:2px}"
     },
     {
       "name": "Search Field",
       "kind": "input",
-      "refersTo": "search-field",
-      "description": "Edition-line search: Pale Newsprint inset with a 1px black border, square. Hidden on phones in the mocks.",
-      "html": "<form class=\"ds-search\" role=\"search\"><label for=\"ds-q\">Search</label><input id=\"ds-q\" placeholder=\"Player name\"></form>",
-      "css": ":host{--pink:#f2d3c7;--pink-deep:#e9c0b1;--pink-pale:#f7e2d9;--ink:#1a1414;--ink-soft:#4a3530;--hair:rgba(26,20,20,0.28);--tone-20:radial-gradient(#1a1414 22%,transparent 24%) 0 0/4px 4px;--tone-40:radial-gradient(#1a1414 34%,transparent 36%) 0 0/4px 4px;--tone-60:radial-gradient(#1a1414 46%,transparent 48%) 0 0/4px 4px;--tone-80:radial-gradient(#1a1414 58%,transparent 60%) 0 0/4px 4px;}.ds-search{display:inline-flex;align-items:center;border:1px solid var(--ink);background:var(--pink-pale);color:var(--ink);}.ds-search label{padding:0 8px;font:700 13px \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;}.ds-search input{border:0;background:transparent;font:500 14px \"Sofia Sans\",system-ui,sans-serif;color:var(--ink);padding:7px 10px 7px 0;width:200px;}.ds-search input::placeholder{color:#6b4f48;}.ds-search input:focus-visible{outline:3px solid var(--ink);outline-offset:0;}"
+      "refersTo": "input",
+      "description": "Translucent fill, no border, lime outline on keyboard focus.",
+      "html": "<label class=\"ds-field\">Search<input class=\"ds-input\" placeholder=\"Player or team\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font:400 0.8125rem -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif;color:var(--aero-text-dim,#a1a1a6)}.ds-input{height:36px;padding:0 12px;border:0;border-radius:10px;background:var(--aero-fill,rgba(118,118,128,.24));color:var(--aero-text,#f5f5f7);font:400 0.9375rem -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif}.ds-input::placeholder{color:#86868b}.ds-input:focus{outline:none}.ds-input:focus-visible{outline:2px solid #a5ff01;outline-offset:2px}"
     },
     {
-      "name": "Estimate Box with Ranked Bars",
+      "name": "Grouped Table",
       "kind": "card",
-      "refersTo": "ranked-bar-track",
-      "description": "Dashed box for anything we estimate; halftone bars with the number printed beside each.",
-      "html": "<div class=\"ds-est-box\"><h2 class=\"ds-head\">Likely to rise tonight <span class=\"ds-prov\">Estimate</span></h2><ul><li><div class=\"ds-row\"><span class=\"ds-name\">Player A</span><span class=\"ds-val\">88%</span></div><div class=\"ds-bar\" role=\"img\" aria-label=\"88% of the way to a rise\"><i style=\"width:88%\"></i></div></li><li><div class=\"ds-row\"><span class=\"ds-name\">Player B</span><span class=\"ds-val\">61%</span></div><div class=\"ds-bar\" role=\"img\" aria-label=\"61% of the way to a rise\"><i style=\"width:61%\"></i></div></li></ul></div>",
-      "css": ":host{--pink:#f2d3c7;--pink-deep:#e9c0b1;--pink-pale:#f7e2d9;--ink:#1a1414;--ink-soft:#4a3530;--hair:rgba(26,20,20,0.28);--tone-20:radial-gradient(#1a1414 22%,transparent 24%) 0 0/4px 4px;--tone-40:radial-gradient(#1a1414 34%,transparent 36%) 0 0/4px 4px;--tone-60:radial-gradient(#1a1414 46%,transparent 48%) 0 0/4px 4px;--tone-80:radial-gradient(#1a1414 58%,transparent 60%) 0 0/4px 4px;}.ds-est-box{background:var(--pink);color:var(--ink);border:2px dashed var(--ink);padding:14px 16px 16px;font:400 16px/1.5 \"Sofia Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums;}.ds-est-box ul{list-style:none;margin:0;padding:0;}.ds-head{margin:0 0 4px;font:900 27px/0.95 \"Sofia Sans Extra Condensed\",\"Arial Narrow\",sans-serif;text-transform:uppercase;padding-bottom:10px;border-bottom:2px dashed var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:10px;}.ds-prov{font:700 11px/1 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;letter-spacing:0.1em;padding:4px 6px 3px;border:1px dashed var(--ink);}.ds-est-box li{padding:10px 0 9px;border-bottom:1px solid var(--hair);}.ds-row{display:flex;justify-content:space-between;align-items:baseline;}.ds-name{font:800 17px/1.2 \"Sofia Sans\",system-ui,sans-serif;}.ds-val{font:800 20px/1 \"Sofia Sans Extra Condensed\",\"Arial Narrow\",sans-serif;}.ds-bar{height:12px;margin-top:7px;background:var(--pink-deep);position:relative;}.ds-bar i{position:absolute;inset:0 auto 0 0;background:var(--tone-40);border-right:2px dashed var(--ink);}"
+      "refersTo": "panel",
+      "description": "Flat graphite panel, inset hairlines, text left, numbers right, your row in lime wash.",
+      "html": "<div class=\"ds-panel\"><table class=\"ds-tbl\"><thead><tr><th class=\"t\">#</th><th class=\"t\">Team</th><th>GW</th><th>Total</th></tr></thead><tbody><tr><td class=\"t r\">1</td><th scope=\"row\">Cold Palmer</th><td>71</td><td>512</td></tr><tr class=\"me\"><td class=\"t r\">2</td><th scope=\"row\">Your team</th><td>64</td><td>498</td></tr><tr><td class=\"t r\">3</td><th scope=\"row\">Saka Potatoes</th><td>58</td><td>476</td></tr></tbody></table></div>",
+      "css": ".ds-panel{background:var(--aero-surface,#1b1b1d);border-radius:18px;padding:4px 0;font-family:-apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif;color:var(--aero-text,#f5f5f7)}.ds-tbl{width:100%;border-collapse:collapse;font-size:0.9375rem;font-variant-numeric:tabular-nums}.ds-tbl th,.ds-tbl td{padding:10px 20px 10px 8px;text-align:right}.ds-tbl .t,.ds-tbl tbody th{text-align:left}.ds-tbl .r{padding-left:20px;width:48px;color:#a1a1a6}.ds-tbl thead th{font-size:0.8125rem;font-weight:500;color:#a1a1a6;padding-top:14px}.ds-tbl tbody th{font-weight:600}.ds-tbl td{font-weight:500}.ds-tbl tbody tr+tr>*{box-shadow:inset 0 1px rgba(255,255,255,.09)}.ds-tbl tbody tr:hover{background:rgba(255,255,255,.03)}.ds-tbl tr.me{background:rgba(165,255,1,.10)}.ds-tbl tr.me .r{color:#a5ff01;font-weight:600}"
     },
     {
-      "name": "Stop Press Row",
-      "kind": "custom",
-      "description": "Flagged player row: square chance box (reversed at 0%), name line, news line, ownership.",
-      "html": "<ul class=\"ds-stop\"><li><div class=\"ds-chance\">75%<small>doubtful</small></div><p class=\"ds-who\">Player A<span>CLB · MID · £8.0m</span><em class=\"ds-mine\">In your team</em></p><p class=\"ds-owned\">31.0%<small>owned</small></p><p class=\"ds-news\">Knock, illustrative news line.</p></li><li><div class=\"ds-chance ds-out\">0%<small>injured</small></div><p class=\"ds-who\">Player B<span>CLB · DEF · £5.5m</span></p><p class=\"ds-owned\">12.4%<small>owned</small></p><p class=\"ds-news\">Illustrative news line.</p></li></ul>",
-      "css": ":host{--pink:#f2d3c7;--pink-deep:#e9c0b1;--pink-pale:#f7e2d9;--ink:#1a1414;--ink-soft:#4a3530;--hair:rgba(26,20,20,0.28);--tone-20:radial-gradient(#1a1414 22%,transparent 24%) 0 0/4px 4px;--tone-40:radial-gradient(#1a1414 34%,transparent 36%) 0 0/4px 4px;--tone-60:radial-gradient(#1a1414 46%,transparent 48%) 0 0/4px 4px;--tone-80:radial-gradient(#1a1414 58%,transparent 60%) 0 0/4px 4px;}.ds-stop{list-style:none;margin:0;padding:0 12px;background:var(--pink);color:var(--ink);font-variant-numeric:tabular-nums;}.ds-stop li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px 14px;padding:13px 0;border-bottom:1px solid var(--hair);}.ds-stop p{margin:0;}.ds-chance{grid-row:span 2;border:2px solid var(--ink);text-align:center;padding:6px 0 5px;font:900 26px/0.9 \"Sofia Sans Extra Condensed\",\"Arial Narrow\",sans-serif;}.ds-chance small{display:block;font:700 10px/1.2 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.08em;margin-top:3px;}.ds-out{background:var(--ink);color:var(--pink);}.ds-who{font:800 19px/1.15 \"Sofia Sans\",system-ui,sans-serif;}.ds-who span{font:600 13px \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;color:var(--ink-soft);margin-left:6px;}.ds-mine{display:inline-block;margin-left:8px;background:var(--ink);color:var(--pink);font:700 11px/1 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:0.08em;padding:4px 6px 3px;}.ds-owned{grid-row:span 2;text-align:right;font:800 22px/1 \"Sofia Sans Extra Condensed\",\"Arial Narrow\",sans-serif;}.ds-owned small{display:block;font:600 11px/1.3 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.06em;}.ds-news{grid-column:2;font:400 15px/1.35 \"Sofia Sans\",system-ui,sans-serif;}"
+      "name": "FDR Chips",
+      "kind": "chip",
+      "refersTo": "fdr-chip",
+      "description": "Fixture difficulty as soft tints with the rating written in; never solid lime.",
+      "html": "<span class=\"ds-fdr\" data-fdr=\"1\">1</span> <span class=\"ds-fdr\" data-fdr=\"2\">2</span> <span class=\"ds-fdr\" data-fdr=\"3\">3</span> <span class=\"ds-fdr\" data-fdr=\"4\">4</span> <span class=\"ds-fdr\" data-fdr=\"5\">5</span>",
+      "css": ".ds-fdr{display:inline-grid;place-items:center;min-width:28px;height:22px;padding:0 6px;border-radius:6px;font:500 0.75rem -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif;color:#a1a1a6;background:rgba(255,255,255,.08)}.ds-fdr[data-fdr='1'],.ds-fdr[data-fdr='2']{background:rgba(184,233,134,.12);color:#b8e986}.ds-fdr[data-fdr='4']{background:rgba(226,183,91,.16);color:#e2b75b}.ds-fdr[data-fdr='5']{background:rgba(255,76,94,.18);color:#ff7a87}"
     },
     {
-      "name": "Ruled Table",
-      "kind": "custom",
-      "description": "Semi Condensed tabular figures, 2px rule under capital heads, hairline rows, missing data in words.",
-      "html": "<table class=\"ds-table\"><thead><tr><th scope=\"col\">Competition</th><th scope=\"col\">Apps</th><th scope=\"col\">Goals</th><th scope=\"col\">xG</th></tr></thead><tbody><tr><th scope=\"row\">Premier League</th><td>14</td><td>9</td><td>8.1</td></tr><tr><th scope=\"row\">Champions League</th><td>5</td><td>3</td><td><em class=\"ds-none\">no xG</em></td></tr></tbody></table>",
-      "css": ":host{--pink:#f2d3c7;--pink-deep:#e9c0b1;--pink-pale:#f7e2d9;--ink:#1a1414;--ink-soft:#4a3530;--hair:rgba(26,20,20,0.28);--tone-20:radial-gradient(#1a1414 22%,transparent 24%) 0 0/4px 4px;--tone-40:radial-gradient(#1a1414 34%,transparent 36%) 0 0/4px 4px;--tone-60:radial-gradient(#1a1414 46%,transparent 48%) 0 0/4px 4px;--tone-80:radial-gradient(#1a1414 58%,transparent 60%) 0 0/4px 4px;}.ds-table{border-collapse:collapse;width:100%;background:var(--pink);color:var(--ink);font:500 15px/1.3 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;font-variant-numeric:tabular-nums;}.ds-table th,.ds-table td{padding:9px 8px;border-bottom:1px solid var(--hair);text-align:right;}.ds-table th:first-child{text-align:left;padding-left:0;}.ds-table thead th{font:800 12px/1.2 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.07em;border-bottom:2px solid var(--ink);}.ds-table tbody th{font-weight:800;}.ds-none{font-style:normal;color:var(--ink-soft);font-weight:700;}"
+      "name": "Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Neutral and accent chips at 6px radius, Caption.",
+      "html": "<span class=\"ds-chip\">Bench boost</span> <span class=\"ds-chip accent\">New</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;background:var(--aero-surface-raised,#262628);color:#a1a1a6;font:500 0.75rem -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif}.ds-chip.accent{background:rgba(165,255,1,.10);color:#a5ff01}"
     },
     {
-      "name": "Pinned Deadline Strip",
+      "name": "Sidebar",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Translucent 220px rail; the current page is a raised row with a lime icon.",
+      "html": "<nav class=\"ds-nav\"><div class=\"ds-brand\">AeroFPL</div><div class=\"ds-grp\"><a href=\"#\"><i><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 9l6.5-5.5L16.5 9v7.5h-13z\"/></svg></i>Home</a><a href=\"#\" class=\"active\" aria-current=\"page\"><i><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"><circle cx=\"10\" cy=\"7\" r=\"3\"/><path d=\"M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5\"/></svg></i>Players</a></div><div class=\"ds-grp\"><p>My FPL</p><a href=\"#\"><i><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"><path d=\"M4 15l4-5 3 3 5-7\"/></svg></i>Transfer planner</a></div></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:20px;width:220px;padding:24px 12px;background:rgba(24,24,26,.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-right:1px solid rgba(255,255,255,.09);font-family:-apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif}.ds-brand{padding:0 12px;margin-bottom:8px;font-size:1.375rem;font-weight:600;letter-spacing:-.02em;color:#f5f5f7}.ds-grp{display:flex;flex-direction:column;gap:2px}.ds-grp p{margin:0;padding:0 12px 6px;font-size:0.8125rem;font-weight:500;color:#86868b}.ds-nav a{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border-radius:10px;color:#d1d1d6;font-size:0.9375rem;text-decoration:none;white-space:nowrap;transition:background-color .15s ease,color .15s ease}.ds-nav a:hover{background:rgba(255,255,255,.05);color:#f5f5f7}.ds-nav a.active{background:#262628;color:#f5f5f7;font-weight:500}.ds-nav i{display:grid;place-items:center;width:20px;color:#a1a1a6}.ds-nav a.active i{color:#a5ff01}.ds-nav a:focus-visible{outline:2px solid #a5ff01;outline-offset:2px}"
+    },
+    {
+      "name": "Error and Empty States",
       "kind": "custom",
-      "refersTo": "deadline-strip",
-      "description": "Phone only: black bar that slides down once the banner scrolls away. Repeats the banner, so hidden from screen readers.",
-      "html": "<div class=\"ds-strip\" aria-hidden=\"true\"><span>GW15 deadline <b>58:00</b></span><a href=\"#\" tabindex=\"-1\">Check my team</a></div>",
-      "css": ":host{--pink:#f2d3c7;--pink-deep:#e9c0b1;--pink-pale:#f7e2d9;--ink:#1a1414;--ink-soft:#4a3530;--hair:rgba(26,20,20,0.28);--tone-20:radial-gradient(#1a1414 22%,transparent 24%) 0 0/4px 4px;--tone-40:radial-gradient(#1a1414 34%,transparent 36%) 0 0/4px 4px;--tone-60:radial-gradient(#1a1414 46%,transparent 48%) 0 0/4px 4px;--tone-80:radial-gradient(#1a1414 58%,transparent 60%) 0 0/4px 4px;}.ds-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:var(--pink);padding:8px 16px;font:700 15px/1.2 \"Sofia Sans Semi Condensed\",\"Sofia Sans\",system-ui,sans-serif;}.ds-strip b{font:800 22px/1 \"Sofia Sans Extra Condensed\",\"Arial Narrow\",sans-serif;letter-spacing:0.01em;}.ds-strip a{color:var(--pink);font-weight:700;padding:8px 0;}"
+      "refersTo": "error",
+      "description": "Honest messaging: tertiary footnote for empty, coral tint panel for errors.",
+      "html": "<p class=\"ds-empty\">No price snapshot for today yet.</p><div class=\"ds-error\">Couldn't load fixtures. Try again in a minute.</div>",
+      "css": ".ds-empty{margin:0 0 12px;color:#86868b;font:400 0.8125rem/1.4 -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif}.ds-error{padding:12px 16px;border:1px solid rgba(255,76,94,.4);border-radius:10px;background:rgba(255,76,94,.08);color:#ffb4bc;font:400 0.9375rem -apple-system,BlinkMacSystemFont,\"SF Pro Text\",Inter,\"Segoe UI\",Roboto,sans-serif}"
     }
   ],
   "narrative": {
-    "northStar": "The Saturday Results Paper",
-    "overview": "**Creative North Star: \"The Saturday Results Paper\"**\n\nAeroFPL is a football results paper, printed fresh each gameweek. The deadline is the front-page banner, late injury news is the Stop Press, and the numbers are set in ruled tables. It is black ink on salmon newsprint and nothing else: no second colour, no cards, no shadows. Anything that would normally be colour (bar fills, fixture difficulty, photos) is drawn with halftone dot screens instead, the way a newspaper prints greys.\n\nThe page is read top to bottom like a front page. One story leads at huge size, the rest step down in clear sizes, and columns are separated by thin vertical rules. Density is high, as in a sports results page, but every block has a heading, a source tag and a plain-English note underneath saying what the numbers are and where their limits are.",
+    "northStar": "Apple Sports in AeroFPL colours",
+    "overview": "AeroFPL is a weekly FPL decision tool that now reads like one of Apple's own data apps (Sports, Stocks, Settings) set on AeroFPL's graphite ground. Headings are big and quiet, panels are flat graphite on ink with no border or shadow, rows are separated by inset hairlines, and every screen area has at most one lime thing: the primary action, or the marker that says where you are. Everything else is greys of different strengths, so the lime is always the answer to \"what do I do here?\" or \"where am I?\".\n\nDensity comes from tables and grouped lists, not from tiles. Text sits left and numbers sit right in tabular figures; there are no zebra stripes. Copy is sentence case and British English, labels are plain words (\"Search\", never \"SEARCH\"), and status (fixture difficulty, injury, price change) is shown as a soft tint or tinted text, never a solid lime block. The honesty commitment from PRODUCT.md stays visual: notes, empty states and errors are components in their own right, and data that is missing or estimated is labelled, not filled.\n\nTokens and shared primitives live in `frontend/src/styles/design-system.css` (`--aero-*`, `--fs-*`, `.aero-*`); `frontend/src/styles/tokens.ts` mirrors the colours for SVG and canvas drawing and holds the chart series. `frontend/scripts/design-audit.mjs` measures the system: 7 font sizes, 3 weights, 3 tracking values, 4 radii, 2 breakpoints, no raw hex outside the two token files, no all-caps.",
     "keyCharacteristics": [
-      "Salmon newsprint ground, black ink only.",
-      "Halftone dot screens instead of colour.",
-      "Extra-condensed capital banners; condensed text and table faces with tabular figures.",
-      "Double rules between bands, single rules between columns, faint hairlines between rows.",
-      "Provenance shown by line form: solid black tag = official, dashed = estimate, struck = out of date.",
-      "Square corners everywhere; the only circles are players on the pitch diagram."
+      "Graphite ink ground (#101011) with flat graphite panels; depth from contrast, not shadow.",
+      "One lime thing per screen area: the primary action or where you are.",
+      "System SF stack with Inter as the fallback, on a seven-step type scale and three weights (400, 500, 600).",
+      "One centred 1200px column beside a 220px translucent sidebar; every heading, panel and table shares its left edge.",
+      "Inset hairlines, text left, numbers right, tabular figures, no zebra.",
+      "Four radii: 6px chips, 10px controls, 18px panels, pill buttons.",
+      "Sentence case, British English, no motion the user did not start."
     ],
     "rules": [
       {
-        "name": "The One Ink Rule",
-        "body": "Black on pink, nothing else. No accent colour, no red for injuries, no green for rises. If something needs to stand out, make it bigger, bolder, reversed out of black, or give it a heavier rule.",
+        "name": "The One Lime Rule",
+        "body": "Each screen area gets at most one lime thing: the primary action, or where you are. Positive numbers may be lime text; lime is never a fill on anything except the primary button, the cursor tag on the match timeline and legend dots.",
         "section": "colors"
       },
       {
-        "name": "The Screen Not Colour Rule",
-        "body": "Any scale (difficulty, percentile, progress) is drawn with halftone tone steps, and the actual number is always printed next to it.",
+        "name": "The Soft Tint Rule",
+        "body": "Fixture difficulty and status are a tinted ground with matching text (12–18% alpha), never a solid block, and never colour alone: the number or word is always written in the chip.",
         "section": "colors"
       },
       {
-        "name": "The Headline Ramp Rule",
-        "body": "Size is the ranking. One banner per page; everything else steps down to section heads. Never put two banner-size lines on one screen.",
+        "name": "The Quiet Heat Rule",
+        "body": "Table heat shading is a white wash whose strength follows the value within the position group (up to 16% white); only the top cells (roughly the top 7%) switch to a 20% lime tint with lime text at 600. Weight and the cell's accessible label carry the same information as the shade.",
+        "section": "colors"
+      },
+      {
+        "name": "The Data-Only Status Rule",
+        "body": "Coral and amber describe data (drops, flags, hard fixtures, caveats). They are never decoration or a second accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The Seven Sizes Rule",
+        "body": "Every font size is one of the seven `--fs-*` tokens. Weights are 400, 500 and 600 only; tracking is 0, -0.01em or -0.02em only.",
         "section": "typography"
       },
       {
-        "name": "The Written Sentence Case Rule",
-        "body": "Copy is written in sentence case. Capitals in banners, section heads, the index, tags and buttons come from styling, not from typing in capitals, so the words stay correct if the style changes.",
+        "name": "The Tabular Rule",
+        "body": "Every table sets `font-variant-numeric: tabular-nums` (globally on `table`), and any other figure that lines up with another (facts, tallies, timelines) sets it too.",
         "section": "typography"
       },
       {
-        "name": "The Phone Is A Full Edition Rule",
-        "body": "Phone layouts are designed, not shrunk: same content, same order, stacked, with tables that scroll sideways and touch targets of at least 44px.",
-        "section": "layout"
+        "name": "The Sentence Case Rule",
+        "body": "All text, including buttons, column headers and group headings, is sentence case with no added tracking. Copy is British English; identifiers and routes stay as they are.",
+        "section": "typography"
       },
       {
-        "name": "The Newsprint Is Flat Rule",
-        "body": "No drop shadows, no blur, no glow, no raised cards. If a thing needs separating, rule it off.",
+        "name": "The No Card Shadow Rule",
+        "body": "Panels are separated from the ground by colour alone. A shadow appears only on a selected segment or on an object floating over imagery (pitch tokens).",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do use only Press Black ink on the pink papers (pink, pink-deep, pink-pale).",
-      "Do draw scales with halftone tone steps (20, 40, 60, 80, solid) and print the number beside them.",
-      "Do put every estimate inside a dashed box or behind a dashed tag, and every official figure behind a solid black \"Official FPL\" tag.",
-      "Do separate bands with a 4px double rule, columns with a 1px rule and rows with hairlines.",
-      "Do keep corners square and surfaces flat.",
-      "Do write a short note under each block saying what the numbers are and their limits.",
-      "Do design the phone layout as carefully as desktop: stacked columns, sideways-scrolling tables, 44px targets, the pinned deadline strip."
+      "**Do** take every colour, size, radius and spacing from the `--aero-*` and `--fs-*` tokens; raw hex lives only in `design-system.css` and `tokens.ts`.",
+      "**Do** keep each screen area to one lime thing: the primary action or where you are.",
+      "**Do** put content in the shared 1200px column (`.aero-page` or `.page`) and start every heading, panel and table on its left edge.",
+      "**Do** build panels as flat graphite (#1b1b1d) at 18px radius with no border or shadow.",
+      "**Do** separate rows with inset hairlines, put text left and numbers right, and use tabular figures.",
+      "**Do** use a segmented control for five options or fewer, with the #636366 selected segment at `calc(var(--aero-radius-sm) - 2px)`.",
+      "**Do** show fixture difficulty and status as soft tints with the number or word written in.",
+      "**Do** write sentence case in British English, for buttons and headers too.",
+      "**Do** keep motion to responses to the user and respect `prefers-reduced-motion`.",
+      "**Do** run `node scripts/design-audit.mjs` from `frontend/` before shipping; every count should stay at its target."
     ],
     "donts": [
-      "Don't add a second colour, including red, amber or green for status or difficulty.",
-      "Don't use shadows, rounded cards or filled panels.",
-      "Don't put two banner-size headlines on one screen.",
-      "Don't show missing data as zero or fill gaps with a plausible guess; write \"no xG\" or similar.",
-      "Don't rely on border style alone for provenance; the tag must also say it in words.",
-      "Don't type copy in capitals; let the styling do it.",
-      "Don't name data providers in visible copy."
+      "**Don't** fill FDR, status, tabs, segments or the active sidebar row with solid lime.",
+      "**Don't** add card shadows, gradients on buttons or panels, or borders round panels.",
+      "**Don't** use font sizes outside the seven tokens, weights above 600, or text under 12px.",
+      "**Don't** use all-caps or tracked labels anywhere.",
+      "**Don't** add breakpoints beyond 1068px and 734px, or radii beyond the four.",
+      "**Don't** zebra-stripe tables or centre numbers and row headers.",
+      "**Don't** animate anything the user did not trigger: no entrance fades, hover lifts or decorative loops.",
+      "**Don't** let colour alone carry meaning; the number, word or accessible label travels with it."
     ]
   }
 }

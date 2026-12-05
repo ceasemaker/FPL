@@ -4,9 +4,6 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./styles/design-system.css";
-// The Pink preview: every rule is scoped to <html data-edition="pink">.
-import "./styles/pink/pink-tokens.css";
-import "./styles/pink/pink-components.css";
 
 // Crawlers that run JavaScript (AhrefsBot, Googlebot, headless browsers) would
 // otherwise show up in Amplitude as hundreds of one-page "users".
