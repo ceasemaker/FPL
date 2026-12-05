@@ -13,6 +13,7 @@ The Pink (see `Design.md`, mocks in `.impeccable/mocks/the-pink/`) is built behi
 | `pink-tokens.css` | Ink, paper, rule, halftone and font tokens (names match the mocks), the remap of the classic `--aero-*` tokens, and the page base (links, focus, selection, scrollbar, no shadows, square corners). |
 | `pink-components.css` | The shared classes below. |
 | `components/pink/Pink.tsx` | React versions of the pieces with structure: `SectionHead`, `ProvTag`, `EstimateBox`, `RankedBar`, `Missing`. |
+| `components/pink/editionGameweek.ts` | The one rule for "which gameweek is this edition about": the gameweek being played while it is live, the next one once it has finished. The edition line uses it; the Home banner should too, so they never disagree. |
 | `components/pink/PinkShell.tsx` | Edition line, masthead, seven-item section index, pinned deadline strip (phones). Replaces `<Navigation />` in preview. |
 | `styles/tokens.ts` | Returns Pink values for SVG and canvas charts when the preview is on. |
 
