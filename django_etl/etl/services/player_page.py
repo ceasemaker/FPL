@@ -48,14 +48,46 @@ COMPARE = {
 LOWER_IS_BETTER = {"xgc"}
 
 
-def _first(stats: dict, keys: list[str]) -> float:
+def _first(stats: dict, keys: list[str]) -> float | None:
+    """The first of ``keys`` present in ``stats``, or None when none is."""
     for k in keys:
         if k in stats and stats[k] is not None:
             try:
                 return float(stats[k])
             except (TypeError, ValueError):
-                return 0.0
-    return 0.0
+                return None
+    return None
+
+
+def _season_stats(season: int) -> dict[str, dict[str, float | None]]:
+    """Opta player id -> league season counts (SEASON_KEYS), None where unknown.
+
+    A player can have one row per source (``sdp`` and ``classic``) and neither
+    is a superset: box shots and box touches only come from ``classic``. The
+    rows are merged, as the Stats Explorer does, so the comparison reads the
+    same numbers as the stat sheet. ``classic`` omits zero values, so when a
+    player has a ``classic`` row an absent count is 0; without one it is
+    unknown and stays None rather than becoming a plausible 0.
+    """
+    merged: dict[str, dict] = defaultdict(dict)
+    has_classic: set[str] = set()
+    rows = PlayerSeasonStat.objects.filter(season=season, competition_id=PlMatch.PREMIER_LEAGUE).values_list(
+        "opta_player_id", "source", "stats")
+    # classic last, so where both feeds use the same key (``saves``) the
+    # stat sheet's number wins whatever order the database returns.
+    for pid, source, stats in sorted(rows, key=lambda r: r[1] == PlayerSeasonStat.SOURCE_CLASSIC):
+        merged[str(pid)].update(stats or {})
+        if source == PlayerSeasonStat.SOURCE_CLASSIC:
+            has_classic.add(str(pid))
+    out = {}
+    for pid, stats in merged.items():
+        values = {}
+        for k, keys in SEASON_KEYS.items():
+            present = any(stats.get(key) is not None for key in keys)
+            # Absent from a classic sheet means 0; present but unreadable stays unknown.
+            values[k] = _first(stats, keys) if present else (0.0 if pid in has_classic else None)
+        out[pid] = values
+    return out
 
 
 def _min_minutes() -> int:
@@ -64,7 +96,7 @@ def _min_minutes() -> int:
 
 def _per90_pool(season: int, min_minutes: int) -> dict[int, dict[int, dict]]:
     """position -> player code -> per-90 numbers, for players with enough league minutes."""
-    key = f"player-pool:{season}:{min_minutes}:v2"
+    key = f"player-pool:{season}:{min_minutes}:v3"
     cached = cache.get(key)
     if cached:
         return cached
@@ -75,9 +107,7 @@ def _per90_pool(season: int, min_minutes: int) -> dict[int, dict[int, dict]]:
         row["position"] = pos
         row["minutes"] += mins or 0
         row["xg"] += float(xg or 0); row["xa"] += float(xa or 0); row["xgc"] += float(xgc or 0); row["points"] += pts or 0
-    opta = {}
-    for pid, stats in PlayerSeasonStat.objects.filter(season=season, competition_id=PlMatch.PREMIER_LEAGUE).values_list("opta_player_id", "stats"):
-        opta[str(pid)] = {k: _first(stats, keys) for k, keys in SEASON_KEYS.items()}
+    opta = _season_stats(season)
     pool: dict[int, dict[int, dict]] = defaultdict(dict)
     for code, row in fpl.items():
         mins = row["minutes"]
@@ -89,9 +119,15 @@ def _per90_pool(season: int, min_minutes: int) -> dict[int, dict[int, dict]]:
                   "points": per(row["points"])}
         if o.get("minutes"):
             om = o["minutes"]
+            # A stat we don't have stays out of ``values``: no plausible 0.
+            # Minutes come from the first minutes key found (classic first), so a
+            # count found only in sdp is divided by classic minutes. Both cover
+            # the same league season, so the difference is small; accepted.
             for k in ("shots", "boxShots", "chances", "boxTouches", "carries", "recoveries", "saves"):
-                values[k] = o[k] / om * 90
-            values["defence"] = (o["tackles"] + o["interceptions"]) / om * 90
+                if o.get(k) is not None:
+                    values[k] = o[k] / om * 90
+            if o.get("tackles") is not None and o.get("interceptions") is not None:
+                values["defence"] = (o["tackles"] + o["interceptions"]) / om * 90
         pool[int(row["position"])][code] = values
     pool = {p: dict(v) for p, v in pool.items()}
     cache.set(key, pool, 60 * 60)
@@ -105,9 +141,17 @@ def _compare(code: int, position: int, season: int) -> dict:
     rows = []
     for key, label, dp in COMPARE.get(position, []):
         values = [v[key] for v in pool.values() if key in v]
-        if not me or key not in me or len(values) < 10:
+        if not me:
+            continue
+        if key not in me:
+            # We don't have this number for him: say so rather than show 0.
+            rows.append({"key": key, "label": label, "value": None, "pct": None, "decimals": dp})
             continue
         mine = me[key]
+        if len(values) < 10:
+            # Too few to rank fairly: show his number, no percentile.
+            rows.append({"key": key, "label": label, "value": round(mine, dp), "pct": None, "decimals": dp})
+            continue
         below = sum(1 for v in values if (v > mine if key in LOWER_IS_BETTER else v < mine))
         rows.append({"key": key, "label": label, "value": round(mine, dp), "pct": round(below / (len(values) - 1) * 100) if len(values) > 1 else None,
                      "decimals": dp})
@@ -116,7 +160,7 @@ def _compare(code: int, position: int, season: int) -> dict:
 
 
 def build_payload(player_id: int) -> dict | None:
-    key = f"player-page:{player_id}:v2"
+    key = f"player-page:{player_id}:v3"
     cached = cache.get(key)
     if cached:
         return cached

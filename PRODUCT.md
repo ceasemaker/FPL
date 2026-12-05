@@ -47,8 +47,10 @@ with something plausible.
   coordinates.
 - Per-match stats are not loaded yet. Recent-form windows (last 3/6 gameweeks)
   are designed but ship after season totals.
-- The homepage captain pick is switched off until the prediction model beats
-  simple baselines (`analysis/fpl_decision_backtest/run_captain_backtest.py`).
+- The homepage captain pick is live and labelled Experimental, on purpose: the
+  model has not yet beaten the simple "captain the most-owned player" rule
+  (`analysis/fpl_decision_backtest/run_captain_backtest.py`), so the card shows
+  its own track record against that rule beside the pick.
 - Stack: Django (API, Celery ETL) and React + TypeScript (Vite), served as one
   Render web service. Do not add Render services without approval.
 
@@ -57,9 +59,13 @@ with something plausible.
 - Name: AeroFPL.
 - Voice: plain, direct and evidence-first. Label provenance ("Official FPL",
   "Estimated", "PL only"), never hype.
-- The incumbent interface (dark surfaces, lime accent, Inter) lives in
-  `frontend/src/styles/design-system.css`. The root `DESIGN.md` predates it and
-  is stale.
+- Visual direction (chosen 5 Dec 2026): "The Pink", the Saturday results paper
+  in black ink on pink newsprint. `Design.md` describes it; the reference mocks
+  are in `.impeccable/mocks/the-pink/`. The app still runs the old look (dark
+  surfaces, lime accent) in `frontend/src/styles/design-system.css` until each
+  page is rebuilt.
+- Navigation: seven items (Home, Matches, Players, Stats Explorer, Teams,
+  My team, Labs); see `.impeccable/shape/2026-12-05-structure.md`.
 
 ## Evidence on Hand
 
@@ -80,4 +86,4 @@ with something plausible.
 ## Accessibility & Inclusion
 
 WCAG 2.2 AA. Colour (e.g. percentile shading) is never the only carrier of
-meaning; tables are keyboard-navigable; contrast meets AA on the dark theme.
+meaning; tables are keyboard-navigable; contrast meets AA on the pink newsprint ground.
