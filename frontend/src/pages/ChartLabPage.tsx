@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart,
+  formatValue,
   LineChart,
   ScatterChart,
   SERIES_COLORS,
@@ -12,6 +13,8 @@ import { DEFAULT_USAGE, useUsageView, type UsageConfig } from "../components/cha
 import { DEFAULT_CHANGES, useChangesView, type ChangesConfig } from "../components/chartLab/ChangesView";
 import { DEFAULT_HOLDUP, useHoldupView, type HoldupConfig } from "../components/chartLab/HoldupView";
 import { DEFAULT_CLUTCH, useClutchView, type ClutchConfig } from "../components/chartLab/ClutchView";
+import { useNarrow } from "../components/chartLab/hooks";
+import { describeFormula, formulaTitle, POSITION_WORDS, sameFormula } from "../components/chartLab/plainLabels";
 import { compileFormula, FORMULA_FUNCTIONS, type StatValues } from "../utils/formula";
 import "./ChartLabPage.css";
 import { colour } from "../styles/tokens";
@@ -30,6 +33,8 @@ interface PlayersPayload { latest_gameweek: number; metrics: Metric[]; players: 
 interface SeriesPayload { series: { id: number; name: string; team: string | null; points: { gameweek: number; values: StatValues }[] }[] }
 
 interface LabConfig {
+  /** Storage format version; see initialConfig. */
+  v?: number;
   mode: Mode;
   x: string;
   y: string;
@@ -56,13 +61,19 @@ const MAX_SELECTED = 6;
 const SAVED_KEY = "aerofpl_chart_lab_saved";
 const CURRENT_KEY = "aerofpl_chart_lab_current";
 
+const CONFIG_VERSION = 2;
+
+// The lab opens on a ranking that answers one question at a glance. The
+// scatter axes stay set up for whoever switches to Scatter.
 const DEFAULT_CONFIG: LabConfig = {
-  mode: "scatter",
+  v: CONFIG_VERSION,
+  mode: "bars",
   x: "per90(xg)",
   y: "per90(xa)",
-  formula: "xg * xa",
+  formula: "per90(xg + xa)",
   position: "ALL",
-  minMinutes: 270,
+  // Five full matches: enough to keep one-off cameos out of a per-90 ranking.
+  minMinutes: 450,
   selected: [],
   barCount: 15,
   barSource: "top",
@@ -87,17 +98,19 @@ const PRESETS: { label: string; formula: string }[] = [
 // Starting points: questions the lab can answer. Builder questions fill in the
 // formulas (and stay editable); analyses open a ready-made view with its own
 // controls. Either way there is one Chart Lab, not a tab per chart.
-interface Question { id: string; label: string; config?: Partial<LabConfig>; view?: Mode }
+// `title` is the question as the chart heading asks it.
+interface Question { id: string; label: string; title?: string; config?: Partial<LabConfig>; view?: Mode }
 const QUESTIONS: { group: string; items: Question[] }[] = [
   { group: "Build from a question", items: [
-    { id: "chances", label: "Who gets the best chances? (xG and xA per 90)", config: { mode: "scatter", x: "per90(xg)", y: "per90(xa)" } },
-    { id: "usage-create", label: "Who has the ball most, and what do they make of it?", config: { mode: "scatter", x: "usage", y: "per90(created)" } },
-    { id: "box", label: "Who lives in the box? (box touches and shots per 90)", config: { mode: "scatter", x: "per90(btouch)", y: "per90(shots)" } },
-    { id: "clutch-rank", label: "Whose goals won the most league points?", config: { mode: "bars", formula: "clutch" } },
-    { id: "layoff-rank", label: "Best at holding it up: lay-offs per 90", config: { mode: "bars", formula: "per90(layoff)" } },
-    { id: "value", label: "Most points per £m", config: { mode: "bars", formula: "pts / price" } },
-    { id: "finishing", label: "Who is scoring above their xG?", config: { mode: "bars", formula: "g - xg" } },
-    { id: "form", label: "How has each player's season built up? (points, gameweek by gameweek)", config: { mode: "trend", formula: "pts", cumulative: true } },
+    { id: "threat", label: "Who creates the most goal threat per 90?", title: "Who creates the most goal threat per 90?", config: { mode: "bars", formula: "per90(xg + xa)", barSource: "top" } },
+    { id: "chances", label: "Who gets the best chances? (xG and xA per 90)", title: "Who gets the best chances?", config: { mode: "scatter", x: "per90(xg)", y: "per90(xa)" } },
+    { id: "usage-create", label: "Who has the ball most, and what do they make of it?", title: "Who has the ball most, and what do they make of it?", config: { mode: "scatter", x: "usage", y: "per90(created)" } },
+    { id: "box", label: "Who lives in the box? (box touches and shots per 90)", title: "Who lives in the box?", config: { mode: "scatter", x: "per90(btouch)", y: "per90(shots)" } },
+    { id: "clutch-rank", label: "Whose goals won the most league points?", title: "Whose goals won the most league points?", config: { mode: "bars", formula: "clutch", barSource: "top" } },
+    { id: "layoff-rank", label: "Best at holding it up: lay-offs per 90", title: "Who is best at holding the ball up?", config: { mode: "bars", formula: "per90(layoff)", barSource: "top" } },
+    { id: "value", label: "Most points per £m", title: "Who gives the most points per £m?", config: { mode: "bars", formula: "pts / price", barSource: "top" } },
+    { id: "finishing", label: "Who is scoring above their xG?", title: "Who is scoring more than their chances suggest?", config: { mode: "bars", formula: "g - xg", barSource: "top" } },
+    { id: "form", label: "How has each player's season built up? (points, gameweek by gameweek)", title: "How has each player's season built up?", config: { mode: "trend", formula: "pts", cumulative: true } },
   ] },
   { group: "Ready-made analyses", items: [
     { id: "usage", label: "Usage: how much of the ball each player uses", view: "usage" },
@@ -116,11 +129,24 @@ function withDefaults(stored: Partial<LabConfig>): LabConfig {
   return {
     ...DEFAULT_CONFIG,
     ...stored,
+    v: CONFIG_VERSION,
     usage: { ...DEFAULT_USAGE, ...(stored.usage ?? {}) },
     changes: { ...DEFAULT_CHANGES, ...(stored.changes ?? {}) },
     holdup: { ...DEFAULT_HOLDUP, ...(stored.holdup ?? {}) },
     clutch: { ...DEFAULT_CLUTCH, ...(stored.clutch ?? {}) },
   };
+}
+
+// The question a builder chart answers, if it is one of ours.
+function matchQuestion(config: LabConfig): Question | undefined {
+  return QUESTIONS[0].items.find((q) => {
+    const c = q.config;
+    if (!c || c.mode !== config.mode) return false;
+    if (config.mode === "scatter") return sameFormula(c.x ?? "", config.x) && sameFormula(c.y ?? "", config.y);
+    if (config.mode === "bars" && config.barSource !== "top") return false;
+    if (c.cumulative !== undefined && c.cumulative !== config.cumulative) return false;
+    return sameFormula(c.formula ?? "", config.formula);
+  });
 }
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -140,12 +166,25 @@ function writeStorage(key: string, value: unknown) {
   }
 }
 
+// Before version 2 the page saved its default (an unlabelled xG/xA scatter)
+// on the first visit as if the visitor had chosen it. An untouched copy of
+// that default is not a choice, so it opens the new default instead. Anything
+// else (a changed chart, a Stats Explorer hand-off) opens as stored.
+function initialConfig(): LabConfig {
+  const stored = readStorage<Partial<LabConfig>>(CURRENT_KEY, {});
+  const untouchedOldDefault = !stored.v && stored.mode === "scatter" && stored.x === "per90(xg)" && stored.y === "per90(xa)"
+    && stored.formula === "xg * xa" && (stored.position ?? "ALL") === "ALL" && (stored.minMinutes ?? 270) === 270
+    && !(stored.selected?.length);
+  return untouchedOldDefault ? DEFAULT_CONFIG : withDefaults(stored);
+}
+
 export function ChartLabPage() {
   const [data, setData] = useState<PlayersPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [config, setConfig] = useState<LabConfig>(() => {
-    return withDefaults(readStorage<Partial<LabConfig>>(CURRENT_KEY, {}));
-  });
+  const [config, setConfig] = useState<LabConfig>(initialConfig);
+  // Phones: the chart comes first and the controls open from one button.
+  const narrow = useNarrow("(max-width: 734px)");
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [usageHighlight, setUsageHighlight] = useState<Set<number>>(new Set());
   const [saved, setSaved] = useState<SavedChart[]>(() => readStorage<SavedChart[]>(SAVED_KEY, []));
   const [series, setSeries] = useState<SeriesPayload | null>(null);
@@ -202,6 +241,8 @@ export function ChartLabPage() {
   }, [config.mode, selectedKey]);
 
   const variables = useMemo(() => data?.metrics.map((m) => m.key) ?? [], [data]);
+  const metricLabels = useMemo(() => Object.fromEntries((data?.metrics ?? []).map((m) => [m.key, m.label])), [data]);
+  const words = (formula: string) => formulaTitle(formula, metricLabels);
   const playersById = useMemo(() => new Map((data?.players ?? []).map((p) => [p.id, p])), [data]);
 
   const compiledX = useMemo(() => compileFormula(config.x, variables), [config.x, variables]);
@@ -226,6 +267,13 @@ export function ChartLabPage() {
       return x === null || y === null ? [] : [{ id: p.id, name: p.name, detail: `${p.team ?? "—"} ${p.position}`, x, y }];
     });
   }, [pool, compiledX, compiledY]);
+
+  // Name a handful of players instead of leaving every dot anonymous: the
+  // top three on each axis.
+  const scatterLabelled = useMemo(() => {
+    const top = (key: "x" | "y") => [...scatterPoints].sort((a, b) => b[key] - a[key]).slice(0, 3).map((p) => p.id);
+    return new Set([...top("y"), ...top("x")]);
+  }, [scatterPoints]);
 
   // Players whose formula is undefined (e.g. dividing by a zero stat) are
   // dropped from the chart; say how many so the gap is never silent.
@@ -293,22 +341,50 @@ export function ChartLabPage() {
     else update({ formula });
   };
 
-  const chartTitle = custom ? custom.title : config.mode === "scatter" ? `${config.y}  vs  ${config.x}` : config.formula;
-  const chartSubtitle = custom ? custom.subtitle : config.mode === "trend"
-    ? `${config.cumulative ? "Season to date" : "Each gameweek"} · ${config.selected.length} player${config.selected.length === 1 ? "" : "s"}`
+  // Titles and subtitles are plain words; the formulas only show in the editor.
+  const question = custom ? undefined : matchQuestion(config);
+  const measure = config.mode === "scatter" ? `${words(config.y)} against ${describeFormula(config.x, metricLabels)}` : words(config.formula);
+  const formulaOk = config.mode === "scatter" ? compiledX.ok && compiledY.ok : compiledFormula.ok;
+  const chartTitle = custom ? custom.title : question?.title ?? (
+    data && !formulaOk ? "Your chart"
+      : config.mode === "scatter" ? measure
+      : config.mode === "bars" ? (config.barSource === "top" ? `Top ${config.barCount}: ${measure}` : `Your selection: ${measure}`)
+      : `${measure}, gameweek by gameweek`);
+  // While loading, the skeleton says so; the subtitle names the measure if the title is a question.
+  const chartSubtitle = custom ? custom.subtitle : !data ? (question ? measure : "") : config.mode === "trend"
+    ? [...(question ? [measure] : []),
+        config.cumulative ? "Season to date" : "Each gameweek",
+        `${config.selected.length} player${config.selected.length === 1 ? "" : "s"}`].join(" · ")
     : [
-        config.mode === "scatter" ? `${scatterPoints.length} of ${pool.length} players` : `${pool.length} players`,
-        config.position === "ALL" ? "all positions" : config.position,
-        `${config.minMinutes}+ minutes`,
-        `through GW${data?.latest_gameweek ?? "—"}`,
+        ...(question ? [measure] : []),
+        config.mode === "scatter" ? `${scatterPoints.length} players` : `${pool.length} players`,
+        POSITION_WORDS[config.position],
+        `${config.minMinutes}+ minutes played`,
+        `up to GW${data.latest_gameweek}`,
         ...(() => {
           const skipped = config.mode === "scatter" ? pool.length - scatterPoints.length : barUndefinedCount;
-          return skipped > 0 ? [`${skipped} skipped (formula undefined, e.g. ÷ 0)`] : [];
+          return skipped > 0 ? [`${skipped} left out (no value, e.g. dividing by zero)`] : [];
         })(),
       ].join(" · ");
 
+  // One line in words above the builder charts, like the ready-made views have.
+  const builderTakeaway = (() => {
+    if (custom || !data) return null;
+    const fmt = (v: number) => formatValue(v);
+    if (config.mode === "bars" && config.barSource === "top" && barItems.length >= 3) {
+      const [first, second, third] = barItems;
+      return <>Highest for {describeFormula(config.formula, metricLabels)}: <strong>{first.label}</strong> ({fmt(first.value)}). {second.label} ({fmt(second.value)}) and {third.label} ({fmt(third.value)}) are next.</>;
+    }
+    if (config.mode === "scatter" && scatterPoints.length >= 2) {
+      const best = (key: "x" | "y") => scatterPoints.reduce((a, b) => (b[key] > a[key] ? b : a));
+      const topY = best("y"), topX = best("x");
+      return <>Highest for {describeFormula(config.y, metricLabels)}: <strong>{topY.name}</strong> ({fmt(topY.y)}). Highest for {describeFormula(config.x, metricLabels)}: <strong>{topX.name}</strong> ({fmt(topX.x)}).</>;
+    }
+    return null;
+  })();
+
   const saveChart = () => {
-    const name = `${chartTitle} (${config.mode})`;
+    const name = `${chartTitle} (${MODE_LABELS[config.mode]})`;
     const next = [{ name, config }, ...saved.filter((s) => s.name !== name)].slice(0, 12);
     setSaved(next);
     writeStorage(SAVED_KEY, next);
@@ -381,6 +457,7 @@ export function ChartLabPage() {
           aria-invalid={!compiled.ok}
         />
         {!compiled.ok && data && <span className="lab-formula-error" role="alert">{compiled.error}</span>}
+        {compiled.ok && data && <span className="lab-formula-reads">Reads as: {describeFormula(config[field], metricLabels)}</span>}
       </label>
     );
   };
@@ -399,20 +476,25 @@ export function ChartLabPage() {
       <div className="aero-header">
         <div>
           <h1>Chart Lab</h1>
-          <p>Start from a question, or write any formula over this season's stats (like <code>xg * xa</code> or <code>per90(btouch)</code>) and plot it as a scatter, a ranking or a gameweek trend. Usage, lay-offs and the points each player's goals won are stats here too.</p>
+          <p>Charts that answer one question at a time. Pick a question, or build your own from this season's stats as a ranking, a scatter or a gameweek trend.</p>
         </div>
       </div>
 
-      <div className="lab-layout">
-        <aside className="aero-card lab-controls">
+      <div className={`lab-layout${controlsOpen ? " controls-open" : ""}`}>
+        <button type="button" className="aero-button lab-controls-toggle" aria-expanded={controlsOpen} aria-controls="lab-controls"
+          onClick={() => setControlsOpen((open) => !open)}>
+          {controlsOpen ? "Hide chart options" : "Change chart"}
+        </button>
+        <aside id="lab-controls" className="aero-card lab-controls">
           <label className="lab-question">
             <span>Start from a question</span>
             <select className="aero-select" value="" onChange={(e) => {
               const q = QUESTIONS.flatMap((g) => g.items).find((item) => item.id === e.target.value);
               if (q?.view) update({ mode: q.view });
               else if (q?.config) update(q.config);
+              if (q && narrow) setControlsOpen(false);
             }}>
-              <option value="">{custom ? `Showing: ${MODE_LABELS[config.mode]}` : "Choose one, or build your own below"}</option>
+              <option value="">{custom ? `Showing: ${MODE_LABELS[config.mode]}` : "Pick a question"}</option>
               {QUESTIONS.map((g) => (
                 <optgroup key={g.group} label={g.group}>
                   {g.items.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
@@ -550,32 +632,38 @@ export function ChartLabPage() {
             <div className="aero-card-title">
               <div>
                 <h2 className="lab-chart-title">{chartTitle}</h2>
-                <p>{chartSubtitle}</p>
+                {chartSubtitle && <p>{chartSubtitle}</p>}
               </div>
             </div>
-            {takeaway && <p className="lab-takeaway">{takeaway}</p>}
+            {(takeaway ?? builderTakeaway) && <p className="lab-takeaway">{takeaway ?? builderTakeaway}</p>}
             <div ref={chartRef} className="lab-chart">
-              {custom ? custom.chart : !data ? <div className="lab-skeleton" /> :
+              {custom ? custom.chart : !data ? (
+                <div className="lab-loading" role="status">
+                  <div className="lab-skeleton" />
+                  <p>Loading players…</p>
+                </div>
+              ) :
                 config.mode === "scatter" ? (
                   compiledX.ok && compiledY.ok
-                    ? <ScatterChart points={scatterPoints} xLabel={config.x} yLabel={config.y} highlighted={highlighted} onToggle={toggleSelected} />
-                    : <p className="aero-empty lab-chart-empty">Fix the formula on the left to draw the chart.</p>
+                    ? <ScatterChart points={scatterPoints} xLabel={words(config.x)} yLabel={words(config.y)} highlighted={highlighted}
+                        labelled={scatterLabelled} onToggle={toggleSelected} compact={narrow} />
+                    : <p className="aero-empty lab-chart-empty">Fix the formula in the chart options to draw the chart.</p>
                 ) : config.mode === "bars" ? (
                   compiledFormula.ok
-                    ? <BarChart items={barItems} />
-                    : <p className="aero-empty lab-chart-empty">Fix the formula on the left to draw the chart.</p>
+                    ? <BarChart items={barItems} compact={narrow} label={chartTitle} />
+                    : <p className="aero-empty lab-chart-empty">Fix the formula in the chart options to draw the chart.</p>
                 ) : !config.selected.length ? (
-                  <p className="aero-empty lab-chart-empty">Add up to six players on the left to plot them gameweek by gameweek.</p>
+                  <p className="aero-empty lab-chart-empty">Add up to six players in the chart options to plot them gameweek by gameweek.</p>
                 ) : compiledFormula.ok ? (
                   <>
-                    <LineChart series={lineSeries} yLabel={config.formula} />
+                    <LineChart series={lineSeries} yLabel={words(config.formula)} compact={narrow} />
                     <div className="lab-legend">
                       {lineSeries.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>)}
                     </div>
                   </>
-                ) : <p className="aero-empty lab-chart-empty">Fix the formula on the left to draw the chart.</p>}
+                ) : <p className="aero-empty lab-chart-empty">Fix the formula in the chart options to draw the chart.</p>}
             </div>
-            {config.mode === "scatter" && <p className="aero-empty lab-hint">Dashed lines are the medians. Click any dot to highlight that player.</p>}
+            {config.mode === "scatter" && data && <p className="aero-empty lab-hint">Named dots are the top three on each measure. Dashed lines mark the middle player on each. Click or tap any dot to highlight that player.</p>}
             {isUsage && <p className="aero-empty lab-hint">{usageView.hint} Click any dot to highlight that player.</p>}
             {isChanges && changesView.details}
             {custom && !isUsage && <p className="aero-empty lab-hint">{custom.hint}</p>}

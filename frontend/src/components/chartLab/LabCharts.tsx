@@ -58,11 +58,14 @@ interface ScatterProps {
   /** Start both axes at zero so a line through the origin reads correctly. */
   fromZero?: boolean;
   sizeLabel?: string;
+  /** Phone widths: a narrower canvas so the text renders larger. */
+  compact?: boolean;
 }
 
-export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, originLine, labelled, fromZero, sizeLabel }: ScatterProps) {
+export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, originLine, labelled, fromZero, sizeLabel, compact = false }: ScatterProps) {
   if (!points.length) return <p className="aero-empty lab-chart-empty">No players match these filters.</p>;
-  const w = 720, h = 420, L = 56, R = 16, T = 18, B = 46;
+  const w = compact ? 380 : 720, h = compact ? 380 : 420, L = compact ? 60 : 56, R = compact ? 10 : 16, T = 18, B = compact ? 50 : 46;
+  const tickFont = compact ? 12 : 10, titleFont = compact ? 13 : 11, nameFont = compact ? 12.5 : 10.5;
   const iw = w - L - R, ih = h - T - B;
   let xmin = Math.min(...points.map((p) => p.x)), xmax = Math.max(...points.map((p) => p.x));
   let ymin = Math.min(...points.map((p) => p.y)), ymax = Math.max(...points.map((p) => p.y));
@@ -88,7 +91,7 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
     [9, -6, "start"], [9, 15, "start"], [-9, -6, "end"], [-9, 15, "end"], [0, -12, "middle"], [0, 21, "middle"],
   ];
   const labels = selected.map((p, index) => {
-    const cx = X(p.x), cy = Y(p.y), lw = p.name.length * 7.2 + 8, lh = 14;
+    const cx = X(p.x), cy = Y(p.y), lw = p.name.length * nameFont * 0.69 + 8, lh = nameFont + 4;
     let pick: { lx: number; ly: number; anchor: "start" | "end" | "middle"; x0: number; x1: number; y0: number; y1: number } | null = null;
     for (const [dx, dy, anchor] of anchors) {
       const lx = cx + dx, ly = cy + dy;
@@ -112,13 +115,13 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
       {niceTicks(ymin, ymax).map((t) => (
         <g key={`y${t}`}>
           <line x1={L} x2={w - R} y1={Y(t)} y2={Y(t)} stroke={GRID} />
-          <text x={L - 8} y={Y(t) + 3.5} textAnchor="end" fontSize="10" fill={AXIS_TEXT}>{formatValue(t)}</text>
+          <text x={L - 8} y={Y(t) + 3.5} textAnchor="end" fontSize={tickFont} fill={AXIS_TEXT}>{formatValue(t)}</text>
         </g>
       ))}
       {niceTicks(xmin, xmax).map((t) => (
         <g key={`x${t}`}>
           <line x1={X(t)} x2={X(t)} y1={T} y2={T + ih} stroke={GRID} strokeOpacity="0.6" />
-          <text x={X(t)} y={h - 28} textAnchor="middle" fontSize="10" fill={AXIS_TEXT}>{formatValue(t)}</text>
+          <text x={X(t)} y={h - 28} textAnchor="middle" fontSize={tickFont} fill={AXIS_TEXT}>{formatValue(t)}</text>
         </g>
       ))}
       {originLine ? (() => {
@@ -129,7 +132,7 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
           <g>
             <line x1={X(x0)} y1={Y(originLine.slope * x0)} x2={X(xEnd)} y2={Y(originLine.slope * xEnd)}
               stroke={colour.lime} strokeOpacity="0.55" strokeDasharray="6 5" strokeWidth={1.4} />
-            <text x={X(xEnd) - 4} y={Y(originLine.slope * xEnd) - 6} textAnchor="end" fontSize="10" fill={colour.lime} fillOpacity="0.8">
+            <text x={X(xEnd) - 4} y={Y(originLine.slope * xEnd) - 6} textAnchor="end" fontSize={tickFont} fill={colour.lime} fillOpacity="0.8">
               {originLine.label}
             </text>
           </g>
@@ -140,13 +143,13 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
           <line x1={L} x2={w - R} y1={Y(medY)} y2={Y(medY)} stroke={colour.lime} strokeOpacity="0.25" strokeDasharray="4 4" />
         </>
       )}
-      <text x={L + iw / 2} y={h - 8} textAnchor="middle" fontSize="11" fill={colour.textDim}>{xLabel}</text>
-      <text x={14} y={T + ih / 2} textAnchor="middle" fontSize="11" fill={colour.textDim} transform={`rotate(-90 14 ${T + ih / 2})`}>{yLabel}</text>
+      <text x={L + iw / 2} y={h - 8} textAnchor="middle" fontSize={titleFont} fill={colour.textDim}>{xLabel}</text>
+      <text x={14} y={T + ih / 2} textAnchor="middle" fontSize={titleFont} fill={colour.textDim} transform={`rotate(-90 14 ${T + ih / 2})`}>{yLabel}</text>
       {plain.filter((p) => !labelled?.has(p.id)).map((p) => (
         <circle key={p.id} className="lab-dot" cx={X(p.x)} cy={Y(p.y)} r={radius(p, 3.6)}
           fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.5)" strokeWidth={0.6}
           onClick={() => onToggle(p.id)}>
-          <title>{`${p.name} (${p.detail}) · x ${formatValue(p.x)} · y ${formatValue(p.y)}${p.size !== undefined ? ` · ${sizeLabel ?? "size"} ${formatValue(p.size)}` : ""} — click to highlight`}</title>
+          <title>{`${p.name} (${p.detail}) · ${xLabel}: ${formatValue(p.x)} · ${yLabel}: ${formatValue(p.y)}${p.size !== undefined ? ` · ${sizeLabel ?? "size"} ${formatValue(p.size)}` : ""} — click to highlight`}</title>
         </circle>
       ))}
       {labels.map(({ p, cx, cy, pick }) => {
@@ -156,9 +159,9 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
             <circle className="lab-dot" cx={cx} cy={cy} r={radius(p, 5.8)}
               fill={strong ? colour.lime : "rgba(255,255,255,0.55)"} stroke={colour.ink} strokeWidth={1.2}
               onClick={() => onToggle(p.id)}>
-              <title>{`${p.name} (${p.detail}) · x ${formatValue(p.x)} · y ${formatValue(p.y)}${p.size !== undefined ? ` · ${sizeLabel ?? "size"} ${formatValue(p.size)}` : ""} — click to ${strong ? "remove" : "highlight"}`}</title>
+              <title>{`${p.name} (${p.detail}) · ${xLabel}: ${formatValue(p.x)} · ${yLabel}: ${formatValue(p.y)}${p.size !== undefined ? ` · ${sizeLabel ?? "size"} ${formatValue(p.size)}` : ""} — click to ${strong ? "remove" : "highlight"}`}</title>
             </circle>
-            <text x={pick.lx} y={pick.ly} textAnchor={pick.anchor} fontSize="10.5" fontWeight="600" fill={strong ? colour.lime : colour.text}
+            <text x={pick.lx} y={pick.ly} textAnchor={pick.anchor} fontSize={nameFont} fontWeight="600" fill={strong ? colour.lime : colour.text}
               stroke={colour.ink} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">{p.name}</text>
           </g>
         );
@@ -175,10 +178,11 @@ export interface LineSeries {
   values: { label: string; value: number | null }[];
 }
 
-export function LineChart({ series, yLabel }: { series: LineSeries[]; yLabel: string }) {
+export function LineChart({ series, yLabel, compact = false }: { series: LineSeries[]; yLabel: string; compact?: boolean }) {
   const all = series.flatMap((s) => s.values.map((v) => v.value)).filter((v): v is number => v !== null);
   if (!all.length) return <p className="aero-empty lab-chart-empty">No values to plot for this formula.</p>;
-  const w = 720, h = 320, L = 52, R = 14, T = 16, B = 34;
+  const w = compact ? 380 : 720, h = compact ? 280 : 320, L = compact ? 44 : 52, R = 14, T = 16, B = 34;
+  const tickFont = compact ? 12 : 10;
   const iw = w - L - R, ih = h - T - B;
   const labels = series.reduce<string[]>((longest, s) => (s.values.length > longest.length ? s.values.map((v) => v.label) : longest), []);
   const count = labels.length;
@@ -187,18 +191,18 @@ export function LineChart({ series, yLabel }: { series: LineSeries[]; yLabel: st
   min -= pad; max += pad;
   const X = (i: number) => L + (count < 2 ? iw / 2 : (i / (count - 1)) * iw);
   const Y = (v: number) => T + ih - ((v - min) / (max - min)) * ih;
-  const labelEvery = Math.max(1, Math.ceil(count / 12));
+  const labelEvery = Math.max(1, Math.ceil(count / (compact ? 6 : 12)));
 
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label={yLabel}>
       {niceTicks(min, max).map((t) => (
         <g key={t}>
           <line x1={L} x2={w - R} y1={Y(t)} y2={Y(t)} stroke={GRID} />
-          <text x={L - 8} y={Y(t) + 3.5} textAnchor="end" fontSize="10" fill={AXIS_TEXT}>{formatValue(t)}</text>
+          <text x={L - 8} y={Y(t) + 3.5} textAnchor="end" fontSize={tickFont} fill={AXIS_TEXT}>{formatValue(t)}</text>
         </g>
       ))}
       {labels.map((label, i) => (i % labelEvery === 0 || i === count - 1) && (
-        <text key={label} x={X(i)} y={h - 12} textAnchor="middle" fontSize="10" fill={AXIS_TEXT}>{label}</text>
+        <text key={label} x={X(i)} y={h - 12} textAnchor="middle" fontSize={tickFont} fill={AXIS_TEXT}>{label}</text>
       ))}
       {series.map((s) => {
         const index = new Map(labels.map((label, i) => [label, i]));
@@ -236,7 +240,7 @@ export interface BarItem {
 // `compact` is for phone widths: a narrower canvas so text renders larger,
 // and labels without the detail line. `stacked` puts the detail on its own
 // line under the name, for details too long to share a line (club names).
-export function BarChart({ items, format = formatValue, compact = false, stacked = false }: { items: BarItem[]; format?: (value: number) => string; compact?: boolean; stacked?: boolean }) {
+export function BarChart({ items, format = formatValue, compact = false, stacked = false, label = "Bar chart" }: { items: BarItem[]; format?: (value: number) => string; compact?: boolean; stacked?: boolean; label?: string }) {
   if (!items.length) return <p className="aero-empty lab-chart-empty">No players match these filters.</p>;
   const twoLines = stacked && !compact;
   const w = compact ? 400 : 720, labelW = compact ? 118 : twoLines ? 215 : 190, valueW = compact ? 48 : 64, rowH = twoLines ? 40 : 30;
@@ -251,7 +255,7 @@ export function BarChart({ items, format = formatValue, compact = false, stacked
   const clip = (text: string, n: number) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label="Bar chart">
+    <svg viewBox={`0 0 ${w} ${h}`} className="lab-svg" role="img" aria-label={label}>
       {min < 0 && <line x1={X(0)} x2={X(0)} y1={0} y2={h} stroke={GRID} />}
       {items.map((item, i) => {
         const y = i * rowH + 4;

@@ -1816,7 +1816,10 @@ def dream_team(request):
 @require_GET
 def decision_dashboard(request):
     """Return saved backtest evidence and personalized team decisions."""
-    manager_id = request.GET.get("manager_id", "576154")
+    # No default manager: falling back to a fixed ID showed a stranger's team.
+    manager_id = request.GET.get("manager_id", "").strip()
+    if not manager_id:
+        return JsonResponse({"error": "Enter your FPL manager ID to see your team."}, status=400)
     if not manager_id.isdigit():
         return JsonResponse({"error": "manager_id must be numeric."}, status=400)
     risk_profile = request.GET.get("risk_profile", "balanced").lower()

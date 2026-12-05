@@ -2,6 +2,7 @@ import { track } from "@amplitude/unified";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SquadOptimizer } from "./OptimizeTeamPage";
+import { holdSentence, managersSentence, trendCaption } from "../components/decisionLab/replaySummary";
 import "./DecisionDashboardPage.css";
 import "./OptimizeTeamPage.css";
 
@@ -187,6 +188,12 @@ const formatSnapshotDate = (value: string) => {
   return Number.isNaN(day.getTime()) ? value : day.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 };
 
+const staleGameweeks = (gameweeks: number[]) => {
+  if (!gameweeks.length) return "earlier gameweeks";
+  const first = gameweeks[0], last = gameweeks[gameweeks.length - 1];
+  return first === last ? `GW${first}` : `GW${first}–${last}`;
+};
+
 interface PlayerCatalogueItem {
   id: number;
   name: string;
@@ -277,8 +284,9 @@ type LabMode = "players" | "decisions" | "optimizer";
 
 export function DecisionDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  // No fallback ID: a default showed a stranger's team as "My team".
   const [managerId, setManagerId] = useState(() =>
-    searchParams.get("manager_id") || localStorage.getItem("fpl_manager_id") || "576154"
+    searchParams.get("manager_id") || localStorage.getItem("fpl_manager_id") || ""
   );
   const [managerDraft, setManagerDraft] = useState(managerId);
   const mode: LabMode = searchParams.get("mode") === "optimizer" ? "optimizer" : searchParams.get("mode") === "decisions" ? "decisions" : "players";
@@ -317,7 +325,7 @@ export function DecisionDashboardPage() {
   };
 
   useEffect(() => {
-    if (mode !== "decisions") return;
+    if (mode !== "decisions" || !managerId) return;
     const controller = new AbortController();
     setError(null);
     setData(null);
@@ -360,7 +368,7 @@ export function DecisionDashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (!catalogue || !playerA) return;
+    if (!catalogue || catalogue.is_stale || !playerA) return;
     const controller = new AbortController();
     const ids = playerB && playerB !== playerA ? `${playerA},${playerB}` : playerA;
     const params = new URLSearchParams({
@@ -394,20 +402,23 @@ export function DecisionDashboardPage() {
     gameweek: String(analysisGameweek),
     horizon: String(analysisHorizon),
   });
-  const renderPlayerWorkbench = () => (
+  const renderPlayerWorkbench = () => catalogue?.is_stale ? (
+    <section className="decision-panel player-lab" id="player-lab">
+      <span className="decision-label">Player workbench</span>
+      <h2>No current projections</h2>
+      <p className="aero-note decision-stale" role="status">
+        No current projections for GW{catalogue.live_next_gameweek ?? "—"}. The last saved set was made on{" "}
+        {formatSnapshotDate(catalogue.snapshot_date)} for {staleGameweeks(catalogue.available_gameweeks)}, and those
+        gameweeks have passed, so we are not showing its figures. They will be back here when the model is re-run.
+      </p>
+    </section>
+  ) : (
 <section className="decision-panel player-lab" id="player-lab">
         <div className="research-heading">
           <div>
             <span className="decision-label">Player workbench</span>
             <h2>Analyse anyone, without hiding the maths</h2>
             <p>{playerAnalysis?.meta.data_policy ?? "Loading the latest saved pre-deadline snapshot..."}</p>
-            {catalogue?.is_stale && (
-              <p className="aero-note decision-stale" role="status">
-                Out of date: these projections were saved on {formatSnapshotDate(catalogue.snapshot_date)}, for
-                GW{catalogue.available_gameweeks[0]}–{catalogue.available_gameweeks[catalogue.available_gameweeks.length - 1]}.
-                The next gameweek is GW{catalogue.live_next_gameweek}, so use them to see how the model works, not to pick players.
-              </p>
-            )}
           </div>
           <div className="player-report-actions">
             <a className="report-link" href={`/api/decision-dashboard/player-report/?${reportParams}`} target="_blank" rel="noreferrer">
@@ -545,6 +556,19 @@ export function DecisionDashboardPage() {
       </main>
     );
   }
+  if (!managerId) {
+    return (
+      <main className="page decision-page">
+        <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
+        <LabModeSwitch mode={mode} onChange={setMode} />
+        {error && <div className="decision-error" role="alert">{error}</div>}
+        <p className="aero-note decision-stale" role="status">
+          Enter your FPL manager ID above to see your team. It is the number in the address of your team's Points
+          page on the FPL site, for example fantasy.premierleague.com/entry/<b>123456</b>/event/14. No login needed.
+        </p>
+      </main>
+    );
+  }
   if (error) {
     return (
       <main className="page decision-page">
@@ -578,14 +602,18 @@ export function DecisionDashboardPage() {
       <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
       <LabModeSwitch mode={mode} onChange={setMode} />
 
-      {data.meta.is_stale && (
-        <p className="aero-note decision-stale" role="status">
-          This analysis was built for Gameweek {data.meta.saved_for_gameweek ?? "—"} but the
-          next gameweek is now {data.meta.live_next_gameweek ?? "—"}. Treat every number
-          below as historical until the analysis is re-run.
-        </p>
-      )}
-
+      {data.meta.is_stale ? (
+        <section className="decision-panel">
+          <span className="decision-label">Manager {data.meta.manager_id}</span>
+          <h2>No current projections</h2>
+          <p className="aero-note decision-stale" role="status">
+            No current projections for GW{data.meta.live_next_gameweek ?? "—"}. The last saved analysis was built for
+            GW{data.meta.saved_for_gameweek ?? "—"}, which has passed, so we are not showing its expected points,
+            captain or transfer suggestions. They will be back here when the analysis is re-run. The historical tests
+            below cover past seasons and still stand.
+          </p>
+        </section>
+      ) : (<>
       <section className="decision-hero">
         <div>
           <span className="decision-kicker">Manager {data.meta.manager_id} · GW{data.gameweek.next}</span>
@@ -770,6 +798,7 @@ export function DecisionDashboardPage() {
           </div>
         </aside>
       </section>
+      </>)}
 
       <section className="decision-panel evidence-panel">
         <div className="panel-heading">
@@ -798,37 +827,50 @@ export function DecisionDashboardPage() {
       {replay && (
         <section className="decision-panel replay-panel">
           <div className="panel-heading">
-            <div><span className="decision-label">Team-path replay</span><h2>Did transfers add value versus holding?</h2></div>
+            <div><span className="decision-label">Team-path replay</span><h2>Did the model's transfers help?</h2></div>
             <p>{replay.season} · decisions from GW{replay.start_gameweek + 1}</p>
           </div>
+          <p className="replay-summary">
+            {holdSentence(replay)} {managersSentence(replay)}
+          </p>
           <div className="replay-scorecard">
             <article>
-              <span>Median transfer value</span>
+              <span>Against keeping the squad</span>
               <strong className={(replay.transfer_value_results?.median_delta ?? 0) >= 0 ? "positive" : "negative"}>
                 {formatSigned(replay.transfer_value_results?.median_delta, 1)} pts
               </strong>
-              <small>model path minus holding the same starting squad</small>
+              <small>median, model's transfers minus no transfers</small>
             </article>
-            <article><span>Transfers added value</span><strong>{replay.transfer_value_results?.paths_transfers_added_value ?? 0}/{replay.manager_count}</strong><small>paired internal squad paths</small></article>
-            <article><span>Best path</span><strong className="positive">{formatSigned(replay.transfer_value_results?.best_delta, 0)}</strong><small>points versus holding</small></article>
-            <article><span>Worst path</span><strong className="negative">{formatSigned(replay.transfer_value_results?.worst_delta, 0)}</strong><small>points versus holding</small></article>
+            <article><span>Transfers helped</span><strong>{replay.transfer_value_results?.paths_transfers_added_value ?? 0}/{replay.manager_count}</strong><small>teams better off than keeping the squad</small></article>
+            <article>
+              <span>Against the real managers</span>
+              <strong className={replay.results.median_delta >= 0 ? "positive" : "negative"}>
+                {formatSigned(replay.results.median_delta, 1)} pts
+              </strong>
+              <small>median, model's season minus the manager's own</small>
+            </article>
+            <article><span>Real managers beaten</span><strong className={replay.results.teams_model_beat > 0 ? undefined : "negative"}>{replay.results.teams_model_beat}/{replay.manager_count}</strong><small>teams where the model scored more</small></article>
           </div>
           {replays.length > 1 && (
             <div className="replay-runs">
               {replays.map((run) => (
                 <article key={run.start_gameweek}>
-                  <div><span>Start after GW{run.start_gameweek}</span><small>{run.manager_count} squad paths</small></div>
-                  <strong className={(run.transfer_value_results?.median_delta ?? 0) >= 0 ? "positive" : "negative"}>
-                    {formatSigned(run.transfer_value_results?.median_delta, 1)} median
-                  </strong>
-                  <small>
-                    {run.transfer_value_results?.paths_transfers_added_value ?? 0}/{run.manager_count} paths above hold
-                  </small>
+                  <div><span>Start after GW{run.start_gameweek}</span><small>{run.manager_count} teams</small></div>
+                  <div className="replay-run-figures">
+                    <strong className={(run.transfer_value_results?.median_delta ?? 0) >= 0 ? "positive" : "negative"}>
+                      {formatSigned(run.transfer_value_results?.median_delta, 1)} vs keeping
+                    </strong>
+                    <strong className={run.results.median_delta >= 0 ? "positive" : "negative"}>
+                      {formatSigned(run.results.median_delta, 1)} vs managers
+                    </strong>
+                    <small>beat {run.results.teams_model_beat}/{run.manager_count} managers</small>
+                  </div>
                 </article>
               ))}
             </div>
           )}
-          <div className="replay-trend" aria-label="Average cumulative model advantage by gameweek">
+          {trendCaption(replay) && <p className="replay-trend-caption">{trendCaption(replay)}</p>}
+          <div className="replay-trend" role="img" aria-label={trendCaption(replay) ?? "The model's running total minus the real managers', by gameweek"}>
             {replay.weekly_mean.map((week) => {
               const scale = Math.min(100, Math.abs(week.cumulative_delta) / 4);
               return (
@@ -840,7 +882,7 @@ export function DecisionDashboardPage() {
             })}
           </div>
           <p className="evidence-note">
-            This is a paired internal hold benchmark, not a representative-manager experiment. Both paths begin with the same squad and use normal XI, autosubs and one captain. The starting cohort was selected ex post from eventual top-100 finishers, and historical prices are reconstructed.
+            The {replay.manager_count} starting squads belong to managers who went on to finish in the top 100, picked with hindsight, so beating them is a very high bar. Every path starts from the same squad and uses the same lineup, autosub and captain rules. Historical prices are reconstructed.
           </p>
         </section>
       )}

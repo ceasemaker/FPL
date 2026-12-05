@@ -65,6 +65,13 @@ class DecisionDashboardViewTests(SimpleTestCase):
         self.assertEqual(response.status_code, 400)
 
     @patch("etl.api_views.build_decision_dashboard")
+    def test_manager_id_is_required_with_no_default(self, build_payload):
+        response = self.client.get("/api/decision-dashboard/")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("manager ID", response.json()["error"])
+        build_payload.assert_not_called()
+
+    @patch("etl.api_views.build_decision_dashboard")
     def test_dashboard_returns_service_payload(self, build_payload):
         build_payload.return_value = {"manager": {"name": "Didier Drogon"}}
         response = self.client.get("/api/decision-dashboard/?manager_id=576154&risk_profile=chase")

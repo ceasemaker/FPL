@@ -27,6 +27,33 @@
       href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // The Pink preview switch (src/edition.ts reads what this sets). It runs
+      // before the first paint so the preview never flashes the classic look.
+      // ?edition=pink turns it on and remembers it; ?edition=classic turns it
+      // off. With the switch off this does nothing at all.
+      (function () {
+        var key = "aerofpl-edition";
+        var asked = null;
+        var on = false;
+        try { asked = new URLSearchParams(location.search).get("edition"); } catch (e) {}
+        try {
+          if (asked === "pink") localStorage.setItem(key, "pink");
+          if (asked === "classic") localStorage.removeItem(key);
+          on = asked === "pink" || (asked !== "classic" && localStorage.getItem(key) === "pink");
+        } catch (e) {
+          on = asked === "pink";
+        }
+        if (!on) return;
+        document.documentElement.setAttribute("data-edition", "pink");
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", "#f2d3c7");
+        var fonts = document.createElement("link");
+        fonts.rel = "stylesheet";
+        fonts.href = "https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800;900&family=Sofia+Sans+Semi+Condensed:wght@500;600;700;800&family=Sofia+Sans:wght@400;500;600;700;800&display=swap";
+        document.head.appendChild(fonts);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
