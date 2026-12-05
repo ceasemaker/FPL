@@ -66,3 +66,11 @@ class PlayerCompareTests(TestCase):
         rows = self._rows(1001)
         self.assertEqual(rows["boxShots"]["value"], 1.0)
         self.assertEqual(rows["boxShots"]["pct"], 0)
+
+    def test_classic_wins_a_shared_key_whatever_the_row_order(self):
+        # Re-create the sdp row so it is the newest, with a clashing key.
+        PlayerSeasonStat.objects.filter(opta_player_id="1011", source=PlayerSeasonStat.SOURCE_SDP).delete()
+        PlayerSeasonStat.objects.create(
+            source=PlayerSeasonStat.SOURCE_SDP, competition_id=PlMatch.PREMIER_LEAGUE, season=SEASON,
+            opta_player_id="1011", name="P1011", stats={"timePlayed": MINUTES, "attempts_ibox": 1})
+        self.assertEqual(self._rows(1011)["boxShots"]["value"], 11.0)

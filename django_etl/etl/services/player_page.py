@@ -73,15 +73,19 @@ def _season_stats(season: int) -> dict[str, dict[str, float | None]]:
     has_classic: set[str] = set()
     rows = PlayerSeasonStat.objects.filter(season=season, competition_id=PlMatch.PREMIER_LEAGUE).values_list(
         "opta_player_id", "source", "stats")
-    for pid, source, stats in rows:
+    # classic last, so where both feeds use the same key (``saves``) the
+    # stat sheet's number wins whatever order the database returns.
+    for pid, source, stats in sorted(rows, key=lambda r: r[1] == PlayerSeasonStat.SOURCE_CLASSIC):
         merged[str(pid)].update(stats or {})
         if source == PlayerSeasonStat.SOURCE_CLASSIC:
             has_classic.add(str(pid))
     out = {}
     for pid, stats in merged.items():
-        values = {k: _first(stats, keys) for k, keys in SEASON_KEYS.items()}
-        if pid in has_classic:
-            values = {k: 0.0 if v is None else v for k, v in values.items()}
+        values = {}
+        for k, keys in SEASON_KEYS.items():
+            present = any(stats.get(key) is not None for key in keys)
+            # Absent from a classic sheet means 0; present but unreadable stays unknown.
+            values[k] = _first(stats, keys) if present else (0.0 if pid in has_classic else None)
         out[pid] = values
     return out
 
