@@ -14,6 +14,7 @@ import { useBestValuePlayers, useTop100Template } from "../../../hooks/useTop100
 import { usePriceChanges, type PriceChange } from "../../../hooks/usePriceChanges";
 import { compById } from "../../match/competitions";
 import { EstimateBox, Missing, ProvTag, RankedBar, SectionHead } from "../Pink";
+import { editionGameweek, nextGameweek, playedGameweek } from "../editionGameweek";
 import type { CaptainRecord, LandingData, ValuePlayer } from "../../../types";
 import "./PinkHome.css";
 
@@ -120,20 +121,20 @@ export function PinkHome() {
   const now = useNow(15_000);
 
   const deadline = landing?.deadline ?? null;
-  const deadlineAt = deadline ? Date.parse(deadline.time) : NaN;
-  const passed = Number.isFinite(deadlineAt) && deadlineAt <= now;
-  // The gameweek being played (or last played): its deadline is the latest
-  // one that has passed. /api/landing/ always names the next deadline.
-  const playingGw = deadline ? (passed ? deadline.gameweek : deadline.gameweek - 1) : null;
-  const nextGw = deadline ? (passed ? deadline.gameweek + 1 : deadline.gameweek) : null;
+  // The played and next gameweeks, and whether the played one is live, come
+  // from the same rule as the edition line (../editionGameweek.ts), so the
+  // banner and the shell can't disagree.
+  const playingGw = playedGameweek(deadline, now);
+  const nextGw = nextGameweek(deadline, now);
+  const passed = deadline !== null && playingGw === deadline.gameweek;
   const playing = useJson<{ fixtures: FplFixture[] }>(playingGw && playingGw >= 1 ? `/api/fixtures/?gameweek=${playingGw}` : null);
   const upcoming = useJson<{ fixtures: FplFixture[] }>(nextGw && nextGw <= 38 ? `/api/fixtures/?gameweek=${nextGw}` : null);
 
-  // Live: the played gameweek has an unfinished match today (or one under way).
   const todays = useMemo(() => (playing.data?.fixtures ?? [])
     .filter((f) => f.kickoff_time && sameDay(new Date(f.kickoff_time), new Date(now)))
     .sort((a, b) => Date.parse(a.kickoff_time ?? "") - Date.parse(b.kickoff_time ?? "")), [playing.data, now]);
-  const live = playingGw !== null && (todays.some((f) => !f.finished) || (playing.data?.fixtures ?? []).some((f) => f.started && !f.finished));
+  // Undefined while the fixtures load, null if they failed (then not live).
+  const live = editionGameweek(deadline, playing.failed ? null : playing.data?.fixtures, now)?.live ?? false;
 
   // Your squad as of the latest deadline that has passed (public after it).
   const managerId = useMemo(savedManagerId, []);
