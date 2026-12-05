@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import path, re_path
 
+from fpl_platform.seo import sitemap_xml
 from fpl_platform.views import spa_index
 
 from etl.forecast.views import forecast_lab
@@ -144,5 +145,6 @@ urlpatterns = [
 
 # Everything that is not an API, admin or static path is the React app.
 urlpatterns += [
+    path("sitemap.xml", sitemap_xml, name="sitemap"),
     re_path(r"^(?!api/|admin/|static/|assets/).*$", spa_index, name="spa-index"),
 ]

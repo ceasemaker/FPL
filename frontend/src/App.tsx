@@ -27,9 +27,11 @@ const DecisionDashboardPage = lazy(() => import("./pages/DecisionDashboardPage")
 import { Navigation } from "./components/Navigation";
 import { PinkShell } from "./components/pink/PinkShell";
 import { isPink } from "./edition";
+import { useRouteTitle } from "./seo";
 
 
 export default function App() {
+  useRouteTitle();
   return (
     <>
       {/* The Pink preview (src/edition.ts) swaps the sidebar for its masthead. */}

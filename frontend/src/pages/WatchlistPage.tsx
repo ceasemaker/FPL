@@ -47,7 +47,6 @@ export function WatchlistPage() {
   const prices = usePriceChanges();
   const key = ids.join(",");
 
-  useEffect(() => { document.title = "Watchlist · AeroFPL"; }, []);
   useEffect(() => {
     if (!ids.length) { setData({ gameweeks: [], players: [], fixtureModel: false }); return; }
     let alive = true;

@@ -1,5 +1,6 @@
 import { track } from "@amplitude/unified";
 import { useEffect, useMemo, useState } from "react";
+import { reportTitle } from "../seo";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { buildReport, rankText, type ReportRow } from "../components/seasonReport/reportModel";
 import { loadExplorer } from "../components/statsExplorer/StatSheet";
@@ -44,7 +45,7 @@ export function SeasonReportPage() {
 
   const report = useMemo(() => (payload ? buildReport(payload, id, { name: info?.short, finished: !!current && payload.season < current }) : null), [payload, id, info, current]);
   useEffect(() => {
-    if (info) document.title = `${info.name}: season report · AeroFPL`;
+    if (info) document.title = reportTitle(info.name);
     if (report) track("Season Report Viewed", { player: id, season: report.seasonLabel });
   }, [info, report, id]);
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { playerTitle } from "../seo";
 import { Link, useParams } from "react-router-dom";
 import { compById } from "../components/match/competitions";
 import { Crest } from "../components/match/icons";
@@ -54,7 +55,7 @@ export function PlayerPage() {
     return () => { alive = false; };
   }, [playerId]);
 
-  useEffect(() => { if (data) document.title = `${data.name} · AeroFPL`; }, [data]);
+  useEffect(() => { if (data) document.title = playerTitle(data.name); }, [data]);
 
   if (error) return <main className="aero-page mp-page tp-page pp-page"><p className="mp-crumbs"><Link to="/players">Players</Link></p><p className="mp-error" role="alert">{error} <Link to="/players">Back to Players</Link></p></main>;
   if (!data) return <main className="aero-page mp-page tp-page pp-page" aria-busy="true"><div className="mp-skeleton" /><div className="mp-skeleton tall" /></main>;

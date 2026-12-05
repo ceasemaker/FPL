@@ -85,7 +85,6 @@ export function MatchesPage() {
     return () => window.clearInterval(id);
   }, [data]);
 
-  useEffect(() => { document.title = "Matches · AeroFPL"; }, []);
 
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(start, i)), [start]);
 

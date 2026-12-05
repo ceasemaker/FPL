@@ -150,6 +150,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # process: WhiteNoise serves its files (/, /assets/*, favicon) directly from
 # WHITENOISE_ROOT, and fpl_platform.views.spa_index returns index.html for any
 # non-API route so client-side routing works on a hard refresh.
+# The public address search engines should list (canonical links, sitemap).
+SITE_URL = os.getenv("SITE_URL", "https://aerofpl.net")
 FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", BASE_DIR.parent / "frontend" / "dist"))
 WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.is_dir() else None
 WHITENOISE_INDEX_FILE = True

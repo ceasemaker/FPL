@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { teamTitle } from "../seo";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { compById } from "../components/match/competitions";
 import { Crest } from "../components/match/icons";
@@ -61,7 +62,7 @@ export function TeamPage() {
     return () => { alive = false; };
   }, [teamId, season]);
 
-  useEffect(() => { if (data) document.title = `${data.team.name} · AeroFPL`; }, [data]);
+  useEffect(() => { if (data) document.title = teamTitle(data.team.name); }, [data]);
 
   const groups = useMemo(() => {
     const present = new Set((data?.matches ?? []).map((m) => compById(m.competitionId, m.competition).group));
@@ -344,7 +345,7 @@ function MiniTable({ rows, team, season }: { rows: TableRow[]; team: string; sea
 // /teams: the clubs, in league order.
 export function TeamsPage() {
   const [data, setData] = useState<{ season: number; clubs: { id: string; name: string; short: string; pos?: number; p?: number; w?: number; d?: number; l?: number; gd?: number; pts?: number }[] } | null>(null);
-  useEffect(() => { document.title = "Teams · AeroFPL"; fetch("/api/teams/").then((r) => r.json()).then(setData).catch(() => setData({ season: 0, clubs: [] })); }, []);
+  useEffect(() => { fetch("/api/teams/").then((r) => r.json()).then(setData).catch(() => setData({ season: 0, clubs: [] })); }, []);
   return (
     <main className="aero-page mp-page tp-page">
       <header className="tp-index-head"><h1>Teams</h1><p>Every Premier League club: their season in every competition, the squad and the shot zones.</p></header>
