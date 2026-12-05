@@ -17,7 +17,7 @@ const sections: { to: string; label: string; match?: string[] }[] = [
   { to: "/players", label: "Players", match: ["/compare", "/watchlist", "/team-news", "/price-monitor", "/defcon"] },
   { to: "/stats", label: "Stats Explorer" },
   { to: "/teams", label: "Teams" },
-  { to: "/planner", label: "My team", match: ["/rate-my-team", "/analyse"] },
+  { to: "/my-team", label: "My team", match: ["/planner", "/rate-my-team", "/analyse"] },
   { to: "/chart-lab", label: "Labs", match: ["/model-lab", "/decision-lab"] },
 ];
 

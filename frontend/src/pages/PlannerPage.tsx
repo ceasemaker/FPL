@@ -51,11 +51,15 @@ const tidyStored = (data: PlannerData, s: Stored): Stored => ({
 const pushSync = (code: string, managerId: number, plans: Stored) =>
   fetch(`/api/planner/sync/${code}/`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ managerId, plans }) }).catch(() => undefined);
 
-export function PlannerPage() {
+// `managerId` given: the planner is embedded (the My team page's Plan tab),
+// which asks for the ID itself. Without it this is the /planner page, as before.
+export function PlannerPage({ managerId: fixedId }: { managerId?: number } = {}) {
+  const embedded = fixedId != null;
   const [params, setParams] = useSearchParams();
-  const initialId = params.get("manager") ?? safeGet("fpl_manager_id") ?? "";
+  const initialId = embedded ? String(fixedId) : params.get("manager") ?? safeGet("fpl_manager_id") ?? "";
   const [draft, setDraft] = useState(initialId);
-  const [managerId, setManagerId] = useState<number | null>(initialId && /^\d+$/.test(initialId) ? Number(initialId) : null);
+  const [ownId, setManagerId] = useState<number | null>(initialId && /^\d+$/.test(initialId) ? Number(initialId) : null);
+  const managerId = fixedId ?? ownId;
   const [data, setData] = useState<PlannerData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -70,7 +74,7 @@ export function PlannerPage() {
   const [showLines, setShowLines] = useState(safeGet(LINES_KEY) !== "off");
   const prices = usePriceChanges();
 
-  useEffect(() => { document.title = "Transfer planner · AeroFPL"; }, []);
+  useEffect(() => { if (!embedded) document.title = "Transfer planner · AeroFPL"; }, [embedded]);
   // On narrow screens the replacement list sits below the squad: bring it into view.
   useEffect(() => {
     if (selling != null && window.innerWidth <= 1200) document.querySelector(".pl-pick")?.scrollIntoView({ block: "start" });
@@ -187,7 +191,17 @@ export function PlannerPage() {
     if (chip) track("Chip Planned", { chip });
   };
 
+  const Root = embedded ? "div" : "main";
+  const Title = embedded ? "h2" : "h1";
   if (!data || !plan || gw == null) {
+    if (embedded) {
+      return (
+        <div className="mp-page pl-page">
+          {error && <p className="mp-error" role="alert">{error}</p>}
+          {loading && <div className="mp-skeleton tall" aria-busy="true" />}
+        </div>
+      );
+    }
     return (
       <main className="aero-page mp-page pl-page">
         <header className="pl-head"><div><h1>Transfer planner</h1><p>Load your FPL team, plan transfers and chips for the next six gameweeks, and see who's about to change price.</p></div></header>
@@ -195,7 +209,7 @@ export function PlannerPage() {
         {error && <p className="mp-error" role="alert">{error}</p>}
         {loading && <div className="mp-skeleton tall" aria-busy="true" />}
         {!loading && !error && <p className="pl-help">Your manager ID is the number in the address of your team's Points page on the FPL site: fantasy.premierleague.com/entry/<b>576154</b>/event/8. No login needed.</p>}
-        <SyncLoad onLoaded={(code, d) => { setSyncCode(code); safeSet(SYNC_KEY, code); mergeRemoteWatchlist(d.watchlist, code); if (d.managerId && d.plans?.plans) { safeSet(storeKey(d.managerId), JSON.stringify(d.plans)); setDraft(String(d.managerId)); setManagerId(d.managerId); } }} />
+        <SyncLoad onLoaded={(code, d) => { setSyncCode(code); const id = adoptSync(code, d); if (id) { setDraft(String(id)); setManagerId(id); } }} />
       </main>
     );
   }
@@ -220,11 +234,11 @@ export function PlannerPage() {
   const record = data.projections.record;
 
   return (
-    <main className="aero-page mp-page pl-page">
+    <Root className={embedded ? "mp-page pl-page" : "aero-page mp-page pl-page"}>
       <header className="pl-head">
         <div>
-          <h1>Transfer planner</h1>
-          <p><b>{data.teamName}</b>, managed by {data.name}.{data.overallRank ? ` Overall rank ${data.overallRank.toLocaleString()}.` : ""} <button type="button" className="pl-link" onClick={() => { setData(null); setManagerId(null); }}>Load another team</button></p>
+          <Title>Transfer planner</Title>
+          {!embedded && <p><b>{data.teamName}</b>, managed by {data.name}.{data.overallRank ? ` Overall rank ${data.overallRank.toLocaleString()}.` : ""} <button type="button" className="pl-link" onClick={() => { setData(null); setManagerId(null); }}>Load another team</button></p>}
         </div>
         <div className="pl-plans" role="group" aria-label="Plans">
           <div className="aero-segmented" role="group" aria-label="Plan">
@@ -384,7 +398,7 @@ export function PlannerPage() {
       <MiniLeagues managerId={data.managerId} />
 
       <p className="mp-foot">Squad, bank and chips from FPL; free transfers worked out from your history. Selling prices follow FPL's rule (you keep half of any rise). Price flags are FPL's own tracker, about two days ahead. Plans are saved in this browser{syncCode ? " and under your sync code" : ""}.</p>
-    </main>
+    </Root>
   );
 }
 
@@ -746,8 +760,23 @@ function SyncPanel({ code, managerId, stored, onLinked, onUnlinked, onPulled }: 
   );
 }
 
+type SyncData = { managerId: number | null; plans: Stored; watchlist: number[] | null };
+// Keep what a sync code holds in this browser; returns the manager it belongs to.
+function adoptSync(code: string, d: SyncData): number | null {
+  safeSet(SYNC_KEY, code);
+  mergeRemoteWatchlist(d.watchlist, code);
+  if (!d.managerId || !d.plans?.plans) return null;
+  safeSet(storeKey(d.managerId), JSON.stringify(d.plans));
+  return d.managerId;
+}
+
+/** The planner's "Have a sync code?" form, for pages that ask for the ID themselves (My team). */
+export function OpenPlansByCode({ onManager }: { onManager: (id: number) => void }) {
+  return <SyncLoad onLoaded={(code, d) => { const id = adoptSync(code, d); if (id) onManager(id); }} />;
+}
+
 // Before a team is loaded: open plans from another device by their code.
-function SyncLoad({ onLoaded }: { onLoaded: (code: string, d: { managerId: number | null; plans: Stored; watchlist: number[] | null }) => void }) {
+function SyncLoad({ onLoaded }: { onLoaded: (code: string, d: SyncData) => void }) {
   const [entry, setEntry] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const go = async (e: FormEvent) => {

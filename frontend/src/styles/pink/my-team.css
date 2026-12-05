@@ -1,0 +1,508 @@
+/* The Pink: My team (/my-team). Page-specific, scoped to .mt-page so the
+ * classic /planner, /rate-my-team and /analyse pages are untouched in both
+ * editions. The Plan, Rating and Season tabs reuse those pages' components;
+ * the rules further down reprint their classic markup as newsprint.
+ * Values follow Design.md and .impeccable/mocks/the-pink/style.css. */
+
+/* ------------------------------------------------------------------ lead */
+
+/* The page is a flex child of the app shell: let it shrink to the screen,
+ * so a wide table inside scrolls in its block instead of widening the page. */
+[data-edition="pink"] .mt-page { flex: 1 1 auto; min-width: 0; width: 100%; padding-top: 0; }
+
+[data-edition="pink"] .mt-lead { padding: 30px 0 26px; }
+[data-edition="pink"] .mt-banner {
+  margin: 0;
+  font: 900 clamp(64px, 9vw, 124px)/0.86 var(--banner);
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+[data-edition="pink"] .mt-standfirst { max-width: 46ch; margin: 14px 0 0; font: 500 21px/1.3 var(--text); }
+
+[data-edition="pink"] .mt-idline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  margin: 16px 0 0;
+  font: 600 15px/1.4 var(--table);
+}
+[data-edition="pink"] .mt-idline b { font-weight: 800; }
+[data-edition="pink"] .mt-idline__note { color: var(--ink-soft); }
+
+/* A link-like button that is still a 44px target. */
+[data-edition="pink"] .mt-textbtn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 15px/1 var(--table);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+[data-edition="pink"] .mt-textbtn:hover { text-decoration-thickness: 2px; }
+
+[data-edition="pink"] .mt-idform { margin-top: 20px; }
+[data-edition="pink"] .mt-idform__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+[data-edition="pink"] .mt-idform__row label { flex-basis: 100%; font: 800 12px/1.2 var(--table); text-transform: uppercase; letter-spacing: 0.07em; }
+[data-edition="pink"] .mt-idform__row input {
+  width: 15ch;
+  min-height: 48px;
+  padding: 0 12px;
+  background: var(--pink-pale);
+  color: var(--ink);
+  font: 700 20px/1 var(--table);
+}
+[data-edition="pink"] .mt-error { margin: 12px 0 0; padding-left: 10px; border-left: 4px solid var(--ink); font: 700 15px/1.4 var(--table); }
+
+/* The planner's "Have a sync code?" form, under the ID form. */
+[data-edition="pink"] .mt-idform .pl-syncload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: var(--rule-hair);
+  font: 600 14px/1.3 var(--table);
+}
+
+/* ------------------------------------------------------------------ tabs */
+
+[data-edition="pink"] .mt-tabs {
+  display: flex;
+  overflow-x: auto;
+  border-top: var(--rule-double);
+  border-bottom: var(--rule-single);
+  scrollbar-width: none;
+}
+[data-edition="pink"] .mt-tabs::-webkit-scrollbar { display: none; }
+[data-edition="pink"] .mt-tabs a {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border-right: var(--rule-hair);
+  font: 800 16px/1 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+[data-edition="pink"] .mt-tabs a:hover { background: var(--pink-deep); }
+[data-edition="pink"] .mt-tabs a[aria-current="page"] { background: var(--pink-deep); }
+[data-edition="pink"] .mt-tabs a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--ink);
+}
+
+[data-edition="pink"] .mt-panel { padding-top: 28px; }
+[data-edition="pink"] .mt-tabnote { margin: 8px 0 0; font: 500 15px/1.4 var(--table); color: var(--ink-soft); }
+
+/* ------------------------------------------------------------- this week */
+
+[data-edition="pink"] .mt-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 10px 0 0;
+  font: 500 15px/1.4 var(--table);
+  color: var(--ink-soft);
+}
+[data-edition="pink"] .mt-facts b { color: var(--ink); font-weight: 800; }
+
+[data-edition="pink"] .mt-cols {
+  display: grid;
+  grid-template-columns: 5fr 3fr 4fr;
+  margin-top: 34px;
+  padding-top: 22px;
+  border-top: var(--rule-double);
+}
+[data-edition="pink"] .mt-col { min-width: 0; padding: 0 var(--col-gap); }
+[data-edition="pink"] .mt-col:first-child { padding-left: 0; }
+[data-edition="pink"] .mt-col:last-child { padding-right: 0; }
+[data-edition="pink"] .mt-col + .mt-col { border-left: var(--rule-single); }
+
+[data-edition="pink"] .mt-page ul { list-style: none; margin: 0; padding: 0; }
+[data-edition="pink"] .mt-name { font: 800 17px/1.2 var(--text); text-decoration: none; }
+[data-edition="pink"] a.mt-name:hover { text-decoration: underline; }
+[data-edition="pink"] .mt-empty { margin: 12px 0 0; font: 600 15px/1.4 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .mt-sub { margin: 0; font: 400 16px/1.5 var(--text); }
+
+/* Flagged: a square chance-of-playing box, then the name and FPL's news line. */
+[data-edition="pink"] .mt-flags li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: var(--rule-hair);
+}
+[data-edition="pink"] .mt-chance {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 60px;
+  padding: 4px 2px;
+  border: 2px solid var(--ink);
+  text-align: center;
+}
+[data-edition="pink"] .mt-chance b { font: 900 26px/1 var(--banner); }
+[data-edition="pink"] .mt-chance small { font: 700 10px/1.1 var(--table); text-transform: uppercase; letter-spacing: 0.06em; }
+[data-edition="pink"] .mt-chance.is-out { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .mt-flags__who small,
+[data-edition="pink"] .mt-drops__who small {
+  display: block;
+  margin-top: 2px;
+  font: 600 13px/1.3 var(--table);
+  color: var(--ink-soft);
+}
+[data-edition="pink"] .mt-news { display: block; margin-top: 4px; font: 400 15px/1.45 var(--text); }
+
+[data-edition="pink"] .mt-drops li { display: grid; gap: 6px; padding: 10px 0 12px; border-bottom: var(--rule-hair); }
+
+/* Captain: the armband at figure size, then the projection in an estimate block. */
+[data-edition="pink"] .mt-captain { margin: 12px 0 6px; font: 900 46px/0.95 var(--banner); text-transform: uppercase; overflow-wrap: anywhere; }
+[data-edition="pink"] .mt-projected { margin-top: 22px; padding: 12px 14px 14px; border: var(--rule-estimate); }
+[data-edition="pink"] .mt-projected .pink-head { font-size: 22px; border-bottom-style: dashed; }
+[data-edition="pink"] .mt-projected .mt-sub { margin-top: 10px; }
+
+/* ------------------------------------------------------- pitch diagram */
+
+[data-edition="pink"] .mt-squad { margin-top: 34px; padding-top: 22px; border-top: var(--rule-double); }
+[data-edition="pink"] .mt-pitchwrap { max-width: 860px; margin-top: 14px; }
+[data-edition="pink"] .mt-pitch {
+  position: relative;
+  display: grid;
+  gap: 24px;
+  padding: 54px 10px 26px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(var(--ink), var(--ink)) 50% 50% / 100% 1px no-repeat, var(--pink-pale);
+}
+[data-edition="pink"] .mt-pitch::before,
+[data-edition="pink"] .mt-pitch::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 46%;
+  height: 15%;
+  transform: translateX(-50%);
+  border: 1px solid var(--ink);
+  pointer-events: none;
+}
+[data-edition="pink"] .mt-pitch::before { top: -2px; border-top: 0; }
+[data-edition="pink"] .mt-pitch::after { bottom: -2px; border-bottom: 0; }
+
+[data-edition="pink"] .mt-line { position: relative; z-index: 1; display: flex; justify-content: space-evenly; gap: 6px; }
+[data-edition="pink"] .mt-man { flex: 1 1 0; min-width: 0; max-width: 130px; text-align: center; }
+[data-edition="pink"] .mt-dot {
+  position: relative;
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 5px;
+  border: 2px solid var(--ink);
+  background: var(--tone-40), var(--pink-pale);
+}
+[data-edition="pink"] .mt-dot b {
+  position: absolute;
+  inset: -9px -14px auto auto;
+  padding: 3px 4px;
+  background: var(--ink);
+  color: var(--pink);
+  font: 800 11px/1 var(--table);
+}
+/* Names wrap rather than clip. */
+[data-edition="pink"] .mt-man__n {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 3px;
+  background: var(--pink-pale);
+  font: 800 15px/1.15 var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+[data-edition="pink"] .mt-man__n:hover { text-decoration: underline; }
+[data-edition="pink"] .mt-man__o {
+  display: table;
+  margin: 2px auto 0;
+  padding: 0 3px;
+  background: var(--pink-pale);
+  font: 600 12px/1.25 var(--table);
+  color: var(--ink-soft);
+}
+[data-edition="pink"] .mt-man__o b { color: var(--ink); font-weight: 800; }
+
+[data-edition="pink"] .mt-bench { padding: 12px 10px 18px; border: 2px solid var(--ink); border-top: 0; }
+[data-edition="pink"] .mt-bench__label { display: block; margin-bottom: 12px; font: 800 12px/1 var(--table); text-transform: uppercase; letter-spacing: 0.07em; }
+[data-edition="pink"] .mt-bench .mt-man__n,
+[data-edition="pink"] .mt-bench .mt-man__o { background: none; }
+
+/* The AeroFPL boards on every pitch, reprinted in ink. */
+[data-edition="pink"] .mt-page .pb-board {
+  padding: 5px 8px;
+  border: 1px solid var(--ink);
+  background: var(--pink);
+  color: var(--ink);
+  font: 800 12px/1 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+[data-edition="pink"] .mt-page .pb-mark { display: none; }
+
+/* ------------------------------------------------ the reused tools, in ink */
+
+/* Headings from the classic pages step down to section heads. */
+[data-edition="pink"] .mt-page .pl-page h2,
+[data-edition="pink"] .mt-page .analyze-page h2,
+[data-edition="pink"] .mt-page .pl-page h3 {
+  font-family: var(--banner);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+[data-edition="pink"] .mt-page .pl-page h2 { font-size: 27px; }
+[data-edition="pink"] .mt-page .pl-page h3 { font-size: 20px; }
+[data-edition="pink"] .mt-page .pl-head { padding-bottom: 10px; border-bottom: var(--rule-heading); }
+[data-edition="pink"] .mt-page .pl-head h2,
+[data-edition="pink"] .mt-page h2.pink-head { font-size: 34px; }
+
+/* Panels become ruled boxes on the paper, not filled cards. */
+[data-edition="pink"] .mt-page .mp-sheet,
+[data-edition="pink"] .mt-page .aero-card,
+[data-edition="pink"] .mt-page .manager-summary-card {
+  border: var(--rule-single);
+  background: transparent;
+}
+
+[data-edition="pink"] .mt-page .aero-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font: 800 14px/1 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+[data-edition="pink"] .mt-page .aero-button:hover:not(:disabled) { background: var(--pink-deep); }
+[data-edition="pink"] .mt-page .aero-button.primary { border: 2px solid var(--ink); background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .mt-page .aero-button.primary:hover:not(:disabled) { background: var(--pink); color: var(--ink); }
+[data-edition="pink"] .mt-page .aero-button:disabled { border-color: var(--ink-soft); background: transparent; color: var(--ink-soft); }
+[data-edition="pink"] .mt-page .aero-button.pl-ghost.on { background: var(--pink-deep); }
+
+[data-edition="pink"] .mt-page .aero-segmented { border: 1px solid var(--ink); background: transparent; padding: 0; gap: 0; }
+[data-edition="pink"] .mt-page .aero-segmented button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 800 14px/1 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+[data-edition="pink"] .mt-page .aero-segmented button + button { border-left: var(--rule-hair); }
+[data-edition="pink"] .mt-page .aero-segmented button[aria-pressed="true"] { background: var(--ink); color: var(--pink); }
+
+[data-edition="pink"] .mt-page .aero-select,
+[data-edition="pink"] .mt-page .aero-input {
+  min-height: 44px;
+  border: 1px solid var(--ink);
+  background: var(--pink-pale);
+  color: var(--ink);
+  font: 600 15px/1.2 var(--table);
+}
+
+[data-edition="pink"] .mt-page .mp-note,
+[data-edition="pink"] .mt-page .mp-foot,
+[data-edition="pink"] .mt-page .pl-record,
+[data-edition="pink"] .mt-page .aero-note {
+  font: 500 13px/1.45 var(--table);
+  color: var(--ink-soft);
+}
+[data-edition="pink"] .mt-page .mp-error { padding-left: 10px; border-left: 4px solid var(--ink); background: none; color: var(--ink); font: 700 15px/1.4 var(--table); }
+
+/* Plan: facts as figures, gameweeks as an index, the pitch in ink. */
+[data-edition="pink"] .mt-page .pl-facts { border-top: var(--rule-single); border-bottom: var(--rule-single); background: none; }
+[data-edition="pink"] .mt-page .pl-chips span { border: 1px solid var(--ink); background: none; color: var(--ink); font: 700 13px/1 var(--table); text-transform: uppercase; letter-spacing: 0.06em; }
+[data-edition="pink"] .mt-page .pl-step button { border: 1px solid var(--ink); background: none; color: var(--ink); min-width: 44px; min-height: 44px; }
+[data-edition="pink"] .mt-page .pl-facts dt { font: 800 12px/1.2 var(--table); text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink); }
+[data-edition="pink"] .mt-page .pl-facts dd { font: 800 26px/1.1 var(--banner); }
+[data-edition="pink"] .mt-page .pl-facts dd button,
+[data-edition="pink"] .mt-page .pl-suggest dd { font-family: var(--table); }
+
+[data-edition="pink"] .mt-page .pl-weeks { border-top: var(--rule-single); border-bottom: var(--rule-single); background: none; }
+[data-edition="pink"] .mt-page .pl-weeks button {
+  min-height: 56px;
+  border: 0;
+  border-right: var(--rule-hair);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--table);
+}
+[data-edition="pink"] .mt-page .pl-weeks button b { font: 900 20px/1 var(--banner); }
+[data-edition="pink"] .mt-page .pl-weeks button small { color: inherit; }
+[data-edition="pink"] .mt-page .pl-weeks button[aria-pressed="true"],
+[data-edition="pink"] .mt-page .pl-weeks button[aria-pressed="true"] :is(b, small) { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .mt-page .pl-weeks button.bad { text-decoration: underline; text-decoration-style: wavy; }
+
+[data-edition="pink"] .mt-page .pp-pitch { border: 2px solid var(--ink); background: var(--pink-pale); }
+/* The pitch markings in 1px ink; the outer line is the box's own border. */
+[data-edition="pink"] .mt-page .pp-lines { stroke: var(--ink); }
+[data-edition="pink"] .mt-page .pp-lines rect:first-of-type { display: none; }
+[data-edition="pink"] .mt-page .pp-bench { border: 2px solid var(--ink); border-top: 0; margin-top: 0; background: none; }
+[data-edition="pink"] .mt-page .pp-bench-title { font: 800 12px/1 var(--table); text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink); }
+/* Shirts print as the paper's player dots: the image is moved out of its own box. */
+[data-edition="pink"] .mt-page .pp-shirt {
+  width: 30px;
+  height: 30px;
+  margin: 8px 0 5px;
+  border: 2px solid var(--ink);
+  border-radius: 50% !important;
+  background: var(--tone-40), var(--pink-pale);
+  object-fit: none;
+  object-position: 200px 200px;
+  filter: none;
+}
+[data-edition="pink"] .mt-page .pp-card { color: var(--ink); }
+[data-edition="pink"] .mt-page .pp-card:hover .pp-name { background: var(--pink-deep); }
+/* Names wrap rather than clip. */
+[data-edition="pink"] .mt-page .pp-name {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  background: var(--pink-pale);
+  font: 800 14px/1.15 var(--text);
+}
+[data-edition="pink"] .mt-page .pp-info { background: var(--pink-pale); color: var(--ink); font: 600 12px/1.25 var(--table); }
+[data-edition="pink"] .mt-page .pp-opp { color: var(--ink-soft); }
+[data-edition="pink"] .mt-page .pp-arm { top: 0; left: calc(50% + 10px); padding: 3px 4px; height: auto; min-width: 0; font: 800 11px/1 var(--table); }
+[data-edition="pink"] .mt-page .pp-arm.c { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .mt-page .pp-arm.v { background: var(--pink); color: var(--ink); border: 1px solid var(--ink); }
+[data-edition="pink"] .mt-page .pp-flag { border: 1px solid var(--ink); background: var(--pink); color: var(--ink); font: 800 11px/1 var(--table); padding: 3px 4px; }
+[data-edition="pink"] .mt-page .pp-card.target .pp-name { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .mt-page .pp-card.subbing .pp-name,
+[data-edition="pink"] .mt-page .pp-card.selling .pp-name { outline: 2px solid var(--ink); }
+[data-edition="pink"] .mt-page .pp-card.is-new .pp-name { border-top: 2px solid var(--ink); }
+[data-edition="pink"] .mt-page .pp-menu { border: 2px solid var(--ink); background: var(--pink); }
+[data-edition="pink"] .mt-page .pp-menu button,
+[data-edition="pink"] .mt-page .pp-menu a { min-height: 44px; font: 700 15px/1.2 var(--table); }
+[data-edition="pink"] .mt-page .pp-menu button:hover,
+[data-edition="pink"] .mt-page .pp-menu a:hover { background: var(--pink-deep); }
+[data-edition="pink"] .mt-page .pp-hint { border: 1px solid var(--ink); background: var(--pink-deep); }
+[data-edition="pink"] .mt-page .pp-clash-lines line { stroke-width: 2; }
+
+/* Rating: the score at figure size, its meter as a ranked bar. */
+[data-edition="pink"] .mt-page .rt-score b { font: 900 72px/0.9 var(--banner); color: var(--ink); }
+[data-edition="pink"] .mt-page .rt-meter { height: 12px; background: var(--pink-deep); }
+[data-edition="pink"] .mt-page .rt-meter i { background: var(--tone-80); border-right: 2px solid var(--ink); }
+[data-edition="pink"] .mt-page .rt-hero p { font: 500 19px/1.4 var(--text); }
+
+/* Season: the view switch as an index, tables ruled. */
+[data-edition="pink"] .mt-page .analyze-views { gap: 0; padding: 0; border: 1px solid var(--ink); background: none; width: fit-content; }
+[data-edition="pink"] .mt-page .analyze-views button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 800 14px/1 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+[data-edition="pink"] .mt-page .analyze-views button.active { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .mt-page .analyze-page table { font: 500 15px/1.3 var(--table); }
+[data-edition="pink"] .mt-page .analyze-page th { font: 800 12px/1.2 var(--table); text-transform: uppercase; letter-spacing: 0.07em; border-bottom: var(--rule-heading); }
+[data-edition="pink"] .mt-page .analyze-page td { border-bottom: var(--rule-hair); }
+[data-edition="pink"] .mt-page .stat-value,
+[data-edition="pink"] .mt-page .summary-value { font-family: var(--banner); font-weight: 900; }
+
+/* ---------------------------------------------------------------- tablet */
+
+@media (max-width: 1080px) {
+  [data-edition="pink"] .mt-cols { grid-template-columns: 1fr 1fr; }
+  [data-edition="pink"] .mt-col:nth-child(2) { padding-right: 0; }
+  [data-edition="pink"] .mt-col:nth-child(3) {
+    grid-column: 1 / -1;
+    margin-top: 30px;
+    padding: 22px 0 0;
+    border-left: 0;
+    border-top: var(--rule-double);
+  }
+}
+
+/* ----------------------------------------------------------------- phone */
+
+@media (max-width: 760px) {
+  [data-edition="pink"] .mt-banner { font-size: 64px; }
+  [data-edition="pink"] .mt-standfirst { font-size: 18px; }
+  [data-edition="pink"] .mt-idform__row input { flex: 1 1 140px; width: auto; }
+
+  /* Tabs scroll sideways and bleed to the screen edges. */
+  [data-edition="pink"] .mt-tabs { margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); }
+  [data-edition="pink"] .mt-tabs a { min-height: 44px; padding: 0 16px; font-size: 15px; }
+
+  [data-edition="pink"] .mt-cols { grid-template-columns: 1fr; }
+  [data-edition="pink"] .mt-col,
+  [data-edition="pink"] .mt-col:nth-child(2),
+  [data-edition="pink"] .mt-col:nth-child(3) { grid-column: auto; padding: 0; }
+  [data-edition="pink"] .mt-col + .mt-col { margin-top: 30px; padding-top: 22px; border-left: 0; border-top: var(--rule-double); }
+  [data-edition="pink"] .mt-captain { font-size: 40px; }
+
+  [data-edition="pink"] .mt-pitch { gap: 16px; padding: 44px 4px 16px; }
+  [data-edition="pink"] .mt-line { gap: 2px; }
+  [data-edition="pink"] .mt-dot { width: 24px; height: 24px; }
+  [data-edition="pink"] .mt-man__n { font-size: 13px; }
+  [data-edition="pink"] .mt-man__o { font-size: 11px; }
+  [data-edition="pink"] .mt-bench { padding: 10px 4px 14px; }
+
+  /* The planner's controls: full-width rows within thumb reach. */
+  [data-edition="pink"] .mt-page .pl-plans { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  [data-edition="pink"] .mt-page .pl-plans > .aero-segmented { grid-column: 1 / -1; display: flex; }
+  [data-edition="pink"] .mt-page .pl-plans > .aero-segmented button { flex: 1; min-height: 44px; }
+  [data-edition="pink"] .mt-page .pl-plans > .aero-button { width: 100%; padding: 0 8px; }
+  [data-edition="pink"] .mt-page .pl-weeks { margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); }
+  [data-edition="pink"] .mt-page .pp-slot { width: 68px; }
+  [data-edition="pink"] .mt-page .pp-shirt { width: 24px; height: 24px; }
+  [data-edition="pink"] .mt-page .pp-name { font-size: 12px; }
+  [data-edition="pink"] .mt-page .rt-score b { font-size: 56px; }
+}
+
+/* The planner's small text buttons (Use it, Undo, Close, Copy) are still 44px targets. */
+[data-edition="pink"] .mt-page .pl-x,
+[data-edition="pink"] .mt-page .pl-sell {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  background: none;
+  color: var(--ink);
+  font: 700 14px/1 var(--table);
+}
+
+/* A link styled as a button keeps its label centred. */
+[data-edition="pink"] .mt-page a.aero-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* Season: panels ruled, not filled; photos and badges printed in ink. */
+[data-edition="pink"] .mt-page .analyze-data-note { padding: 0 0 0 10px; border: 0; border-left: 4px solid var(--ink); background: none; }
+[data-edition="pink"] .mt-page .manager-gameweek-container,
+[data-edition="pink"] .mt-page .manager-history-container { border: var(--rule-single); background: none; }
+[data-edition="pink"] .mt-page .formation-pitch { border: 2px solid var(--ink); background: var(--pink-pale); }
+[data-edition="pink"] .mt-page .formation-pitch img,
+[data-edition="pink"] .mt-page .bench-players img {
+  filter: grayscale(1) contrast(1.5) brightness(0.9);
+  mix-blend-mode: multiply;
+}
+/* Its own heading carries an emoji and title case; the manager's name heads the card instead. */
+[data-edition="pink"] .mt-page .manager-summary-title { display: none; }
+[data-edition="pink"] .mt-page .manager-name { font: 900 30px/1 var(--banner); text-transform: uppercase; }
