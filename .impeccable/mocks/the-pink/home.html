@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroFPL · The Pink · Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800;900&family=Sofia+Sans+Semi+Condensed:wght@500;600;700;800&family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="../_data/data.js"></script>
+</head>
+<body data-page="Home">
+<div class="strip" aria-hidden="true"><span>GW15 deadline <b data-count-clock>58:00</b></span><a href="#" tabindex="-1">Check my team</a></div>
+<div class="sheet">
+  <header id="masthead"></header>
+
+  <main>
+    <section class="lead" data-lead aria-labelledby="lead-h">
+      <h1 id="lead-h"><span class="count" data-count-min>58</span> <span data-count-unit>minutes</span> to the Gameweek 15 deadline</h1>
+      <div class="lead-foot">
+        <p class="standfirst" id="standfirst"></p>
+        <div class="clockline">
+          <p class="clock" aria-live="off"><span data-count-clock>58:00</span><small id="deadline-at"></small></p>
+          <a class="btn" href="#">Check my team</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="cols three">
+      <section class="stop" aria-labelledby="stop-h">
+        <h2 class="head" id="stop-h">Stop press: flagged players in popular squads <span class="prov solid">Official FPL</span></h2>
+        <ul class="stop-list" id="flagged"></ul>
+        <p class="note">Ordered by how many managers own them. Chance of playing is FPL's own figure for the next gameweek.</p>
+      </section>
+
+      <section class="prices" aria-labelledby="price-h">
+        <div class="estimate">
+          <h2 class="head small" id="price-h">Likely to rise tonight <span class="prov est">Estimate</span></h2>
+          <ul class="rank" id="risers"></ul>
+          <p class="fallers" id="fallers"></p>
+        </div>
+        <p class="note">Our estimate from this gameweek's net transfers: how far each player is towards a price change. Prices change overnight.</p>
+      </section>
+
+      <section class="captain" aria-labelledby="cap-h">
+        <h2 class="head" id="cap-h">Captain picks</h2>
+        <h3 class="cap-sub">What the Top 100 are captaining</h3>
+        <ul class="rank" id="captains"></ul>
+        <div class="model" id="model"></div>
+      </section>
+    </div>
+
+    <div class="band"></div>
+    <div class="cols two">
+      <section aria-labelledby="t100-h">
+        <h2 class="head small" id="t100-h">Top 100 team</h2>
+        <div class="pitch" id="pitch"></div>
+        <p class="note">The most-owned player in each slot among the Top 100 managers, with the share who own him. C marks their most popular captain.</p>
+      </section>
+      <section aria-labelledby="up-h">
+        <h2 class="head small" id="up-h">Coming up</h2>
+        <ul class="fixtures" id="coming"></ul>
+        <p class="note">Every competition our clubs play in. Midweek European games can mean rotation at the weekend.</p>
+      </section>
+    </div>
+
+    <div class="band"></div>
+    <div class="cols two">
+      <section aria-labelledby="runs-h">
+        <h2 class="head small" id="runs-h">Best fixture runs, next five gameweeks</h2>
+        <div class="scroll-x"><table class="runs" id="runs"></table></div>
+        <div class="key" aria-hidden="true"><span>FPL difficulty</span><span><i style="background:var(--tone-20)"></i>2 easy</span><span><i style="background:var(--tone-40)"></i>3</span><span><i style="background:var(--tone-80)"></i>4 hard</span></div>
+        <p class="note">Capitals are home games, lower case away.</p>
+      </section>
+      <section aria-labelledby="val-h">
+        <h2 class="head small" id="val-h">In form for the price</h2>
+        <ul class="values" id="values"></ul>
+        <p class="note"><a href="#">See every player in Stats Explorer</a></p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="colophon">
+    <span>AeroFPL. Official FPL data, plus match stats where labelled.</span>
+    <span>Illustrative data for a design mock, 5 December 2026.</span>
+  </footer>
+</div>
+
+<script src="pink.js"></script>
+<script>
+(function () {
+  const A = window.AERO, L = A.landing, { fmtTime, fmtDay } = window.PINK;
+  const $ = (id) => document.getElementById(id);
+  const mine = A.flagged.filter((p) => p.mine);
+
+  $("deadline-at").textContent = `${fmtTime(L.deadline.time)}, ${fmtDay(L.deadline.time)}`;
+  $("standfirst").innerHTML = `Deadline <strong>${fmtTime(L.deadline.time)}, ${fmtDay(L.deadline.time)}</strong>. ` +
+    `${mine.length === 2 ? "Two" : mine.length} of your players are flagged (${mine.map((p) => p.web_name).join(" and ")}), ` +
+    `and ${A.priceFallers[0].web_name} looks likely to fall in price tonight.`;
+
+  const statusWord = { d: "doubtful", i: "injured", s: "suspended" };
+  $("flagged").innerHTML = A.flagged.map((p) => `
+    <li>
+      <div class="chance${p.chance === 0 ? " out" : ""}">${p.chance}%<small>${statusWord[p.status]}</small></div>
+      <p class="who">${p.web_name}<span>${p.team} · ${p.pos} · £${p.now_cost.toFixed(1)}m</span>${p.mine ? '<em class="mine">In your team</em>' : ""}</p>
+      <p class="owned">${p.selected_by_percent.toFixed(1)}%<small>owned</small></p>
+      <p class="news">${p.news}.</p>
+    </li>`).join("");
+
+  $("risers").innerHTML = A.priceRisers.map((p) => `
+    <li><div class="row"><p class="name">${p.web_name}<span>${p.team} · £${p.now_cost.toFixed(1)}m</span></p><p class="val">${p.progress}%</p></div>
+    <div class="bar est" role="img" aria-label="${p.progress}% of the way to a rise"><i style="width:${p.progress}%"></i></div></li>`).join("");
+  $("fallers").innerHTML = `Likely to fall: ` + A.priceFallers.map((p) => `<strong>${p.web_name}</strong> (${p.progress}%)`).join(", ") + ".";
+
+  const max = Math.max(...A.top100Captains.map((c) => c.count));
+  $("captains").innerHTML = A.top100Captains.map((c) => `
+    <li><div class="row"><p class="name">${c.web_name}${c.team ? `<span>${c.team}</span>` : ""}</p><p class="val">${c.count} of 100</p></div>
+    <div class="bar solid" role="img" aria-label="${c.count} of the Top 100"><i style="width:${(c.count / max) * 100}%"></i></div></li>`).join("");
+
+  const cap = L.captain_recommendation, live = L.captain_record.live.rules, bt = L.captain_record.backtest.versus[0];
+  const model = live.find((r) => r.rule === "model"), owned = live.find((r) => r.rule === "most_owned");
+  $("model").innerHTML = `
+    <div class="model-head"><h3>Our model's pick</h3><span class="prov est">Experimental</span></div>
+    <div><p class="pick">${cap.web_name}</p><p class="proj"><strong>${cap.predicted_points.toFixed(1)}</strong> projected points, ${(cap.predicted_points * 2).toFixed(1)} as captain</p></div>
+    <figure class="photo"><img src="${cap.image_url}" alt="${cap.web_name}"></figure>
+    <p class="record">So far this season its pick has scored <strong>${model.points.toFixed(1)}</strong> points a week; captaining the most-owned player scored <strong>${owned.points.toFixed(1)}</strong> (${model.weeks} weeks). Tested on three past seasons, it lost to that simple rule by ${Math.abs(bt.difference).toFixed(1)} points a week.</p>`;
+
+  const rows = ["FWD", "MID", "DEF", "GKP"];
+  $("pitch").innerHTML = rows.map((pos) => `<div class="line">${A.top100Team.filter((p) => p.pos === pos).map((p) => `
+    <div class="man"><div class="dot">${p.captain ? "<b>C</b>" : ""}</div><span class="n">${p.web_name}</span><p class="o">${p.team} · ${p.own}%</p></div>`).join("")}</div>`).join("");
+
+  $("coming").innerHTML = A.comingUp.map((f) => `
+    <li><span class="day">${f.day}</span><span class="time">${f.time}</span><span class="match">${f.home} v ${f.away}</span><span class="comp">${f.comp}</span></li>`).join("");
+
+  const gw0 = L.deadline.gameweek;
+  $("runs").innerHTML = `<thead><tr><th scope="col">Team</th>${[0, 1, 2, 3, 4].map((i) => `<th scope="col">GW${gw0 + i}</th>`).join("")}</tr></thead>
+    <tbody>${A.fixtureRuns.map((t) => `<tr><th scope="row">${t.team}</th>${t.fixtures.map(([o, d]) => `
+      <td><span class="opp">${o}</span><span class="fdr" data-d="${d}"></span><span class="d">${d}</span></td>`).join("")}</tr>`).join("")}</tbody>`;
+
+  $("values").innerHTML = A.valuePicks.map((p) => `
+    <li><p class="name">${p.web_name}<span>${p.team} · ${p.pos}</span></p><p class="figs">£${p.now_cost.toFixed(1)}m · form ${p.form.toFixed(1)} · ${p.points} pts</p></li>`).join("");
+})();
+</script>
+</body>
+</html>
