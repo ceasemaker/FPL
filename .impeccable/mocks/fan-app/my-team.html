@@ -150,9 +150,9 @@ main { padding-bottom: 96px; }
 
 /* ---------- bottom sheet ---------- */
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--surface); border-radius: var(--radius-l) var(--radius-l) 0 0; padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1); max-width: 560px; margin: 0 auto; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--surface); border-radius: var(--radius-l) var(--radius-l) 0 0; padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); transform: translateY(105%); visibility: hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s .28s; max-width: 560px; margin: 0 auto; }
 .open .scrim { opacity: 1; pointer-events: auto; }
-.open .sheet { transform: none; }
+.open .sheet { transform: none; visibility: visible; transition-delay: 0s; }
 .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--raised); margin: 0 auto 12px; }
 .sheet-head { display: flex; gap: 14px; align-items: center; }
 .sheet-head img { width: 64px; height: 64px; object-fit: contain; }
