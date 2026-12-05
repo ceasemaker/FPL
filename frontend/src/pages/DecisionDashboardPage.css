@@ -132,6 +132,10 @@
 .replay-runs span, .replay-runs small { display: block; color: var(--aero-text-dim); font-size: var(--fs-caption); }
 .positive { color: var(--aero-lime); }
 .negative { color: var(--aero-negative-soft); }
+.replay-summary { margin: 0 0 1rem; max-width: 70ch; font-size: var(--fs-body); line-height: 1.5; }
+.replay-trend-caption { margin: 1rem 0 0; color: var(--aero-text-dim); font-size: var(--fs-caption); }
+.replay-run-figures { display: grid; gap: .15rem; text-align: right; }
+.replay-run-figures strong { white-space: nowrap; }
 .replay-trend { display: flex; align-items: end; gap: 3px; height: 120px; margin-top: 1rem; padding: .6rem .3rem 0; border-top: 1px solid var(--aero-line); }
 .replay-week { display: flex; flex: 1; height: 100%; flex-direction: column; justify-content: end; align-items: center; gap: .35rem; }
 .replay-week i { width: 100%; min-height: 3px; border-radius: var(--aero-radius-chip) var(--aero-radius-chip) 0 0; background: currentColor; opacity: .85; }
