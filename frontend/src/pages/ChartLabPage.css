@@ -440,3 +440,29 @@
 .lab-view-note { margin: 10px 0 0; font-size: var(--fs-caption); line-height: 1.5; color: var(--aero-text-muted); }
 .lab-stat.season code { color: var(--aero-warn); }  /* amber: a caveat (season totals only) */
 .lab-stat:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Long option text in a native select: cut cleanly rather than mid-word. */
+.lab-question select { text-overflow: ellipsis; }
+
+/* Under a formula being edited: the formula in words, as the chart labels it. */
+.lab-formula-reads {
+  color: var(--aero-text-muted);
+  font-size: var(--fs-caption);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* While players load: a skeleton with words, never "0 of 0". */
+.lab-loading { display: flex; flex-direction: column; gap: 10px; }
+.lab-loading p { margin: 0; text-align: center; color: var(--aero-text-muted); font-size: var(--fs-footnote); }
+
+/* Phones: the chart first, the controls behind one button. */
+.lab-controls-toggle { display: none; }
+
+@media (max-width: 734px) {
+  .lab-controls-toggle { display: block; width: 100%; }
+  .lab-controls { display: none; }
+  .lab-layout.controls-open .lab-controls { display: flex; }
+  /* The stat reference is an editing aid: it shows with the controls. */
+  .lab-layout:not(.controls-open) .lab-reference { display: none; }
+}
