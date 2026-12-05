@@ -28,7 +28,7 @@ interface PlayerData {
   byCompetition: { competitionId: number; competition: string; apps: number; starts: number; minutes: number; goals: number; assists: number }[];
   log: LogRow[];
   upcoming: { matchId: string; kickoff: string; competitionId: number; competition: string; home: boolean; opp: { id: string; name: string; short: string }; gameweek: number | null; difficulty: number | null }[];
-  compare: { rows: { key: string; label: string; value: number; pct: number | null; decimals: number }[]; poolSize: number; positionName: string; minMinutes: number; qualified: boolean; smallSample: boolean; smallSampleMinutes: number };
+  compare: { rows: { key: string; label: string; value: number | null; pct: number | null; decimals: number }[]; poolSize: number; positionName: string; minMinutes: number; qualified: boolean; smallSample: boolean; smallSampleMinutes: number };
   heatmaps: { gameweek: number }[];
 }
 
@@ -125,11 +125,17 @@ export function PlayerPage() {
           <div className="mp-sheet pp-compare">
             {!data.compare.qualified || !data.compare.rows.length ? (
               <p className="mp-note">Not enough league minutes yet to compare fairly (he needs {data.compare.minMinutes}).</p>
-            ) : data.compare.rows.map((r) => (
+            ) : data.compare.rows.map((r) => r.value == null ? (
+              // A number we don't have: say so, never a 0.0 and a percentile.
+              <div className="pp-crow" key={r.key}>
+                <span className="l">{r.label}</span>
+                <span className="na">Not available</span>
+              </div>
+            ) : (
               <div className="pp-crow" key={r.key}>
                 <span className="l">{r.label}</span>
                 <span className="v">{r.value.toFixed(r.decimals)}</span>
-                <span className="bar" role="img" aria-label={`Better than ${r.pct}% of ${data.compare.positionName}`}><i style={{ width: `${Math.max(2, r.pct ?? 0)}%` }} className={(r.pct ?? 0) >= 80 ? "top" : (r.pct ?? 0) < 25 ? "low" : ""} /></span>
+                <span className="bar" role="img" aria-label={r.pct != null ? `Better than ${r.pct}% of ${data.compare.positionName}` : "Not ranked"}><i style={{ width: `${Math.max(2, r.pct ?? 0)}%` }} className={(r.pct ?? 0) >= 80 ? "top" : (r.pct ?? 0) < 25 ? "low" : ""} /></span>
                 <span className="p">{r.pct != null ? `better than ${r.pct}%` : ""}</span>
               </div>
             ))}
@@ -221,7 +227,8 @@ function summary(d: PlayerData): string {
   const comps = new Set(played.map((r) => r.competitionId)).size;
   if (!played.length) return `${d.short} hasn't played for ${d.team.name || "his club"} yet this season.`;
   let text = `${d.short} has played ${mins.toLocaleString()} minutes in ${plural(played.length, "game")}${comps > 1 ? ` across ${said(comps)} competitions` : ""}: ${plural(g, "goal")} and ${plural(a, "assist")}.`;
-  const rows = d.compare.rows.filter((r) => r.pct != null && r.key !== "points");
+  // Only numbers we actually have go into the sentence.
+  const rows = d.compare.rows.filter((r) => r.value != null && r.pct != null && r.key !== "points");
   if (d.compare.qualified && rows.length) {
     const best = [...rows].sort((x, y) => (y.pct ?? 0) - (x.pct ?? 0))[0];
     const worst = [...rows].sort((x, y) => (x.pct ?? 0) - (y.pct ?? 0))[0];

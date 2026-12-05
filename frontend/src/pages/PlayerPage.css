@@ -31,8 +31,13 @@
 .pp-crow .bar i.top { background: var(--aero-text); }
 .pp-crow .bar i.low { background: var(--mp-away); }
 .pp-crow .p { font-size: var(--fs-caption); color: var(--aero-text-muted); font-variant-numeric: tabular-nums; }
+.pp-crow .na { grid-column: 2 / -1; color: var(--aero-text-dim); }
 
-.pp-log tr.unused { opacity: 0.5; }
+/* Unused games read as secondary through colour, not opacity: dim text is
+   6.7:1 and muted 4.8:1 on the sheet (WCAG AA). Only the crest fades. */
+.pp-log tbody tr.unused td, .pp-log tbody tr.unused th, .pp-log tbody tr.unused a,
+.pp-log tbody tr.unused .res { color: var(--aero-text-dim); font-weight: 500; }
+.pp-log tbody tr.unused img { opacity: 0.5; }
 .pp-log .b { font-weight: 600; }
 
 .pp-next { list-style: none; margin: 0; padding: 4px 0; }
