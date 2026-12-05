@@ -132,7 +132,7 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
           <g>
             <line x1={X(x0)} y1={Y(originLine.slope * x0)} x2={X(xEnd)} y2={Y(originLine.slope * xEnd)}
               stroke={colour.lime} strokeOpacity="0.55" strokeDasharray="6 5" strokeWidth={1.4} />
-            <text x={X(xEnd) - 4} y={Y(originLine.slope * xEnd) - 6} textAnchor="end" fontSize="10" fill={colour.lime} fillOpacity="0.8">
+            <text x={X(xEnd) - 4} y={Y(originLine.slope * xEnd) - 6} textAnchor="end" fontSize={tickFont} fill={colour.lime} fillOpacity="0.8">
               {originLine.label}
             </text>
           </g>

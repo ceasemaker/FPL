@@ -144,6 +144,7 @@ function matchQuestion(config: LabConfig): Question | undefined {
     if (!c || c.mode !== config.mode) return false;
     if (config.mode === "scatter") return sameFormula(c.x ?? "", config.x) && sameFormula(c.y ?? "", config.y);
     if (config.mode === "bars" && config.barSource !== "top") return false;
+    if (c.cumulative !== undefined && c.cumulative !== config.cumulative) return false;
     return sameFormula(c.formula ?? "", config.formula);
   });
 }
@@ -343,8 +344,10 @@ export function ChartLabPage() {
   // Titles and subtitles are plain words; the formulas only show in the editor.
   const question = custom ? undefined : matchQuestion(config);
   const measure = config.mode === "scatter" ? `${words(config.y)} against ${describeFormula(config.x, metricLabels)}` : words(config.formula);
+  const formulaOk = config.mode === "scatter" ? compiledX.ok && compiledY.ok : compiledFormula.ok;
   const chartTitle = custom ? custom.title : question?.title ?? (
-    config.mode === "scatter" ? measure
+    data && !formulaOk ? "Your chart"
+      : config.mode === "scatter" ? measure
       : config.mode === "bars" ? (config.barSource === "top" ? `Top ${config.barCount}: ${measure}` : `Your selection: ${measure}`)
       : `${measure}, gameweek by gameweek`);
   // While loading, the skeleton says so; the subtitle names the measure if the title is a question.
@@ -370,7 +373,7 @@ export function ChartLabPage() {
     const fmt = (v: number) => formatValue(v);
     if (config.mode === "bars" && config.barSource === "top" && barItems.length >= 3) {
       const [first, second, third] = barItems;
-      return <><strong>{first.label}</strong> leads on {describeFormula(config.formula, metricLabels)} with {fmt(first.value)}. {second.label} ({fmt(second.value)}) and {third.label} ({fmt(third.value)}) are next.</>;
+      return <>Highest for {describeFormula(config.formula, metricLabels)}: <strong>{first.label}</strong> ({fmt(first.value)}). {second.label} ({fmt(second.value)}) and {third.label} ({fmt(third.value)}) are next.</>;
     }
     if (config.mode === "scatter" && scatterPoints.length >= 2) {
       const best = (key: "x" | "y") => scatterPoints.reduce((a, b) => (b[key] > a[key] ? b : a));
