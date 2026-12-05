@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNarrow } from "./hooks";
 import { formatValue, ScatterChart, type ScatterPoint } from "./LabCharts";
 
 // Usage vs creation: how much of his team's ball a player uses (possession-
@@ -74,6 +75,7 @@ const Y_LABELS: Record<YMetric, string> = {
 const seasonLabel = (s: number) => `${s}/${String((s + 1) % 100).padStart(2, "0")}`;
 
 export function useUsageView(active: boolean, config: UsageConfig, update: (patch: Partial<UsageConfig>) => void, highlighted: Set<number>, onToggle: (id: number) => void) {
+  const narrow = useNarrow("(max-width: 734px)");
   const [data, setData] = useState<UsagePayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -211,7 +213,7 @@ export function useUsageView(active: boolean, config: UsageConfig, update: (patc
     <p className="aero-empty lab-chart-empty">xA is only published for the Premier League. Pick chances created or goals + assists.</p>
   ) : (
     <ScatterChart points={points} xLabel={X_LABELS[config.x]} yLabel={Y_LABELS[config.y]} highlighted={highlighted}
-      onToggle={onToggle} labelled={labelled} fromZero sizeLabel="goals + assists"
+      onToggle={onToggle} labelled={labelled} fromZero sizeLabel="goals + assists" compact={narrow}
       originLine={slope ? { slope, label: `Group average: ${formatValue(slope)} per action` } : undefined} />
   );
 
