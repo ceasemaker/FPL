@@ -187,6 +187,12 @@ const formatSnapshotDate = (value: string) => {
   return Number.isNaN(day.getTime()) ? value : day.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 };
 
+const staleGameweeks = (gameweeks: number[]) => {
+  if (!gameweeks.length) return "earlier gameweeks";
+  const first = gameweeks[0], last = gameweeks[gameweeks.length - 1];
+  return first === last ? `GW${first}` : `GW${first}–${last}`;
+};
+
 interface PlayerCatalogueItem {
   id: number;
   name: string;
@@ -277,8 +283,9 @@ type LabMode = "players" | "decisions" | "optimizer";
 
 export function DecisionDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  // No fallback ID: a default showed a stranger's team as "My team".
   const [managerId, setManagerId] = useState(() =>
-    searchParams.get("manager_id") || localStorage.getItem("fpl_manager_id") || "576154"
+    searchParams.get("manager_id") || localStorage.getItem("fpl_manager_id") || ""
   );
   const [managerDraft, setManagerDraft] = useState(managerId);
   const mode: LabMode = searchParams.get("mode") === "optimizer" ? "optimizer" : searchParams.get("mode") === "decisions" ? "decisions" : "players";
@@ -317,7 +324,7 @@ export function DecisionDashboardPage() {
   };
 
   useEffect(() => {
-    if (mode !== "decisions") return;
+    if (mode !== "decisions" || !managerId) return;
     const controller = new AbortController();
     setError(null);
     setData(null);
@@ -360,7 +367,7 @@ export function DecisionDashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (!catalogue || !playerA) return;
+    if (!catalogue || catalogue.is_stale || !playerA) return;
     const controller = new AbortController();
     const ids = playerB && playerB !== playerA ? `${playerA},${playerB}` : playerA;
     const params = new URLSearchParams({
@@ -394,20 +401,23 @@ export function DecisionDashboardPage() {
     gameweek: String(analysisGameweek),
     horizon: String(analysisHorizon),
   });
-  const renderPlayerWorkbench = () => (
+  const renderPlayerWorkbench = () => catalogue?.is_stale ? (
+    <section className="decision-panel player-lab" id="player-lab">
+      <span className="decision-label">Player workbench</span>
+      <h2>No current projections</h2>
+      <p className="aero-note decision-stale" role="status">
+        No current projections for GW{catalogue.live_next_gameweek ?? "—"}. The last saved set was made on{" "}
+        {formatSnapshotDate(catalogue.snapshot_date)} for {staleGameweeks(catalogue.available_gameweeks)}, and those
+        gameweeks have passed, so we are not showing its figures. They will be back here when the model is re-run.
+      </p>
+    </section>
+  ) : (
 <section className="decision-panel player-lab" id="player-lab">
         <div className="research-heading">
           <div>
             <span className="decision-label">Player workbench</span>
             <h2>Analyse anyone, without hiding the maths</h2>
             <p>{playerAnalysis?.meta.data_policy ?? "Loading the latest saved pre-deadline snapshot..."}</p>
-            {catalogue?.is_stale && (
-              <p className="aero-note decision-stale" role="status">
-                Out of date: these projections were saved on {formatSnapshotDate(catalogue.snapshot_date)}, for
-                GW{catalogue.available_gameweeks[0]}–{catalogue.available_gameweeks[catalogue.available_gameweeks.length - 1]}.
-                The next gameweek is GW{catalogue.live_next_gameweek}, so use them to see how the model works, not to pick players.
-              </p>
-            )}
           </div>
           <div className="player-report-actions">
             <a className="report-link" href={`/api/decision-dashboard/player-report/?${reportParams}`} target="_blank" rel="noreferrer">
@@ -545,6 +555,19 @@ export function DecisionDashboardPage() {
       </main>
     );
   }
+  if (!managerId) {
+    return (
+      <main className="page decision-page">
+        <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
+        <LabModeSwitch mode={mode} onChange={setMode} />
+        {error && <div className="decision-error" role="alert">{error}</div>}
+        <p className="aero-note decision-stale" role="status">
+          Enter your FPL manager ID above to see your team. It is the number in the address of your team's Points
+          page on the FPL site, for example fantasy.premierleague.com/entry/<b>123456</b>/event/14. No login needed.
+        </p>
+      </main>
+    );
+  }
   if (error) {
     return (
       <main className="page decision-page">
@@ -578,14 +601,18 @@ export function DecisionDashboardPage() {
       <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
       <LabModeSwitch mode={mode} onChange={setMode} />
 
-      {data.meta.is_stale && (
-        <p className="aero-note decision-stale" role="status">
-          This analysis was built for Gameweek {data.meta.saved_for_gameweek ?? "—"} but the
-          next gameweek is now {data.meta.live_next_gameweek ?? "—"}. Treat every number
-          below as historical until the analysis is re-run.
-        </p>
-      )}
-
+      {data.meta.is_stale ? (
+        <section className="decision-panel">
+          <span className="decision-label">Manager {data.meta.manager_id}</span>
+          <h2>No current projections</h2>
+          <p className="aero-note decision-stale" role="status">
+            No current projections for GW{data.meta.live_next_gameweek ?? "—"}. The last saved analysis was built for
+            GW{data.meta.saved_for_gameweek ?? "—"}, which has passed, so we are not showing its expected points,
+            captain or transfer suggestions. They will be back here when the analysis is re-run. The historical tests
+            below cover past seasons and still stand.
+          </p>
+        </section>
+      ) : (<>
       <section className="decision-hero">
         <div>
           <span className="decision-kicker">Manager {data.meta.manager_id} · GW{data.gameweek.next}</span>
@@ -770,6 +797,7 @@ export function DecisionDashboardPage() {
           </div>
         </aside>
       </section>
+      </>)}
 
       <section className="decision-panel evidence-panel">
         <div className="panel-heading">
