@@ -36,6 +36,12 @@ import { DEFAULT_STATE, useExplorerState, type ExplorerState } from "../componen
 import { loadExplorer } from "../components/statsExplorer/StatSheet";
 import "./StatsExplorerPage.css";
 import { PriceChangeBadge } from "../components/priceChange/PriceChange";
+// The Pink preview (Design.md): every rule in this stylesheet is scoped to
+// [data-edition="pink"], and every markup change below is behind isPink, so
+// the classic page is untouched.
+import "../components/pink/stats/StatsExplorerPink.css";
+import { Missing, ProvTag, SectionHead } from "../components/pink/Pink";
+import { isPink } from "../edition";
 
 const SEASON = 2026;
 const MAX_COMPARE = 4;
@@ -150,7 +156,7 @@ export function StatsExplorerPage() {
     if (!qualifies(stat, player, state.scope, minMinutes)) {
       const plMin = Math.round(minutesFor(player, "pl"));
       return {
-        value: null, text: "–", pct: null, shade: null,
+        value: null, text: "–", missing: "low mins", pct: null, shade: null,
         tip: `Only ${plMin} Premier League minutes (minimum ${minMinutes})`,
         label: `${stat.label}: not enough Premier League minutes (${plMin})`,
       };
@@ -159,7 +165,10 @@ export function StatsExplorerPage() {
     const text = formatStat(stat, value, state.norm);
     if (value === null) {
       const reason = stat.kind === "rate" ? "No attempts yet" : "Not recorded for this player";
-      return { value, text: "–", pct: null, shade: null, tip: reason, label: `${stat.label}: ${reason.toLowerCase()}` };
+      return {
+        value, text: "–", missing: stat.kind === "rate" ? "no attempts" : "no data", pct: null, shade: null,
+        tip: reason, label: `${stat.label}: ${reason.toLowerCase()}`,
+      };
     }
     const cohort = cohorts.get(stat.key)?.get(player.position) ?? [];
     const pct = percentile(value, cohort, stat.lowerIsBetter);
@@ -331,7 +340,9 @@ export function StatsExplorerPage() {
         </div>
       </section>
 
-      {data && (
+      {data && isPink && <PinkKey tab={state.tab} defcon={state.tab === "players" && state.lens === "defence" && state.norm === "p90"} />}
+
+      {data && !isPink && (
         <p className="sx-key" aria-hidden="true">
           <span><i className="sx-key-ramp" /> Darker to brighter: lower to higher, {state.tab === "players" ? "within position" : "among the 20 clubs"}</span>
           <span><i className="top" /> Top 7%{state.tab === "players" ? " of the position" : ""}</span>
@@ -347,7 +358,9 @@ export function StatsExplorerPage() {
 
       <div className="sx-phonebar">
         <button className="sx-btn" onClick={() => setSheetOpen(true)} aria-haspopup="dialog">
-          <SlidersIcon /> <span>Filters{activeFilters ? ` (${activeFilters})` : ""}</span>
+          <SlidersIcon /> {isPink
+            ? <span>Change view{activeFilters ? ` (${activeFilters} filter${activeFilters === 1 ? "" : "s"})` : ""}</span>
+            : <span>Filters{activeFilters ? ` (${activeFilters})` : ""}</span>}
         </button>
         <label className="sx-search">
           <SearchIcon size={16} />
@@ -390,6 +403,14 @@ export function StatsExplorerPage() {
           onSort={(key) => update({ sort: key, dir: state.sort === key && state.dir === "desc" ? "asc" : "desc" })} />
       )}
 
+      {data && isPink && (
+        <p className="pink-note sx-pink-note">
+          {state.tab === "players"
+            ? <>{rows.length} player{rows.length === 1 ? "" : "s"} shown, each with {minMinutes}+ minutes. {state.norm === "p90" ? "Per 90 uses Premier League minutes alone for stats marked PL only. " : ""}Market columns are built from Official FPL data, xCS is our estimate, and the rest are match stats.</>
+            : <>The 20 Premier League clubs. {state.norm === "p90" ? "Per match divides by matches played. " : ""}Champions League club stats aren't loaded yet.</>}
+        </p>
+      )}
+
       {selected.length > 0 && data && (
         <div className="sx-tray" role="region" aria-label="Selected players">
           <div className="sx-tray-chips">
@@ -410,7 +431,7 @@ export function StatsExplorerPage() {
               title={chartable.length < 2 ? "Chart Lab doesn't have this lens's stats yet" : `Scatter ${chartable[0]?.label} against ${chartable[1]?.label}`}>
               <ChartIcon /> <span>Chart Lab</span>
             </button>
-            <button className="aero-button primary" disabled={selected.length < 2}
+            <button className={isPink ? "pink-btn" : "aero-button primary"} disabled={selected.length < 2}
               onClick={() => navigate(`/compare?ids=${selected.join(",")}`)}>
               <CompareIcon /> Compare {selected.length > 1 ? selected.length : ""}
             </button>
@@ -420,7 +441,64 @@ export function StatsExplorerPage() {
 
       <FilterSheet open={sheetOpen} onClose={() => setSheetOpen(false)} activeFilters={activeFilters} onReset={reset}
         resultLabel={state.tab === "players" ? `Show ${rows.length} player${rows.length === 1 ? "" : "s"}` : "Show clubs"}>
-        <Controls state={view} update={update} tab={state.tab} stacked uclRule={data?.uclClubRule} />
+        {isPink ? (
+          // The Pink on phones: one button opens every control, so the table
+          // comes first. Same controls and state as the desktop bar.
+          <>
+            <section className="sx-sheet-part" aria-labelledby="sx-sheet-table">
+              <SectionHead as="h3" id="sx-sheet-table" small>Table</SectionHead>
+              <div className="sx-tabs" role="tablist" aria-label="Explore">
+                {(["players", "teams"] as const).map((tab) => (
+                  <button key={tab} role="tab" aria-selected={state.tab === tab} className={state.tab === tab ? "active" : ""}
+                    onClick={() => update({ tab, sort: null })}>
+                    {tab === "players" ? "Players" : "Teams"}
+                  </button>
+                ))}
+              </div>
+              {state.tab === "players" && (
+                <>
+                  <div className="sx-lenses" role="group" aria-label="Lens">
+                    {lensEntries.map(([key, l]) => (
+                      <button key={key} aria-pressed={state.lens === key} className={state.lens === key ? "active" : ""}
+                        onClick={() => update({ lens: key, sort: null })}>
+                        {l.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="sx-positions" role="group" aria-label="Position">
+                    {POSITIONS.map((p) => (
+                      <button key={p} aria-pressed={state.position === p} className={state.position === p ? "active" : ""}
+                        aria-label={POSITION_TITLES[p]} onClick={() => update({ position: p, sort: null })}>
+                        {p === "ALL" ? "All" : p === "GKP" ? "GK" : p}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+            <section className="sx-sheet-part" aria-labelledby="sx-sheet-filters">
+              <SectionHead as="h3" id="sx-sheet-filters" small>Filters</SectionHead>
+              <Controls state={view} update={update} tab={state.tab} stacked uclRule={data?.uclClubRule} />
+            </section>
+            {state.tab === "players" && data && (
+              <section className="sx-sheet-part" aria-labelledby="sx-sheet-columns">
+                <SectionHead as="h3" id="sx-sheet-columns" small>Columns</SectionHead>
+                <ColumnsMenu catalogue={data.catalogue} lensKeys={columns.map((c) => c.key).filter((k) => !state.extra.includes(k))}
+                  extra={state.extra} onChange={(extra) => update({ extra })} autoFocus={false} />
+              </section>
+            )}
+            <section className="sx-sheet-part" aria-labelledby="sx-sheet-views">
+              <SectionHead as="h3" id="sx-sheet-views" small>Saved views</SectionHead>
+              <ViewsMenu views={views} inputId="sx-sheet-view-name"
+                onApply={(v) => { navigate(`/stats?${v.search}`); setSheetOpen(false); }}
+                onSave={saveView}
+                onDelete={(name) => { const next = views.filter((v) => v.name !== name); setViews(next); writeStorage(VIEWS_KEY, next); }} />
+              <button className="sx-btn sx-sheet-copy" onClick={copyLink}><LinkIcon /> <span>Copy link to this view</span></button>
+            </section>
+          </>
+        ) : (
+          <Controls state={view} update={update} tab={state.tab} stacked uclRule={data?.uclClubRule} />
+        )}
       </FilterSheet>
 
       {toast && <div className="sx-toast" role="status">{toast}</div>}
@@ -431,6 +509,7 @@ export function StatsExplorerPage() {
 interface CellInfo {
   value: number | null;
   text: string;
+  missing?: string; // the words The Pink prints when value is null
   pct: number | null;
   shade: Shade | null;
   tip?: string;
@@ -446,8 +525,32 @@ function cellClass(info: CellInfo): string {
 }
 
 function cellStyle(info: CellInfo): React.CSSProperties | undefined {
+  if (isPink) return undefined; // The Pink prints a tone step instead of a wash
   if (!info.shade || info.shade.top) return undefined;
   return { ["--sx-level" as string]: info.shade.level.toFixed(3) };
+}
+
+// The Pink: shading becomes a halftone strip under the number, in four tone
+// steps by size within the cohort, and solid for the top ~7% (or a player
+// averaging FPL's defensive-points threshold). The number is always printed,
+// and the cell's label carries the percentile in words.
+function toneOf(info: CellInfo): string | undefined {
+  if (!isPink || !info.shade) return undefined;
+  if (info.shade.top) return "top";
+  const level = info.shade.level;
+  return level >= 0.75 ? "80" : level >= 0.5 ? "60" : level >= 0.25 ? "40" : "20";
+}
+
+// Missing values: "–" in the classic look; words in The Pink, never 0.
+function CellText({ info }: { info: CellInfo }) {
+  if (isPink && info.value === null) return <Missing>{info.missing ?? "no data"}</Missing>;
+  return <>{info.text}</>;
+}
+
+// Provenance badge: the classic chip, or the Pink's ProvTag (words plus line form).
+function Badge({ kind, title, children }: { kind: "scope" | "estimate" | "official"; title?: string; children: string }) {
+  if (!isPink) return <span className="sx-badge" title={title}>{children}</span>;
+  return <span className="sx-prov" title={title}><ProvTag kind={kind}>{children}</ProvTag></span>;
 }
 
 // ------------------------------------------------------------ controls
@@ -534,6 +637,29 @@ function Controls({ state, update, tab, stacked, compact, uclRule }: {
   );
 }
 
+// The Pink's key: what the halftone strip under each number means.
+function PinkKey({ tab, defcon }: { tab: ExplorerState["tab"]; defcon: boolean }) {
+  return (
+    <div className="sx-pkey">
+      <p>
+        <span className="sx-pkey-ramp" aria-hidden="true">
+          <i data-tone="20" /><i data-tone="40" /><i data-tone="60" /><i data-tone="80" />
+        </span>
+        Strip under each number: lighter to darker is lower to higher, {tab === "players" ? "within the player's position" : "among the 20 clubs"}
+      </p>
+      <p>
+        <span className="sx-pkey-ramp" aria-hidden="true"><i data-tone="top" /></span>
+        {defcon ? "Solid: top 7%, or averaging FPL's 10 (DEF) or 12 (MID, FWD) CBIT / CBIRT for defensive points" : `Solid: top 7%${tab === "players" ? " of the position" : ""}`}
+      </p>
+      <p className="sx-pkey-note">
+        <span className="sx-wide-only">Hover or focus a number for its exact rank. </span>
+        <span className="sx-phone-only">Tap a number for its rank. </span>
+        {tab === "players" ? "Words such as “low mins” mean too few minutes or no data, never zero." : "“No data” means the stat isn't recorded, never zero."}
+      </p>
+    </div>
+  );
+}
+
 function MenuButton({ label, icon, open, onToggle, children }: {
   label: string; icon: React.ReactNode; open: boolean; onToggle: () => void; children: React.ReactNode;
 }) {
@@ -554,17 +680,17 @@ function MenuButton({ label, icon, open, onToggle, children }: {
   );
 }
 
-function ViewsMenu({ views, onApply, onSave, onDelete }: {
-  views: SavedView[]; onApply: (v: SavedView) => void; onSave: (name: string) => void; onDelete: (name: string) => void;
+function ViewsMenu({ views, onApply, onSave, onDelete, inputId = "sx-view-name" }: {
+  views: SavedView[]; onApply: (v: SavedView) => void; onSave: (name: string) => void; onDelete: (name: string) => void; inputId?: string;
 }) {
   const [name, setName] = useState("");
   return (
     <div className="sx-views">
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) { onSave(name.trim()); setName(""); } }}>
-        <label className="sx-legend" htmlFor="sx-view-name">Save this view</label>
+        <label className="sx-legend" htmlFor={inputId}>Save this view</label>
         <div className="sx-inline">
-          <input id="sx-view-name" className="aero-input" value={name} placeholder="e.g. Cheap mids, no UCL" onChange={(e) => setName(e.target.value)} />
-          <button className="aero-button primary" type="submit" disabled={!name.trim()}>Save</button>
+          <input id={inputId} className="aero-input" value={name} placeholder="e.g. Cheap mids, no UCL" onChange={(e) => setName(e.target.value)} />
+          <button className={isPink ? "pink-btn" : "aero-button primary"} type="submit" disabled={!name.trim()}>Save</button>
         </div>
       </form>
       {views.length ? (
@@ -583,8 +709,8 @@ function ViewsMenu({ views, onApply, onSave, onDelete }: {
   );
 }
 
-function ColumnsMenu({ catalogue, lensKeys, extra, onChange }: {
-  catalogue: Stat[]; lensKeys: string[]; extra: string[]; onChange: (extra: string[]) => void;
+function ColumnsMenu({ catalogue, lensKeys, extra, onChange, autoFocus = true }: {
+  catalogue: Stat[]; lensKeys: string[]; extra: string[]; onChange: (extra: string[]) => void; autoFocus?: boolean;
 }) {
   const [q, setQ] = useState("");
   const groups = useMemo(() => {
@@ -600,7 +726,7 @@ function ColumnsMenu({ catalogue, lensKeys, extra, onChange }: {
       <label className="sx-search sx-search-wide">
         <SearchIcon size={16} />
         <span className="sr-only">Find a stat</span>
-        <input autoFocus value={q} placeholder="Find a stat" onChange={(e) => setQ(e.target.value)} />
+        <input autoFocus={autoFocus} value={q} placeholder="Find a stat" onChange={(e) => setQ(e.target.value)} />
       </label>
       <div className="sx-columns-list">
         {[...groups.entries()].map(([group, stats]) => (
@@ -613,8 +739,9 @@ function ColumnsMenu({ catalogue, lensKeys, extra, onChange }: {
                   <input type="checkbox" checked={inLens || extra.includes(s.key)} disabled={inLens}
                     onChange={(e) => onChange(e.target.checked ? [...extra, s.key] : extra.filter((k) => k !== s.key))} />
                   {s.label}
-                  {s.plOnly && s.source === "Opta" && <span className="sx-badge">PL only</span>}
-                  {s.source === "Estimate" && <span className="sx-badge">Estimate</span>}
+                  {s.plOnly && s.source === "Opta" && <Badge kind="scope">PL only</Badge>}
+                  {s.source === "Estimate" && <Badge kind="estimate">Estimate</Badge>}
+                  {isPink && s.source === "FPL" && <Badge kind="official">Official FPL</Badge>}
                 </label>
               );
             })}
@@ -722,9 +849,9 @@ function PlayerTable({ rows, columns, state, smallSample, sortKey, uclTeams, sel
                   <SortIcon size={14} dir={dirFor(c.key)} />
                 </button>
                 {state.scope === "all" && c.plOnly && c.source === "Opta" && (
-                  <span className="sx-badge" title="The Champions League feed has no xG data, so this column counts Premier League matches only.">PL only</span>
+                  <Badge kind="scope" title="The Champions League feed has no xG data, so this column counts Premier League matches only.">PL only</Badge>
                 )}
-                {c.source === "Estimate" && <span className="sx-badge" title={c.help}>Estimate</span>}
+                {c.source === "Estimate" && <Badge kind="estimate" title={c.help}>Estimate</Badge>}
               </th>
             ))}
           </tr>
@@ -758,22 +885,26 @@ function PlayerTable({ rows, columns, state, smallSample, sortKey, uclTeams, sel
                       </span>
                       <span className="sx-sub">
                         <span className="sx-wide-only">{p.team} · {p.position}</span>
-                        <span className="sx-phone-only">{p.team}{state.position === "ALL" ? ` ${p.position}` : ""} £{(p.fpl.fpl_price ?? 0).toFixed(1)}</span>
+                        {isPink && p.fpl.fpl_price == null
+                          ? <span className="sx-phone-only">{p.team}{state.position === "ALL" ? ` ${p.position}` : ""}</span>
+                          : <span className="sx-phone-only">{p.team}{state.position === "ALL" ? ` ${p.position}` : ""} £{(p.fpl.fpl_price ?? 0).toFixed(1)}</span>}
                       </span>
                     </button>
                   </div>
                 </th>
-                <td className="sx-num sx-wide-only">{(p.fpl.fpl_price ?? 0).toFixed(1)}</td>
+                <td className="sx-num sx-wide-only">
+                  {isPink && p.fpl.fpl_price == null ? <Missing>no price</Missing> : (p.fpl.fpl_price ?? 0).toFixed(1)}
+                </td>
                 <td className="sx-num sx-dim sx-wide-only">{Math.round(minutesFor(p, state.scope))}{minutesFor(p, "pl") < smallSample && <span className="sx-small" title={`Small sample: under ${smallSample} league minutes, so per-90 numbers can swing on a game or two`}>small sample</span>}</td>
                 {columns.map((c, colIndex) => {
                   const info = cell(c, p);
                   return (
                     <td key={c.key} className={cellClass(info)} style={cellStyle(info)} aria-label={info.label}
-                      data-r={rowIndex} data-c={colIndex}
+                      data-r={rowIndex} data-c={colIndex} data-tone={toneOf(info)}
                       tabIndex={active.r === rowIndex && active.c === colIndex ? 0 : -1}
                       onFocus={() => setActive({ r: rowIndex, c: colIndex })}
                       data-tip={info.tip}>
-                      {info.text}
+                      <CellText info={info} />
                     </td>
                   );
                 })}
@@ -861,10 +992,11 @@ function TeamTable({ teams, catalogue, state, onSort }: {
                   { key: d.key, lowerIsBetter: Boolean(d.lowerIsBetter) } as Stat, "MID", v, cohort, pct, state.norm,
                 );
                 const tip = pct === null ? undefined : `${ordinal(pct)} percentile among ${cohort.length} clubs`;
-                const info: CellInfo = { value: v, text: fmt(d, v), pct, shade: sh, tip, label: `${d.label} ${fmt(d, v)}${tip ? `, ${tip}` : ""}` };
+                const info: CellInfo = { value: v, text: fmt(d, v), missing: "no data", pct, shade: sh, tip, label: `${d.label} ${fmt(d, v)}${tip ? `, ${tip}` : ""}` };
                 return (
-                  <td key={d.key} className={cellClass(info)} style={cellStyle(info)} aria-label={info.label} data-tip={tip}>
-                    {info.text}
+                  <td key={d.key} className={cellClass(info)} style={cellStyle(info)} aria-label={info.label} data-tip={tip}
+                    data-tone={toneOf(info)}>
+                    <CellText info={info} />
                   </td>
                 );
               })}
@@ -941,13 +1073,13 @@ function FilterSheet({ open, onClose, activeFilters, onReset, resultLabel, child
   return (
     <dialog ref={ref} className="sx-sheet" onClose={onClose} aria-labelledby="sx-sheet-title">
       <header>
-        <h2 id="sx-sheet-title">Filters</h2>
-        <button className="sx-icon-btn" onClick={onClose} aria-label="Close filters"><CloseIcon /></button>
+        <h2 id="sx-sheet-title">{isPink ? "Change the view" : "Filters"}</h2>
+        <button className="sx-icon-btn" onClick={onClose} aria-label={isPink ? "Close" : "Close filters"}><CloseIcon /></button>
       </header>
       <div className="sx-sheet-body">{children}</div>
       <footer>
         <button className="sx-btn" onClick={onReset} disabled={!activeFilters}>Reset</button>
-        <button className="aero-button primary" onClick={onClose}>{resultLabel}</button>
+        <button className={isPink ? "pink-btn" : "aero-button primary"} onClick={onClose}>{resultLabel}</button>
       </footer>
     </dialog>
   );
