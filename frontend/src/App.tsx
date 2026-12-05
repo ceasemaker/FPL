@@ -25,12 +25,15 @@ const ModelLabPage = lazy(() => import("./pages/ModelLabPage").then((m) => ({ de
 const DecisionDashboardPage = lazy(() => import("./pages/DecisionDashboardPage").then((m) => ({ default: m.DecisionDashboardPage })));
 
 import { Navigation } from "./components/Navigation";
+import { PinkShell } from "./components/pink/PinkShell";
+import { isPink } from "./edition";
 
 
 export default function App() {
   return (
     <>
-      <Navigation />
+      {/* The Pink preview (src/edition.ts) swaps the sidebar for its masthead. */}
+      {isPink ? <PinkShell /> : <Navigation />}
       <Suspense fallback={<div className="page">Loading...</div>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
