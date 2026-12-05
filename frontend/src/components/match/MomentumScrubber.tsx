@@ -1,69 +1,29 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { EventIcon } from "./icons";
 import type { MatchData, Timeline } from "./matchModel";
+import { KIND_LABEL, scoreAt, scrubLayout, scrubMarks, useScrubber } from "./scrubber";
 
 // The match as a timeline you can drag: Opta momentum per minute (home above
 // the line, away below), events pinned on it, and a lime cursor. Pointer drag,
-// arrow keys, pins and the jump buttons all move the same cursor.
+// arrow keys, pins and the jump buttons all move the same cursor (scrubber.ts).
 
 const W = 1000, PAD_L = 44, PAD_R = 8, GAP = 14, MID = 95, AMP = 62;
-const KIND_LABEL: Record<string, string> = { goal: "Goal", yellow: "Yellow card", second_yellow: "Second yellow", red: "Red card", sub: "Substitution", var: "VAR" };
 
 export function MomentumScrubber({ data, timeline, cursor, onCursor, hasMomentum }: {
   data: MatchData; timeline: Timeline; cursor: number; onCursor: (i: number) => void; hasMomentum: boolean;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const dragging = useRef(false);
-  const playing = useRef<number | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const { moments, end, halfIndex, events, label, indexOf } = timeline;
-  const usable = W - PAD_L - PAD_R - GAP;
-  const xAt = (i: number) => PAD_L + (i / end) * usable + (i >= halfIndex ? GAP : 0);
-  const barW = Math.max(1, usable / end - 1.2);
+  const { moments, end, events, label } = timeline;
+  const { xAt, barW } = scrubLayout(timeline, W, PAD_L, PAD_R, GAP);
   const maxM = Math.max(...moments.map((m) => Math.max(m.h, m.a)), 0.0001);
+  const { move, play, isPlaying, handlers } = useScrubber({ timeline, cursor, onCursor, svgRef, width: W, xAt, barW });
+  const { jumps, ticks } = scrubMarks(timeline);
 
-  const stop = () => {
-    if (playing.current !== null) cancelAnimationFrame(playing.current);
-    playing.current = null;
-    setIsPlaying(false);
-  };
-  useEffect(() => stop, []);
-
-  const fromPointer = (clientX: number) => {
-    const r = svgRef.current!.getBoundingClientRect();
-    const x = ((clientX - r.left) / r.width) * W;
-    let best = 0, d = Infinity;
-    for (let i = 0; i < end; i++) { const dd = Math.abs(xAt(i) + barW / 2 - x); if (dd < d) { d = dd; best = i; } }
-    return best;
-  };
-  const move = (i: number) => { stop(); onCursor(Math.max(0, Math.min(end - 1, i))); };
-
-  const play = () => {
-    if (playing.current !== null) { stop(); return; }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { onCursor(end - 1); return; }
-    const from = cursor >= end - 1 ? 0 : cursor;
-    const duration = 9000 * (1 - from / end);
-    let start: number | null = null;
-    const tick = (t: number) => {
-      start ??= t;
-      const k = Math.min(1, (t - start) / duration);
-      onCursor(Math.round(from + (end - 1 - from) * k));
-      if (k < 1) playing.current = requestAnimationFrame(tick); else stop();
-    };
-    setIsPlaying(true);
-    playing.current = requestAnimationFrame(tick);
-  };
-
-  const red = events.find((e) => e.kind === "second_yellow" || e.kind === "red");
-  const jumps: [string, number][] = [["Kick-off", 0], ["Half-time", halfIndex - 1], ...(red ? [[`Red card ${red.minute}′`, red.idx] as [string, number]] : []), ["Full time", end - 1]];
-  const extraTime = moments.some((m) => m.period === 3);
-  const ticks: [number, string][] = [[0, "0′"], [indexOf(15, 1), "15′"], [indexOf(30, 1), "30′"], [halfIndex, "HT"], [indexOf(60, 2), "60′"], [indexOf(75, 2), "75′"],
-    ...(extraTime ? [[indexOf(91, 3), "90′"] as [number, string]] : []), [end - 1, extraTime ? "AET" : "FT"]];
   const cx = xAt(cursor) + barW / 2, tag = label(cursor);
   // Without momentum (cup and European matches) the band is a slim events strip.
   const H = hasMomentum ? 170 : 96, mid = hasMomentum ? MID : 48, awayPin = H - 24;
   const pct = (x: number, total: number) => `${(x / total) * 100}%`;
-  const score = events.filter((e) => e.kind === "goal" && e.idx <= cursor).reduce<[number, number]>((s, g) => [g.home ?? s[0], g.away ?? s[1]], [0, 0]);
+  const score = scoreAt(events, cursor);
 
   return (
     <section className="mp-sheet mp-scrub" aria-labelledby="mp-scrub-title">
@@ -93,21 +53,7 @@ export function MomentumScrubber({ data, timeline, cursor, onCursor, hasMomentum
         aria-valuemax={end - 1}
         aria-valuenow={cursor}
         aria-valuetext={`${tag}, ${data.home.short} ${score[0]}, ${data.away.short} ${score[1]}`}
-        onPointerDown={(ev) => {
-          const pin = (ev.target as Element).closest("[data-pin]");
-          if (pin) { move(Number(pin.getAttribute("data-pin"))); return; }
-          dragging.current = true;
-          (ev.currentTarget as SVGSVGElement).setPointerCapture(ev.pointerId);
-          move(fromPointer(ev.clientX));
-        }}
-        onPointerMove={(ev) => { if (dragging.current) move(fromPointer(ev.clientX)); }}
-        onPointerUp={() => { dragging.current = false; }}
-        onKeyDown={(ev) => {
-          const step = ({ ArrowRight: 1, ArrowLeft: -1, PageUp: 5, PageDown: -5 } as Record<string, number>)[ev.key];
-          if (step) { move(cursor + step); ev.preventDefault(); }
-          if (ev.key === "Home") { move(0); ev.preventDefault(); }
-          if (ev.key === "End") { move(end - 1); ev.preventDefault(); }
-        }}
+        {...handlers}
       >
         <line className="mp-axis" x1={PAD_L} x2={W - PAD_R} y1={mid} y2={mid} />
         {hasMomentum && moments.map((m, i) => {

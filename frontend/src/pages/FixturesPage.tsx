@@ -1,6 +1,12 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { usePriceChanges } from "../hooks/usePriceChanges";
+import {
+  BASES, HORIZONS, band, bandLabels, bestWorstRuns, cellText, cheapestFor, effectiveBasis, gameweeksOf, measureName, rotationBasis, rotationPairs,
+  runFormat, runUnit, sortRows, teamTotal, totalLabel, useFixtureMatrix, type Basis, type FixtureMatrix, type Position, type TeamRow,
+} from "../components/match/fixtureRuns";
+import { ModelNote } from "../components/match/FixtureModelNote";
+import { isPink } from "../edition";
 import "./FixturesPage.css";
 import "./MatchesPage.css";
 
@@ -9,70 +15,25 @@ import "./MatchesPage.css";
 // 3–10 gameweeks anywhere in the season. Runs: each club's best and worst
 // stretch. Rotation: pairs of clubs whose fixtures cover each other. Clean
 // sheets and goals come from the AeroFPL fixture model, shown with its record.
+// The scoring lives in components/match/fixtureRuns.ts, shared with The Pink.
 
-interface Fixture {
-  event: number; fixture_id?: number; opponent: string | null; location: "H" | "A"; difficulty: number | null;
-  win_probability: number | null; odds_difficulty: number | null;
-  clean_sheet: number | null; goals_for: number | null; goals_against: number | null;
-}
-interface TeamRow {
-  team_id: number; team_name: string; team_short_name: string; fixtures: Fixture[]; avg_difficulty: number | null;
-  expected_market_wins: number | null; probability_win_all: number | null; probability_at_least_one: number | null; market_fixture_count: number;
-  expected_clean_sheets: number | null; expected_goals_for: number | null; expected_goals_against: number | null;
-}
-interface Side { model: number; rule: number; gain: number; low: number; high: number }
-interface ModelRecord {
-  matches: number; seasons: string[];
-  cleanSheets: { vsLeagueAverage: Side; vsSeasonTable: Side }; goals: { vsLeagueAverage: Side; vsSeasonTable: Side };
-  calibration: { band: string; predicted: number; actual: number; n: number }[];
-}
-interface FixtureMatrix {
-  current_gameweek: number; start_gameweek: number; end_gameweek: number; horizon: number;
-  model: { available: boolean; record: ModelRecord | null };
-  market: { available: boolean; snapshot_date: string | null; source: string | null; priced_fixture_count: number; total_fixture_count: number; type: string; includes_clean_sheet_odds: boolean; note: string };
-  teams: TeamRow[];
-}
-type Basis = "cs" | "goals" | "fdr" | "odds";
 type View = "ticker" | "runs" | "rotation";
 
-const BASES: [Basis, string][] = [["cs", "Clean sheet %"], ["goals", "Projected goals"], ["fdr", "FPL difficulty"], ["odds", "Win odds"]];
-const HORIZONS = [3, 4, 5, 6, 8, 10];
-
-// One number per club-gameweek: higher is better for the club (doubles add, blanks are 0).
-function weekValue(fx: Fixture[], basis: Basis): number | null {
-  if (!fx.length) return 0;
-  if (basis === "cs") return fx.every((f) => f.clean_sheet == null) ? null : fx.reduce((s, f) => s + (f.clean_sheet ?? 0), 0);
-  if (basis === "goals") return fx.every((f) => f.goals_for == null) ? null : fx.reduce((s, f) => s + (f.goals_for ?? 0), 0);
-  if (basis === "odds") return fx.every((f) => f.win_probability == null) ? null : fx.reduce((s, f) => s + (f.win_probability ?? 0), 0);
-  return fx.every((f) => f.difficulty == null) ? null : fx.reduce((s, f) => s + (6 - (f.difficulty ?? 3)), 0);
-}
-
-// Colour band 1 (best) .. 5 (worst) for one fixture.
-function band(f: Fixture, basis: Basis): number {
-  if (basis === "fdr") return f.difficulty ?? 0;
-  if (basis === "odds") return f.odds_difficulty ?? 0;
-  if (basis === "cs") { const v = f.clean_sheet; return v == null ? 0 : v >= 0.45 ? 1 : v >= 0.35 ? 2 : v >= 0.27 ? 3 : v >= 0.2 ? 4 : 5; }
-  const v = f.goals_for; return v == null ? 0 : v >= 2.0 ? 1 : v >= 1.6 ? 2 : v >= 1.3 ? 3 : v >= 1.0 ? 4 : 5;
-}
-
-function cellText(f: Fixture, basis: Basis): string {
-  if (basis === "cs") return f.clean_sheet == null ? "–" : `${Math.round(f.clean_sheet * 100)}%`;
-  if (basis === "goals") return f.goals_for == null ? "–" : f.goals_for.toFixed(1);
-  if (basis === "odds") return f.win_probability == null ? `FDR ${f.difficulty ?? "–"}` : `${Math.round(f.win_probability * 100)}% win`;
-  return `FDR ${f.difficulty ?? "–"}`;
-}
-
-const pct = (v: number) => `${Math.round(v * 100)}%`;
+// The Pink preview (src/edition.ts) shows fixture runs as a view inside its
+// Matches area; the classic planner below is untouched. Loaded on demand so
+// classic visitors never download it.
+const PinkMatches = lazy(() => import("../components/pink/matches/PinkMatches").then((m) => ({ default: m.PinkMatches })));
 
 export function FixturesPage() {
+  return isPink ? <Suspense fallback={null}><PinkMatches forceView="runs" /></Suspense> : <ClassicFixtures />;
+}
+
+function ClassicFixtures() {
   const [params, setParams] = useSearchParams();
   const view = (params.get("view") ?? "ticker") as View;
   const basis = (params.get("basis") ?? "cs") as Basis;
   const horizon = Number(params.get("weeks") ?? 6);
   const startParam = params.get("from");
-  const [data, setData] = useState<FixtureMatrix | null>(null);
-  const [season, setSeason] = useState<FixtureMatrix | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<"best" | "worst" | "az" | number>("best");
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [partner, setPartner] = useState<number | null>(null);
@@ -83,51 +44,16 @@ export function FixturesPage() {
   };
 
   useEffect(() => { document.title = "Fixture planner · AeroFPL"; }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    setError(null);
-    fetch(`/api/fixtures/ticker/?horizon=${horizon}${startParam ? `&start=${startParam}` : ""}`, { signal: controller.signal })
-      .then(async (r) => { const body = await r.json(); if (!r.ok) throw new Error(body.error || "Fixtures could not be loaded."); return body as FixtureMatrix; })
-      .then(setData)
-      .catch((e) => { if (e.name !== "AbortError") setError(e.message); });
-    return () => controller.abort();
-  }, [horizon, startParam]);
-  // The rest of the season, for runs and rotation.
-  useEffect(() => {
-    if (view === "ticker" || season) return;
-    fetch("/api/fixtures/ticker/?horizon=38").then((r) => r.json()).then(setSeason).catch(() => undefined);
-  }, [view, season]);
+  // The rest of the season loads for runs and rotation.
+  const { data, season, error } = useFixtureMatrix(horizon, startParam, view !== "ticker");
 
   const modelOn = !!data?.model.available;
-  const effectiveBasis: Basis = !modelOn && (basis === "cs" || basis === "goals") ? "fdr" : basis;
-  const gameweeks = data ? Array.from({ length: data.horizon }, (_, i) => data.start_gameweek + i) : [];
+  const basisNow: Basis = effectiveBasis(basis, modelOn);
+  const gameweeks = gameweeksOf(data);
 
-  const rows = useMemo(() => {
-    if (!data) return [];
-    const score = (t: TeamRow, gws: number[]) => gws.reduce((s, g) => s + (weekValue(t.fixtures.filter((f) => f.event === g), effectiveBasis) ?? 0), 0);
-    const visible = data.teams.filter((t) => !hidden.has(t.team_id));
-    if (partner != null) {
-      const anchor = data.teams.find((t) => t.team_id === partner);
-      if (anchor) {
-        const pairScore = (t: TeamRow) => gameweeks.reduce((s, g) => s + Math.max(
-          weekValue(anchor.fixtures.filter((f) => f.event === g), effectiveBasis) ?? 0,
-          weekValue(t.fixtures.filter((f) => f.event === g), effectiveBasis) ?? 0), 0);
-        return [anchor, ...visible.filter((t) => t.team_id !== partner).sort((a, b) => pairScore(b) - pairScore(a))];
-      }
-    }
-    if (sort === "az") return [...visible].sort((a, b) => a.team_name.localeCompare(b.team_name));
-    if (typeof sort === "number") return [...visible].sort((a, b) => score(b, [sort]) - score(a, [sort]));
-    const s = [...visible].sort((a, b) => score(b, gameweeks) - score(a, gameweeks));
-    return sort === "worst" ? s.reverse() : s;
-  }, [data, sort, effectiveBasis, hidden, partner, gameweeks.join()]);
+  const rows = useMemo(() => (data ? sortRows(data, basisNow, sort, hidden, partner) : []), [data, sort, basisNow, hidden, partner, gameweeks.join()]);
 
-  const total = (t: TeamRow) => {
-    if (effectiveBasis === "cs") return t.expected_clean_sheets == null ? "–" : t.expected_clean_sheets.toFixed(1);
-    if (effectiveBasis === "goals") return t.expected_goals_for == null ? "–" : t.expected_goals_for.toFixed(1);
-    if (effectiveBasis === "odds") return t.expected_market_wins == null ? "–" : t.expected_market_wins.toFixed(1);
-    return t.avg_difficulty?.toFixed(1) ?? "–";
-  };
-  const totalLabel = effectiveBasis === "cs" ? "Clean sheets" : effectiveBasis === "goals" ? "Goals" : effectiveBasis === "odds" ? "Wins" : "Avg FDR";
+  const total = (t: TeamRow) => { const v = teamTotal(t, basisNow); return v == null ? "–" : v.toFixed(1); };
   const start = data?.start_gameweek ?? 0;
   const first = data ? data.current_gameweek + 1 : 0;
 
@@ -148,7 +74,7 @@ export function FixturesPage() {
         </div>
         <div className="ms-seg" role="group" aria-label="Measure">
           {BASES.filter(([k]) => modelOn || (k !== "cs" && k !== "goals")).map(([k, l]) =>
-            <button key={k} type="button" aria-pressed={effectiveBasis === k} onClick={() => set({ basis: k })}>{l}</button>)}
+            <button key={k} type="button" aria-pressed={basisNow === k} onClick={() => set({ basis: k })}>{l}</button>)}
         </div>
       </div>
 
@@ -187,7 +113,7 @@ export function FixturesPage() {
                 <tr>
                   <th scope="col" className="club">Club</th>
                   {gameweeks.map((g) => <th key={g} scope="col"><button type="button" className={sort === g ? "on" : ""} onClick={() => { setPartner(null); setSort(sort === g ? "best" : g); }} title={`Order by GW${g}`}>GW{g}</button></th>)}
-                  <th scope="col" className="tot">{totalLabel}</th>
+                  <th scope="col" className="tot">{totalLabel(basisNow)}</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,10 +129,10 @@ export function FixturesPage() {
                         <td key={g}>
                           {fx.length === 0 && <span className="fx-cell blank">Blank</span>}
                           {fx.map((f, i) => (
-                            <Link key={i} to={f.fixture_id ? `/matches/fixture/${f.fixture_id}` : "#"} className={`fx-cell b-${band(f, effectiveBasis)}${fx.length > 1 ? " dbl" : ""}`}
-                              title={`${t.team_short_name} ${f.location === "H" ? "v" : "at"} ${f.opponent}: FDR ${f.difficulty ?? "–"}${f.clean_sheet != null ? `, clean sheet ${pct(f.clean_sheet)}, projected ${f.goals_for?.toFixed(2)}–${f.goals_against?.toFixed(2)}` : ""}${f.win_probability != null ? `, ${pct(f.win_probability)} win` : ""}`}>
+                            <Link key={i} to={f.fixture_id ? `/matches/fixture/${f.fixture_id}` : "#"} className={`fx-cell b-${band(f, basisNow)}${fx.length > 1 ? " dbl" : ""}`}
+                              title={`${t.team_short_name} ${f.location === "H" ? "v" : "at"} ${f.opponent}: FDR ${f.difficulty ?? "–"}${f.clean_sheet != null ? `, clean sheet ${Math.round(f.clean_sheet * 100)}%, projected ${f.goals_for?.toFixed(2)}–${f.goals_against?.toFixed(2)}` : ""}${f.win_probability != null ? `, ${Math.round(f.win_probability * 100)}% win` : ""}`}>
                               <strong>{f.location === "H" ? f.opponent : f.opponent?.toLowerCase()}</strong>
-                              <small>{cellText(f, effectiveBasis)}</small>
+                              <small>{cellText(f, basisNow)}</small>
                             </Link>
                           ))}
                         </td>
@@ -218,61 +144,34 @@ export function FixturesPage() {
               </tbody>
             </table>
           </section>
-          <Legend basis={effectiveBasis} />
+          <Legend basis={basisNow} />
           {modelOn && data.model.record && <ModelNote record={data.model.record} />}
-          {effectiveBasis === "odds" && <p className="fx-note">{data.market.priced_fixture_count}/{data.market.total_fixture_count} fixtures priced ({data.market.type}). Odds are collected for the next few days only; unpriced fixtures show FPL's difficulty.</p>}
+          {basisNow === "odds" && <p className="fx-note">{data.market.priced_fixture_count}/{data.market.total_fixture_count} fixtures priced ({data.market.type}). Odds are collected for the next few days only; unpriced fixtures show FPL's difficulty.</p>}
         </>
       )}
 
-      {view === "runs" && (season ? <Runs data={season} basis={effectiveBasis} /> : <div className="ms-skeleton" aria-busy="true" />)}
-      {view === "rotation" && (season ? <Rotation data={season} basis={effectiveBasis} /> : <div className="ms-skeleton" aria-busy="true" />)}
+      {view === "runs" && (season ? <Runs data={season} basis={basisNow} /> : <div className="ms-skeleton" aria-busy="true" />)}
+      {view === "rotation" && (season ? <Rotation data={season} basis={basisNow} /> : <div className="ms-skeleton" aria-busy="true" />)}
     </main>
   );
 }
 
 function Legend({ basis }: { basis: Basis }) {
-  const labels = basis === "cs" ? ["45%+", "35–45%", "27–35%", "20–27%", "under 20%"] : basis === "goals" ? ["2.0+", "1.6–2.0", "1.3–1.6", "1.0–1.3", "under 1.0"] : ["1 easiest", "2", "3", "4", "5 hardest"];
   return (
     <div className="fx-legend">
-      <span>{basis === "cs" ? "Chance of a clean sheet" : basis === "goals" ? "Projected goals scored" : basis === "odds" ? "Win chance (bookmakers)" : "FPL difficulty"}:</span>
-      {labels.map((l, i) => <span key={l}><i className={`fx-swatch b-${i + 1}`} />{l}</span>)}
+      <span>{measureName(basis)}:</span>
+      {bandLabels(basis).map((l, i) => <span key={l}><i className={`fx-swatch b-${i + 1}`} />{l}</span>)}
       <span>Capitals: home · lower case: away</span>
     </div>
-  );
-}
-
-function ModelNote({ record }: { record: ModelRecord }) {
-  const c = record.cleanSheets, g = record.goals;
-  return (
-    <details className="fx-model">
-      <summary>Where clean sheets and projected goals come from</summary>
-      <p>
-        The AeroFPL fixture model rates every club's attack and defence from recent league matches (expected goals, with a little of actual goals), weighted towards recent games, then projects each fixture. Tested match by match on {record.matches.toLocaleString()} matches in {record.seasons.join(", ")}, using only games played before each kick-off, it beat the league average and a season-to-date table for both clean sheets
-        (Brier score {c.vsLeagueAverage.model.toFixed(3)} against {c.vsLeagueAverage.rule.toFixed(3)} and {c.vsSeasonTable.rule.toFixed(3)}; lower is better) and goals.
-      </p>
-      <table>
-        <thead><tr><th scope="col">Clean-sheet chance it gave</th><th scope="col">On average</th><th scope="col">How often it happened</th><th scope="col">Sides</th></tr></thead>
-        <tbody>{record.calibration.map((b) => <tr key={b.band}><td>{b.band}</td><td>{pct(b.predicted)}</td><td>{pct(b.actual)}</td><td>{b.n}</td></tr>)}</tbody>
-      </table>
-      <p>Its highest chances run a little optimistic, so treat anything above about 45% as a strong rather than exact call. Goals for the projected-goals view use the same model.</p>
-    </details>
   );
 }
 
 // Each club's best and worst stretch of N gameweeks in the rest of the season.
 function Runs({ data, basis }: { data: FixtureMatrix; basis: Basis }) {
   const [length, setLength] = useState(4);
-  const gws = Array.from({ length: data.horizon }, (_, i) => data.start_gameweek + i);
-  const rows = data.teams.map((t) => {
-    const per = gws.map((g) => weekValue(t.fixtures.filter((f) => f.event === g), basis) ?? 0);
-    const windows = gws.slice(0, Math.max(0, gws.length - length + 1)).map((g, i) => ({ from: g, to: g + length - 1, score: per.slice(i, i + length).reduce((a, b) => a + b, 0) }));
-    const best = windows.reduce((a, b) => (b.score > a.score ? b : a), windows[0]);
-    const worst = windows.reduce((a, b) => (b.score < a.score ? b : a), windows[0]);
-    const next = windows[0];
-    return { t, best, worst, next };
-  }).filter((r) => r.best).sort((a, b) => b.best.score - a.best.score);
-  const unit = basis === "cs" ? "clean sheets" : basis === "goals" ? "goals" : basis === "odds" ? "wins" : "ease points";
-  const fmt = (v: number) => (basis === "fdr" ? v.toFixed(0) : v.toFixed(1));
+  const rows = bestWorstRuns(data, basis, length);
+  const unit = runUnit(basis);
+  const fmt = (v: number) => runFormat(basis, v);
   return (
     <>
       <div className="ms-tools fx-window">
@@ -303,24 +202,13 @@ function Runs({ data, basis }: { data: FixtureMatrix; basis: Basis }) {
 // Pairs of clubs whose fixtures cover each other, with the cheapest players
 // who give you each half of the pair.
 function Rotation({ data, basis }: { data: FixtureMatrix; basis: Basis }) {
-  const [position, setPosition] = useState<"GKP" | "DEF" | "MID" | "FWD">("GKP");
+  const [position, setPosition] = useState<Position>("GKP");
   const [weeks, setWeeks] = useState(6);
   const [without, setWithout] = useState<number | null>(null);
   const prices = usePriceChanges();
-  const useBasis: Basis = basis === "fdr" || basis === "odds" ? basis : position === "GKP" || position === "DEF" ? "cs" : "goals";
-  const gws = Array.from({ length: Math.min(weeks, data.horizon) }, (_, i) => data.start_gameweek + i);
-  const per = new Map(data.teams.map((t) => [t.team_id, gws.map((g) => weekValue(t.fixtures.filter((f) => f.event === g), useBasis) ?? 0)]));
-  const pairs: { a: TeamRow; b: TeamRow; score: number; picks: string }[] = [];
-  const pool = data.teams.filter((t) => t.team_id !== without);
-  for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) {
-    const a = pool[i], b = pool[j];
-    const pa = per.get(a.team_id)!, pb = per.get(b.team_id)!;
-    const picks = gws.map((_, k) => (pa[k] >= pb[k] ? a.team_short_name : b.team_short_name));
-    pairs.push({ a, b, score: gws.reduce((s, _, k) => s + Math.max(pa[k], pb[k]), 0), picks: picks.join(" · ") });
-  }
-  pairs.sort((x, y) => y.score - x.score);
-  const cheapest = (team: string) => (prices?.players ?? []).filter((p) => p.team === team && p.position === position && p.status === "a")
-    .sort((x, y) => x.price - y.price).slice(0, 2).map((p) => `${p.name} £${p.price.toFixed(1)}m`).join(", ");
+  const useBasis = rotationBasis(basis, position);
+  const { pairs, gws } = rotationPairs(data, useBasis, weeks, without);
+  const cheapest = (team: string) => cheapestFor(prices?.players ?? [], team, position);
   return (
     <>
       <div className="ms-tools fx-window">

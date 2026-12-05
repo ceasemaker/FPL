@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { EventIcon } from "./icons";
 import { PitchBrand } from "../PitchBrand";
-import type { MatchData, MinuteState, Slot, Timeline } from "./matchModel";
+import { pitchPlacer, type MatchData, type MinuteState, type OnPitch, type Slot, type Timeline } from "./matchModel";
 
 // Who was on the pitch at the cursor minute, in each side's formation.
 // Landscape on wide screens (home attacking left to right), portrait on
@@ -9,7 +9,36 @@ import type { MatchData, MinuteState, Slot, Timeline } from "./matchModel";
 
 const lastName = (n: string) => { const p = n.split(" "); return p.length > 1 ? p.slice(1).join(" ") : n; };
 
-function usePortrait() {
+export const benchOf = (data: MatchData, team: string) => data.lineups.filter((p) => p.team_id === team && !p.starter);
+export const formationOf = (data: MatchData, team: string) => (data.teamStats[team]?.formation as string) || "";
+
+// The pitch markings, landscape or portrait, stretched over the pitch box.
+export function PitchLines({ className, portrait }: { className: string; portrait: boolean }) {
+  return (
+    <svg className={className} viewBox={portrait ? "0 0 68 105" : "0 0 105 68"} preserveAspectRatio="none" aria-hidden="true">
+      {portrait ? (
+        <>
+          <rect x="1" y="1" width="66" height="103" /><line x1="1" y1="52.5" x2="67" y2="52.5" /><circle cx="34" cy="52.5" r="9.15" />
+          <rect x="13.85" y="1" width="40.3" height="16.5" /><rect x="24.85" y="1" width="18.3" height="5.5" />
+          <rect x="13.85" y="87.5" width="40.3" height="16.5" /><rect x="24.85" y="98.5" width="18.3" height="5.5" />
+        </>
+      ) : (
+        <>
+          <rect x="1" y="1" width="103" height="66" /><line x1="52.5" y1="1" x2="52.5" y2="67" /><circle cx="52.5" cy="34" r="9.15" />
+          <rect x="1" y="13.85" width="16.5" height="40.3" /><rect x="1" y="24.85" width="5.5" height="18.3" />
+          <rect x="87.5" y="13.85" width="16.5" height="40.3" /><rect x="98.5" y="24.85" width="5.5" height="18.3" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// "Bukayo Saka · goal · assist (sent off)": a player's tooltip on the pitch.
+export const playerTitle = (p: OnPitch) =>
+  `${p.name}${p.goals ? ` · ${p.goals === 1 ? "goal" : `${p.goals} goals`}` : ""}${p.assists ? ` · ${p.assists === 1 ? "assist" : `${p.assists} assists`}` : ""}${p.sentOff ? " (sent off)" : ""}`;
+
+// Phones get the portrait pitch (and The Pink's taller momentum band).
+export function usePortrait() {
   const query = "(max-width: 734px)";
   const [portrait, setPortrait] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
   useEffect(() => {
@@ -23,21 +52,10 @@ function usePortrait() {
 
 export function MatchPitch({ data, state, slotMap, timeline }: { data: MatchData; state: MinuteState; slotMap: Record<string, Slot>; timeline: Timeline }) {
   const portrait = usePortrait();
-  const sizes: Record<string, Record<number, number>> = {};
-  for (const p of data.lineups) if (p.starter && p.formation_row != null && p.formation_col != null) {
-    sizes[p.team_id] ??= {};
-    sizes[p.team_id][p.formation_row] = Math.max(sizes[p.team_id][p.formation_row] ?? 0, p.formation_col + 1);
-  }
-  const maxRow = (team: string) => Math.max(1, ...Object.keys(sizes[team] ?? {}).map(Number));
-  const place = (team: string, s: Slot) => {
-    const depth = 5 + (s.row / maxRow(team)) * 40;
-    const across = ((s.col + 1) / ((sizes[team]?.[s.row] ?? 1) + 1)) * 100;
-    const home = team === data.home.id;
-    if (portrait) return home ? { left: 100 - across, top: 100 - depth } : { left: across, top: depth };
-    return home ? { left: depth, top: 100 - across } : { left: 100 - depth, top: across };
-  };
-  const bench = (team: string) => data.lineups.filter((p) => p.team_id === team && !p.starter);
-  const formation = (team: string) => (data.teamStats[team]?.formation as string) || "";
+  const placeAt = pitchPlacer(data);
+  const place = (team: string, s: Slot) => placeAt(team, s, portrait);
+  const bench = (team: string) => benchOf(data, team);
+  const formation = (team: string) => formationOf(data, team);
 
   return (
     <section className="mp-sheet mp-pitch-card" aria-label="Who was on the pitch">
@@ -48,28 +66,14 @@ export function MatchPitch({ data, state, slotMap, timeline }: { data: MatchData
       </div>
       {portrait && <p className="mp-edge">{data.away.short} defending this end</p>}
       <div className={`mp-pitch${portrait ? " portrait" : ""}`}>
-        <svg className="mp-lines" viewBox={portrait ? "0 0 68 105" : "0 0 105 68"} preserveAspectRatio="none" aria-hidden="true">
-          {portrait ? (
-            <>
-              <rect x="1" y="1" width="66" height="103" /><line x1="1" y1="52.5" x2="67" y2="52.5" /><circle cx="34" cy="52.5" r="9.15" />
-              <rect x="13.85" y="1" width="40.3" height="16.5" /><rect x="24.85" y="1" width="18.3" height="5.5" />
-              <rect x="13.85" y="87.5" width="40.3" height="16.5" /><rect x="24.85" y="98.5" width="18.3" height="5.5" />
-            </>
-          ) : (
-            <>
-              <rect x="1" y="1" width="103" height="66" /><line x1="52.5" y1="1" x2="52.5" y2="67" /><circle cx="52.5" cy="34" r="9.15" />
-              <rect x="1" y="13.85" width="16.5" height="40.3" /><rect x="1" y="24.85" width="5.5" height="18.3" />
-              <rect x="87.5" y="13.85" width="16.5" height="40.3" /><rect x="98.5" y="24.85" width="5.5" height="18.3" />
-            </>
-          )}
-        </svg>
+        <PitchLines className="mp-lines" portrait={portrait} />
         {state.players.map((p) => {
           const s = slotMap[p.player_id];
           if (!s) return null;
           const { left, top } = place(p.team_id, s);
           return (
             <div key={p.player_id} className={`mp-tok ${p.team_id === data.home.id ? "h" : "a"}${p.sentOff ? " off" : ""}${p.fresh ? " new" : ""}`}
-              style={{ left: `${left}%`, top: `${top}%` }} title={`${p.name}${p.goals ? ` · ${p.goals === 1 ? "goal" : `${p.goals} goals`}` : ""}${p.assists ? ` · ${p.assists === 1 ? "assist" : `${p.assists} assists`}` : ""}${p.sentOff ? " (sent off)" : ""}`}>
+              style={{ left: `${left}%`, top: `${top}%` }} title={playerTitle(p)}>
               <i>
                 {p.shirt}
                 {p.captain && <b className="mp-cap" aria-label="Captain">C</b>}

@@ -5,31 +5,42 @@ import { Crest, EventIcon } from "./icons";
 import type { MatchData, Timeline } from "./matchModel";
 
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+// A stat the feed has, or null when it doesn't (never a stand-in 0).
+const has = (v: unknown) => (v == null || v === "" ? null : num(v));
 
 // ------------------------------------------------------------------ team stats
 
-export function TeamCompare({ data }: { data: MatchData }) {
+// The team stats rows, home against away, in reading order. A value is null
+// when the feed doesn't carry it. Cup and European feeds have no xG, so
+// those rows are left out rather than shown as 0.
+export interface CompareRow { label: string; h: number | null; a: number | null; dp: number; suf: string }
+export function compareRows(data: MatchData): CompareRow[] {
   const S = data.teamStats, H = data.home.id, A = data.away.id;
-  const v = (t: string, k: string) => num(S[t]?.[k]);
-  const rows: [string, number, number, number?, string?][] = [
-    ["Expected goals (xG)", v(H, "expectedGoals"), v(A, "expectedGoals"), 2],
-    ["xG on target", v(H, "expectedGoalsOnTarget"), v(A, "expectedGoalsOnTarget"), 2],
-    ["Shots", v(H, "totalScoringAtt"), v(A, "totalScoringAtt")],
-    ["Shots on target", v(H, "ontargetScoringAtt"), v(A, "ontargetScoringAtt")],
-    ["Shots inside the box", v(H, "attemptsIbox"), v(A, "attemptsIbox")],
-    ["Big chances", v(H, "bigChanceCreated"), v(A, "bigChanceCreated")],
-    ["Touches in the opposition box", v(H, "touchesInOppBox"), v(A, "touchesInOppBox")],
-    ["Possession", v(H, "possessionPercentage"), v(A, "possessionPercentage"), 0, "%"],
-    ["Passes completed", v(H, "accuratePass"), v(A, "accuratePass")],
-    ["Corners won", v(H, "wonCorners"), v(A, "wonCorners")],
-    ["Tackles + interceptions", v(H, "totalTackle") + v(H, "interception"), v(A, "totalTackle") + v(A, "interception")],
+  const v = (t: string, k: string) => has(S[t]?.[k]);
+  const sum = (t: string, a: string, b: string) => (v(t, a) == null && v(t, b) == null ? null : (v(t, a) ?? 0) + (v(t, b) ?? 0));
+  const rows: CompareRow[] = [
+    { label: "Expected goals (xG)", h: v(H, "expectedGoals"), a: v(A, "expectedGoals"), dp: 2, suf: "" },
+    { label: "xG on target", h: v(H, "expectedGoalsOnTarget"), a: v(A, "expectedGoalsOnTarget"), dp: 2, suf: "" },
+    { label: "Shots", h: v(H, "totalScoringAtt"), a: v(A, "totalScoringAtt"), dp: 0, suf: "" },
+    { label: "Shots on target", h: v(H, "ontargetScoringAtt"), a: v(A, "ontargetScoringAtt"), dp: 0, suf: "" },
+    { label: "Shots inside the box", h: v(H, "attemptsIbox"), a: v(A, "attemptsIbox"), dp: 0, suf: "" },
+    { label: "Big chances", h: v(H, "bigChanceCreated"), a: v(A, "bigChanceCreated"), dp: 0, suf: "" },
+    { label: "Touches in the opposition box", h: v(H, "touchesInOppBox"), a: v(A, "touchesInOppBox"), dp: 0, suf: "" },
+    { label: "Possession", h: v(H, "possessionPercentage"), a: v(A, "possessionPercentage"), dp: 0, suf: "%" },
+    { label: "Passes completed", h: v(H, "accuratePass"), a: v(A, "accuratePass"), dp: 0, suf: "" },
+    { label: "Corners won", h: v(H, "wonCorners"), a: v(A, "wonCorners"), dp: 0, suf: "" },
+    { label: "Tackles + interceptions", h: sum(H, "totalTackle", "interception"), a: sum(A, "totalTackle", "interception"), dp: 0, suf: "" },
   ];
-  // Cup and European feeds have no xG: leave those rows out rather than show 0.
   const noXg = S[H]?.expectedGoals == null && S[A]?.expectedGoals == null;
+  return rows.filter(({ label }) => !(noXg && label.startsWith("xG") || noXg && label.startsWith("Expected")));
+}
+
+export function TeamCompare({ data }: { data: MatchData }) {
   return (
     <section className="mp-sheet mp-compare" aria-label="Team stats">
       <div className="mp-compare-head"><span>{data.home.short}</span><span>{data.away.short}</span></div>
-      {rows.filter(([label]) => !(noXg && label.startsWith("xG") || noXg && label.startsWith("Expected"))).map(([label, h, a, dp = 0, suf = ""]) => {
+      {compareRows(data).map(({ label, h: hRaw, a: aRaw, dp, suf }) => {
+        const h = hRaw ?? 0, a = aRaw ?? 0;
         const fmt = (x: number) => (dp ? x.toFixed(dp) : Math.round(x)) + suf;
         const total = h + a || 1;
         return (
@@ -44,34 +55,50 @@ export function TeamCompare({ data }: { data: MatchData }) {
   );
 }
 
-export function ShotZones({ data }: { data: MatchData }) {
+export const zoneSides = (data: MatchData): ZoneSide[] => {
   const side = (id: string, name: string) => ({ name, stats: data.teamStats[id] ?? {}, goals: data.goals.filter((g) => g.team === id && g.type !== "Own").length });
-  return <ZonesPanel sides={[side(data.home.id, data.home.name), side(data.away.id, data.away.name)]} />;
+  return [side(data.home.id, data.home.name), side(data.away.id, data.away.name)];
+};
+
+export function ShotZones({ data }: { data: MatchData }) {
+  return <ZonesPanel sides={zoneSides(data)} />;
 }
 
 // Shot zones for any two sides: one match, or totals over many (Team page).
 export interface ZoneSide { name: string; stats: Record<string, unknown>; goals: number; note?: string }
+export const GOAL_PARTS = ["HighLeft", "HighCentre", "HighRight", "LowLeft", "LowCentre", "LowRight"] as const;
+
+// One side's shot map: shots on target by part of the goal (scored and
+// saved), and shots by where they were taken from. `mapped` is false when the
+// feed carries no shot locations at all, so the map can say so instead of
+// drawing zeros.
+export function zoneData(st: Record<string, unknown>) {
+  const goal = (k: string) => num(st[`attGoal${k}`]), saved = (k: string) => num(st[`attSv${k}`]);
+  const L = num(st.attBxLeft), C = num(st.attBxCentre), R = num(st.attBxRight), inBox = num(st.attemptsIbox), out = num(st.attemptsObox);
+  const parts = GOAL_PARTS.map((k) => ({ key: k, scored: goal(k), saved: saved(k) }));
+  const mapped = ["attBxLeft", "attBxCentre", "attBxRight", "attemptsIbox", "attemptsObox"].some((k) => st[k] != null);
+  const goalMapped = GOAL_PARTS.some((k) => st[`attGoal${k}`] != null || st[`attSv${k}`] != null);
+  return { parts, onTarget: num(st.ontargetScoringAtt), L, C, R, inBox, out, unplaced: inBox - L - C - R, mapped, goalMapped };
+}
+
 export function ZonesPanel({ sides, label = "Where the shots came from" }: { sides: ZoneSide[]; label?: string }) {
   const zone = ({ name, stats: st, goals, note }: ZoneSide) => {
-    const goal = (k: string) => num(st[`attGoal${k}`]), saved = (k: string) => num(st[`attSv${k}`]);
-    const onTarget = num(st.ontargetScoringAtt);
-    const L = num(st.attBxLeft), C = num(st.attBxCentre), R = num(st.attBxRight), inBox = num(st.attemptsIbox), out = num(st.attemptsObox);
+    const { parts, onTarget, L, C, R, inBox, out, unplaced } = zoneData(st);
     const max = Math.max(L, C, R, out, 1);
     const heat = (n: number) => ({ "--a": ((n / max) * 0.28).toFixed(2) } as React.CSSProperties);
-    const cell = (k: string) => {
-      const g = goal(k), s = saved(k), n = g + s;
+    const cell = ({ key: k, scored: g, saved: s }: (typeof parts)[number]) => {
+      const n = g + s;
       return (
         <div key={k} title={`${n} on target here: ${g} scored, ${s} saved`}>
           {n > 0 && <span className={g > 0 ? "n scored" : "n"}>{n}</span>}
         </div>
       );
     };
-    const unplaced = inBox - L - C - R;
     return (
       <div key={name}>
         <h3>{name}</h3>
         <p>{note ?? `${onTarget} on target: ${goals} scored, ${Math.max(0, onTarget - goals)} saved`}</p>
-        <div className="mp-goalmouth" aria-label="Where shots on target went">{["HighLeft", "HighCentre", "HighRight", "LowLeft", "LowCentre", "LowRight"].map(cell)}</div>
+        <div className="mp-goalmouth" aria-label="Where shots on target went">{parts.map(cell)}</div>
         <div className="mp-goalline" />
         <div className="mp-box" aria-label="Where shots were taken from">
           <div className="in">
@@ -92,6 +119,7 @@ export function ZonesPanel({ sides, label = "Where the shots came from" }: { sid
     </section>
   );
 }
+
 
 // ------------------------------------------------------------------ players
 

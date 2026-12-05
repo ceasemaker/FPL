@@ -171,3 +171,45 @@ export function summary(d: MatchData, t: Timeline): string | null {
   }
   return winner ? `${winner.name} won ${Math.max(hs, as)}–${Math.min(hs, as)}.` : `It finished level at ${hs}–${as}.`;
 }
+
+// Each side's goals and sendings-off, for the scorer lines under the score.
+export const goalsOf = (t: Timeline, team: string) => t.events.filter((e) => e.kind === "goal" && e.team === team);
+export const redsOf = (t: Timeline, team: string) => t.events.filter((e) => (e.kind === "red" || e.kind === "second_yellow") && e.team === team);
+// "Bukayo Saka" -> "Saka", "Virgil van Dijk" -> "van Dijk"; drops "(own goal)".
+export const scorerName = (n: string) => { const p = n.replace(/\s*\(own goal\)$/, "").split(" "); return p.length > 1 ? p.slice(1).join(" ") : p[0]; };
+
+// Where each player stands on the pitch diagram, as percentages of its box.
+// Landscape: home attacks left to right. Portrait (phones): home at the
+// bottom. `rowGap` (share of the pitch's length) and `colGap` (share of its
+// width) are the room to the next row and to the next player in the row, so a
+// name can be kept inside its own slot.
+export interface PitchSpot { left: number; top: number; rowGap: number; colGap: number }
+export function pitchPlacer(d: MatchData) {
+  const sizes: Record<string, Record<number, number>> = {};
+  for (const p of d.lineups) if (p.starter && p.formation_row != null && p.formation_col != null) {
+    sizes[p.team_id] ??= {};
+    sizes[p.team_id][p.formation_row] = Math.max(sizes[p.team_id][p.formation_row] ?? 0, p.formation_col + 1);
+  }
+  const maxRow = (team: string) => Math.max(1, ...Object.keys(sizes[team] ?? {}).map(Number));
+  return (team: string, s: Slot, portrait: boolean): PitchSpot => {
+    const depth = 5 + (s.row / maxRow(team)) * 40;
+    const inRow = sizes[team]?.[s.row] ?? 1;
+    const across = ((s.col + 1) / (inRow + 1)) * 100;
+    const home = team === d.home.id;
+    const rowGap = 40 / maxRow(team), colGap = 100 / (inRow + 1);
+    if (portrait) return home ? { left: 100 - across, top: 100 - depth, rowGap, colGap } : { left: across, top: depth, rowGap, colGap };
+    return home ? { left: depth, top: 100 - across, rowGap, colGap } : { left: 100 - depth, top: across, rowGap, colGap };
+  };
+}
+
+// A name short enough for the pitch: the scorer-line name, or its last word
+// (with any lower-case "van", "de" before it) when that runs long. The full
+// name stays in the tooltip and the events list.
+export function pitchName(full: string, max = 11): string {
+  const name = scorerName(full);
+  if (name.length <= max) return name;
+  const words = name.split(" ");
+  let k = words.length - 1;
+  while (k > 0 && /^[a-z]/.test(words[k - 1]) && words.slice(k - 1).join(" ").length <= max) k--;
+  return words.slice(k).join(" ");
+}

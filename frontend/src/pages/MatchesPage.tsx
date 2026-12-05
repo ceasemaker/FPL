@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { compById } from "../components/match/competitions";
+import { addDays, DAYS, dayKey, GROUPS, mondayBefore, parseDay, useCalendar, useCalendarView, type CalMatch, type Cell, type Club, type Group } from "../components/match/calendarModel";
+import { isPink } from "../edition";
 import { Crest } from "../components/match/icons";
 import { liveLabel } from "../components/match/matchModel";
 import "./MatchesPage.css";
@@ -8,126 +10,37 @@ import "./MatchesPage.css";
 // Matches (/matches): every game the Premier League clubs play, in every
 // competition, on one calendar. Rows are clubs, columns are days, so a
 // Thursday in Europe before a Sunday kick-off reads at a glance; the list view
-// is the same window grouped by day.
+// is the same window grouped by day. The data and rules live in
+// components/match/calendarModel.ts, shared with The Pink.
 
-interface Club { id: string; name: string; short: string }
-interface CalMatch {
-  matchId: string; kickoff: string; competitionId: number; competition: string; round: string;
-  home: Club; away: Club; status: "finished" | "live" | "upcoming"; score: [number, number] | null; penalties: [number, number] | null;
-  gameweek: number | null; fixtureId: number | null; chances: [number, number, number] | null;
-  live?: { period: string; clock: string } | null;
-}
-interface Calendar { start: string; days: number; today: string; clubs: Club[]; matches: CalMatch[]; previous: Record<string, string> }
-type Group = "all" | "league" | "europe" | "cup";
-
-const DAYS = 21;  // three weeks fit a desktop screen without sideways scrolling
-const DAY_MS = 86_400_000;
-const GROUPS: [Group, string][] = [["all", "Every competition"], ["league", "Premier League"], ["europe", "Europe"], ["cup", "Domestic cups"]];
-
-const dayKey = (d: Date) => d.toLocaleDateString("en-CA");                      // YYYY-MM-DD in the viewer's time zone
-const parseDay = (key: string) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d); };
-const addDays = (key: string, n: number) => dayKey(new Date(parseDay(key).getTime() + n * DAY_MS + 3_600_000));
-const daysBetween = (a: string, b: string) => Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / DAY_MS);
-const mondayBefore = (key: string) => { const d = parseDay(key); return addDays(key, -((d.getDay() + 6) % 7)); };
-const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-const count = (n: number) => words[n] ?? String(n);
-const POLL_MS = 60_000;
-
-interface Cell { match: CalMatch; home: boolean; opp: Club; rest: number | null; res: "W" | "D" | "L" | null; gf: number | null; ga: number | null }
-
-function cellFor(m: CalMatch, club: string, rest: number | null): Cell {
-  const home = m.home.id === club;
-  const [gf, ga] = m.score ? (home ? m.score : [m.score[1], m.score[0]]) : [null, null];
-  let res: Cell["res"] = null;
-  if (gf != null && ga != null && m.status === "finished") {
-    res = gf > ga ? "W" : gf < ga ? "L" : "D";
-    if (res === "D" && m.penalties) { const [pf, pa] = home ? m.penalties : [m.penalties[1], m.penalties[0]]; res = pf > pa ? "W" : "L"; }
-  }
-  return { match: m, home, opp: home ? m.away : m.home, rest, res, gf, ga };
-}
+// The Pink preview (src/edition.ts) prints its own Matches area; the classic
+// page below is untouched. Loaded on demand so classic visitors never
+// download it.
+const PinkMatches = lazy(() => import("../components/pink/matches/PinkMatches").then((m) => ({ default: m.PinkMatches })));
 
 export function MatchesPage() {
+  return isPink ? <Suspense fallback={null}><PinkMatches /></Suspense> : <ClassicMatches />;
+}
+
+function ClassicMatches() {
   const [params, setParams] = useSearchParams();
-  const [data, setData] = useState<Calendar | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const today = dayKey(new Date());
   const start = params.get("from") ?? mondayBefore(today);
   const view = (params.get("view") ?? (typeof window !== "undefined" && window.innerWidth < 720 ? "list" : "grid")) as "grid" | "list";
   const group = (params.get("comp") ?? "all") as Group;
   const club = params.get("club") ?? "";
   const [showPast, setShowPast] = useState(false);
-  const [tick, setTick] = useState(0);
   const set = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) { if (v == null || v === "") next.delete(k); else next.set(k, v); }
     setParams(next, { replace: true });
   };
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    fetch(`/api/matches/calendar/?start=${addDays(start, -1)}&days=${DAYS + 2}`)
-      .then((r) => { if (!r.ok) throw new Error(`The calendar couldn't be loaded (HTTP ${r.status}).`); return r.json() as Promise<Calendar>; })
-      .then((d) => { if (alive) setData(d); })
-      .catch((e: Error) => { if (alive && tick === 0) setError(e.message); });  // a failed refresh keeps what's shown
-    return () => { alive = false; };
-  }, [start, tick]);
-
-  // While a game is on, or one has kicked off since the last load, refresh every minute.
-  useEffect(() => {
-    if (!data) return;
-    const id = window.setInterval(() => {
-      const now = Date.now();
-      if (data.matches.some((m) => m.status === "live" || (m.status === "upcoming" && Date.parse(m.kickoff) <= now && now - Date.parse(m.kickoff) < 3 * 3_600_000))) {
-        setTick((t) => t + 1);
-      }
-    }, POLL_MS);
-    return () => window.clearInterval(id);
-  }, [data]);
+  const { data, error } = useCalendar(start);
 
   useEffect(() => { document.title = "Matches · AeroFPL"; }, []);
 
-  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(start, i)), [start]);
-
-  // Rest counts every competition, whatever the filter shows.
-  const cells = useMemo(() => {
-    const out: Record<string, Record<string, Cell>> = {};
-    if (!data) return out;
-    for (const c of data.clubs) {
-      out[c.id] = {};
-      let prev = data.previous[c.id] ? dayKey(new Date(data.previous[c.id])) : null;
-      for (const m of data.matches.filter((x) => x.home.id === c.id || x.away.id === c.id)) {
-        const key = dayKey(new Date(m.kickoff));
-        if (prev && prev >= key) { prev = key; continue; }
-        out[c.id][key] = cellFor(m, c.id, prev ? daysBetween(prev, key) : null);
-        prev = key;
-      }
-    }
-    return out;
-  }, [data]);
-
-  const shown = (m: CalMatch) => group === "all" || compById(m.competitionId, m.competition).group === group;
+  const { days, cells, clubs, list, takeaway, shown } = useCalendarView(data, { start, today, group, club, sort: params.get("sort"), showPast });
   const inView = (m: CalMatch) => { const k = dayKey(new Date(m.kickoff)); return k >= start && k < addDays(start, DAYS); };
-
-  const clubs = useMemo(() => {
-    if (!data) return [];
-    const busy = (id: string) => Object.values(cells[id] ?? {}).filter((c) => shown(c.match) && inView(c.match)).length;
-    return [...data.clubs].sort((a, b) => (params.get("sort") === "busy" ? busy(b.id) - busy(a.id) : 0) || a.name.localeCompare(b.name));
-  }, [data, cells, group, params, start]);
-
-  const takeaway = useMemo(() => (data ? summarise(data, cells, today) : null), [data, cells, today]);
-
-  const list = useMemo(() => {
-    if (!data) return [];
-    const rows = data.matches.filter((m) => inView(m) && shown(m) && (!club || m.home.id === club || m.away.id === club)
-      && (showPast || dayKey(new Date(m.kickoff)) >= today || start > today));
-    const byDay: [string, CalMatch[]][] = [];
-    for (const m of rows) {
-      const k = dayKey(new Date(m.kickoff));
-      if (byDay.length && byDay[byDay.length - 1][0] === k) byDay[byDay.length - 1][1].push(m); else byDay.push([k, [m]]);
-    }
-    return byDay;
-  }, [data, group, club, start, showPast, today]);
 
   const rangeLabel = `${parseDay(start).toLocaleDateString([], { day: "numeric", month: "short" })} – ${parseDay(addDays(start, DAYS - 1)).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}`;
 
@@ -278,32 +191,4 @@ function ListRow({ m }: { m: CalMatch }) {
 
 function Chevron({ dir }: { dir: "left" | "right" }) {
   return <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d={dir === "left" ? "M12.5 4.5 7 10l5.5 5.5" : "M7.5 4.5 13 10l-5.5 5.5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-}
-
-// The two weeks ahead in one or two sentences: who plays most, and the
-// shortest turnaround. Built only from the fixtures in view.
-function summarise(data: Calendar, cells: Record<string, Record<string, Cell>>, today: string): string | null {
-  const until = addDays(today, 14);
-  const games = data.clubs.map((c) => {
-    const upcoming = Object.entries(cells[c.id] ?? {}).filter(([k]) => k >= today && k < until).map(([, v]) => v);
-    return { club: c, upcoming, comps: new Set(upcoming.map((u) => u.match.competitionId)).size };
-  }).filter((g) => g.upcoming.length);
-  if (!games.length) return null;
-  const most = Math.max(...games.map((g) => g.upcoming.length));
-  const least = Math.min(...games.map((g) => g.upcoming.length));
-  const busiest = games.filter((g) => g.upcoming.length === most);
-  const names = (gs: typeof games) => gs.length <= 3 ? gs.map((g) => g.club.name).join(gs.length === 2 ? " and " : ", ").replace(/, ([^,]*)$/, " and $1") : `${gs.length} clubs`;
-  const comps = Math.max(...busiest.map((g) => g.comps));
-  const times = (n: number) => n === 1 ? "once" : n === 2 ? "twice" : `${count(n)} times`;
-  let text = `Next two weeks: ${names(busiest)} ${busiest.length === 1 ? "plays" : "play"} ${times(most)}${comps > 1 ? ` across ${count(comps)} competitions` : ""}`;
-  if (least < most) text += `; ${names(games.filter((g) => g.upcoming.length === least))} ${times(least)}`;
-  text += ".";
-  const tight = games.flatMap((g) => g.upcoming.filter((u) => u.rest != null && u.rest <= 3).map((u) => ({ club: g.club, cell: u })))
-    .sort((a, b) => (a.cell.rest ?? 9) - (b.cell.rest ?? 9));
-  if (tight.length) {
-    const t = tight[0];
-    const day = new Date(t.cell.match.kickoff).toLocaleDateString([], { weekday: "long" });
-    text += ` Tightest turnaround: ${t.club.name}, with ${count(t.cell.rest ?? 0)} days between games before ${day}'s ${compById(t.cell.match.competitionId, t.cell.match.competition).name} match.${tight.length > 1 ? ` ${tight.length} games in all come three days or less after the club's previous one (marked with a dot).` : ""}`;
-  }
-  return text;
 }

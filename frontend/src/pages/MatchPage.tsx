@@ -1,57 +1,30 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Crest, EventIcon } from "../components/match/icons";
-import { buildTimeline, findPlayer, liveLabel, slots, stateAt, summary, type MatchData } from "../components/match/matchModel";
+import { findPlayer, goalsOf as teamGoals, liveLabel, redsOf as teamReds, scorerName as lastName, stateAt, summary } from "../components/match/matchModel";
 import { MomentumScrubber } from "../components/match/MomentumScrubber";
 import { MatchPitch, NowPanel } from "../components/match/MatchPitch";
 import { MatchContext, MatchPlayers, ShotZones, TeamCompare, UpcomingTimelineNote } from "../components/match/MatchSections";
+import { useMatch } from "../components/match/useMatch";
+import { isPink } from "../edition";
 import "./MatchPage.css";
 
 // The Match page (/matches/:matchId): the match as a timeline you can drag.
 // One minute cursor drives the momentum band, the pitch and the events panel;
 // full-match totals, every player's sheet and the context follow.
 
+// The Pink preview (src/edition.ts) prints its own match page from the same
+// data and parts; the classic page below is untouched. Loaded on demand so
+// classic visitors never download it.
+const PinkMatchPage = lazy(() => import("../components/pink/matches/PinkMatchPage").then((m) => ({ default: m.PinkMatchPage })));
+
 export function MatchPage() {
+  return isPink ? <Suspense fallback={null}><PinkMatchPage /></Suspense> : <ClassicMatchPage />;
+}
+
+function ClassicMatchPage() {
   const { matchId } = useParams();
-  const [data, setData] = useState<MatchData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [cursor, setCursor] = useState(0);
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => { setData(null); setTick(0); }, [matchId]);
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    fetch(`/api/matches/${matchId}/`)
-      .then((r) => { if (!r.ok) throw new Error(r.status === 404 ? "We don't have this match." : "Something went wrong loading this match. Try again in a minute."); return r.json() as Promise<MatchData>; })
-      .then((d) => { if (alive) setData(d); })
-      .catch((e: Error) => { if (alive && tick === 0) setError(e.message); });  // a failed refresh keeps what's shown
-    return () => { alive = false; };
-  }, [matchId, tick]);
-
-  // While the game is on, or it has kicked off and the feed hasn't caught up, refresh every minute.
-  useEffect(() => {
-    if (!data) return;
-    const id = window.setInterval(() => {
-      const ko = data.kickoff ? Date.parse(data.kickoff) : NaN;
-      if (data.status === "live" || (data.status === "upcoming" && ko <= Date.now() && Date.now() - ko < 3 * 3_600_000)) setTick((t) => t + 1);
-    }, 60_000);
-    return () => window.clearInterval(id);
-  }, [data]);
-
-  const timeline = useMemo(() => (data ? buildTimeline(data) : null), [data]);
-  const slotMap = useMemo(() => (data ? slots(data) : {}), [data]);
-
-  // Open on the moment that decided it (a red card), else full time.
-  useEffect(() => {
-    if (!timeline) return;
-    const red = timeline.events.find((e) => e.kind === "second_yellow" || e.kind === "red");
-    setCursor(red ? red.idx : timeline.end - 1);
-  }, [timeline]);
-
-  useEffect(() => {
-    if (data) document.title = `${data.home.name} ${data.score ? `${data.score[0]}–${data.score[1]}` : "v"} ${data.away.name} · AeroFPL`;
-  }, [data]);
+  const { data, error, timeline, slotMap, cursor, setCursor } = useMatch(matchId);
 
   if (error) {
     return (
@@ -69,9 +42,8 @@ export function MatchPage() {
   const live = data.status === "live" && data.live ? data.live : null;
   const played = finished || live != null;
   const state = stateAt(data, timeline, slotMap, cursor);
-  const goalsOf = (team: string) => timeline.events.filter((e) => e.kind === "goal" && e.team === team);
-  const redsOf = (team: string) => timeline.events.filter((e) => (e.kind === "red" || e.kind === "second_yellow") && e.team === team);
-  const lastName = (n: string) => { const p = n.replace(/\s*\(own goal\)$/, "").split(" "); return p.length > 1 ? p.slice(1).join(" ") : p[0]; };
+  const goalsOf = (team: string) => teamGoals(timeline, team);
+  const redsOf = (team: string) => teamReds(timeline, team);
   const scorerList = (team: string) => (
     <ul>
       {goalsOf(team).map((g, k) => <li key={`g${k}`}><EventIcon kind="goal" size={13} />{lastName(g.player)} {g.minute}′{g.detail === "Penalty" ? " (pen)" : g.detail === "Own" ? " (og)" : ""}</li>)}
