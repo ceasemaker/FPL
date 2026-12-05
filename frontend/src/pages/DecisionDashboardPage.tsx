@@ -2,6 +2,7 @@ import { track } from "@amplitude/unified";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SquadOptimizer } from "./OptimizeTeamPage";
+import { holdSentence, managersSentence, trendCaption } from "../components/decisionLab/replaySummary";
 import "./DecisionDashboardPage.css";
 import "./OptimizeTeamPage.css";
 
@@ -826,37 +827,50 @@ export function DecisionDashboardPage() {
       {replay && (
         <section className="decision-panel replay-panel">
           <div className="panel-heading">
-            <div><span className="decision-label">Team-path replay</span><h2>Did transfers add value versus holding?</h2></div>
+            <div><span className="decision-label">Team-path replay</span><h2>Did the model's transfers help?</h2></div>
             <p>{replay.season} · decisions from GW{replay.start_gameweek + 1}</p>
           </div>
+          <p className="replay-summary">
+            {holdSentence(replay)} {managersSentence(replay)}
+          </p>
           <div className="replay-scorecard">
             <article>
-              <span>Median transfer value</span>
+              <span>Against keeping the squad</span>
               <strong className={(replay.transfer_value_results?.median_delta ?? 0) >= 0 ? "positive" : "negative"}>
                 {formatSigned(replay.transfer_value_results?.median_delta, 1)} pts
               </strong>
-              <small>model path minus holding the same starting squad</small>
+              <small>median, model's transfers minus no transfers</small>
             </article>
-            <article><span>Transfers added value</span><strong>{replay.transfer_value_results?.paths_transfers_added_value ?? 0}/{replay.manager_count}</strong><small>paired internal squad paths</small></article>
-            <article><span>Best path</span><strong className="positive">{formatSigned(replay.transfer_value_results?.best_delta, 0)}</strong><small>points versus holding</small></article>
-            <article><span>Worst path</span><strong className="negative">{formatSigned(replay.transfer_value_results?.worst_delta, 0)}</strong><small>points versus holding</small></article>
+            <article><span>Transfers helped</span><strong>{replay.transfer_value_results?.paths_transfers_added_value ?? 0}/{replay.manager_count}</strong><small>teams better off than keeping the squad</small></article>
+            <article>
+              <span>Against the real managers</span>
+              <strong className={replay.results.median_delta >= 0 ? "positive" : "negative"}>
+                {formatSigned(replay.results.median_delta, 1)} pts
+              </strong>
+              <small>median, model's season minus the manager's own</small>
+            </article>
+            <article><span>Real managers beaten</span><strong className={replay.results.teams_model_beat > 0 ? undefined : "negative"}>{replay.results.teams_model_beat}/{replay.manager_count}</strong><small>teams where the model scored more</small></article>
           </div>
           {replays.length > 1 && (
             <div className="replay-runs">
               {replays.map((run) => (
                 <article key={run.start_gameweek}>
-                  <div><span>Start after GW{run.start_gameweek}</span><small>{run.manager_count} squad paths</small></div>
-                  <strong className={(run.transfer_value_results?.median_delta ?? 0) >= 0 ? "positive" : "negative"}>
-                    {formatSigned(run.transfer_value_results?.median_delta, 1)} median
-                  </strong>
-                  <small>
-                    {run.transfer_value_results?.paths_transfers_added_value ?? 0}/{run.manager_count} paths above hold
-                  </small>
+                  <div><span>Start after GW{run.start_gameweek}</span><small>{run.manager_count} teams</small></div>
+                  <div className="replay-run-figures">
+                    <strong className={(run.transfer_value_results?.median_delta ?? 0) >= 0 ? "positive" : "negative"}>
+                      {formatSigned(run.transfer_value_results?.median_delta, 1)} vs keeping
+                    </strong>
+                    <strong className={run.results.median_delta >= 0 ? "positive" : "negative"}>
+                      {formatSigned(run.results.median_delta, 1)} vs managers
+                    </strong>
+                    <small>beat {run.results.teams_model_beat}/{run.manager_count} managers</small>
+                  </div>
                 </article>
               ))}
             </div>
           )}
-          <div className="replay-trend" aria-label="Average cumulative model advantage by gameweek">
+          {trendCaption(replay) && <p className="replay-trend-caption">{trendCaption(replay)}</p>}
+          <div className="replay-trend" role="img" aria-label={trendCaption(replay) ?? "The model's running total minus the real managers', by gameweek"}>
             {replay.weekly_mean.map((week) => {
               const scale = Math.min(100, Math.abs(week.cumulative_delta) / 4);
               return (
@@ -868,7 +882,7 @@ export function DecisionDashboardPage() {
             })}
           </div>
           <p className="evidence-note">
-            This is a paired internal hold benchmark, not a representative-manager experiment. Both paths begin with the same squad and use normal XI, autosubs and one captain. The starting cohort was selected ex post from eventual top-100 finishers, and historical prices are reconstructed.
+            The {replay.manager_count} starting squads belong to managers who went on to finish in the top 100, picked with hindsight, so beating them is a very high bar. Every path starts from the same squad and uses the same lineup, autosub and captain rules. Historical prices are reconstructed.
           </p>
         </section>
       )}
