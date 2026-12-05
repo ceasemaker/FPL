@@ -294,8 +294,8 @@
 /* Bands 1 (kindest) to 5 (hardest), lightest to darkest. 0: not rated. */
 [data-edition="pink"] .pmx-t0,
 [data-edition="pink"] .pmx-t1 { background: transparent; }
-[data-edition="pink"] .pmx-t2 { background: var(--tone-20); }
-[data-edition="pink"] .pmx-t3 { background: var(--tone-40); }
+[data-edition="pink"] .pmx-t2 { background: var(--tone-40); }
+[data-edition="pink"] .pmx-t3 { background: var(--tone-60); }
 [data-edition="pink"] .pmx-t4 { background: var(--tone-80); }
 [data-edition="pink"] .pmx-t5 { background: var(--tone-solid); }
 [data-edition="pink"] .pmx-t0 { border-style: dashed; }
