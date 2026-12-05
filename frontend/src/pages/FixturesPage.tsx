@@ -82,7 +82,6 @@ export function FixturesPage() {
     setParams(next, { replace: true });
   };
 
-  useEffect(() => { document.title = "Fixture planner · AeroFPL"; }, []);
   useEffect(() => {
     const controller = new AbortController();
     setError(null);

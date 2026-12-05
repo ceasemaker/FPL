@@ -33,7 +33,6 @@ export function RateTeamPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => { document.title = "Rate my team · AeroFPL"; }, []);
   useEffect(() => {
     if (!id) return;
     let alive = true;

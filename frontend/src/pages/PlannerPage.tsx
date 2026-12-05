@@ -70,7 +70,6 @@ export function PlannerPage() {
   const [showLines, setShowLines] = useState(safeGet(LINES_KEY) !== "off");
   const prices = usePriceChanges();
 
-  useEffect(() => { document.title = "Transfer planner · AeroFPL"; }, []);
   // On narrow screens the replacement list sits below the squad: bring it into view.
   useEffect(() => {
     if (selling != null && window.innerWidth <= 1200) document.querySelector(".pl-pick")?.scrollIntoView({ block: "start" });
