@@ -282,6 +282,23 @@
 [data-edition="pink"] .ph-values__name span { margin-left: 5px; font: 600 13px var(--table); color: var(--ink-soft); }
 [data-edition="pink"] .ph-values__figs { font: 600 14px var(--table); white-space: nowrap; }
 
+/* ---- Live gameweek: the deadline answers step down under today's matches.
+ * Same blocks, same order; small heads and one notch less type. */
+[data-edition="pink"] .ph-stepped__label {
+  padding-top: 22px;
+  font: 800 16px/1.3 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+[data-edition="pink"] .ph-cols--stepped { padding-top: 10px; }
+[data-edition="pink"] .ph-cols--stepped .ph-stop__list li { padding: 10px 0; }
+[data-edition="pink"] .ph-cols--stepped .ph-chance { font-size: 22px; }
+[data-edition="pink"] .ph-cols--stepped .ph-who { font-size: 17px; }
+@media (min-width: 761px) {
+  [data-edition="pink"] .ph-cols--stepped .ph-owned { font-size: 20px; }
+}
+[data-edition="pink"] .ph-cols--stepped .ph-model__pick { font-size: 38px; }
+
 /* Touch targets: list links get a 44px hit area without changing the type. */
 [data-edition="pink"] .ph .pink-note a,
 [data-edition="pink"] .ph-who a,

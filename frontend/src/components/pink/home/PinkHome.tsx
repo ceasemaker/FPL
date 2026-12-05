@@ -164,16 +164,19 @@ export function PinkHome() {
         : <DeadlineBanner deadline={deadline} loading={!landing} landing={landing} prices={prices?.meta.lastUpdated ?? null}
             standfirst={standfirst({ deadline, now, flagged, mine, hasSquad: picks.data !== null, fallers: movers.fallers })} />}
 
-      <div className="ph-cols ph-cols--three">
+      {/* While a gameweek is live the deadline answers step down: same order,
+          still fully readable, but with small heads under today's matches. */}
+      {live && nextGw !== null && <p className="ph-stepped__label">For the Gameweek {nextGw} deadline</p>}
+      <div className={`ph-cols ph-cols--three${live ? " ph-cols--stepped" : ""}`}>
         <section className="ph-stop" aria-labelledby="ph-stop-h">
           {/* The six most owned, plus any of yours further down the list. */}
-          <StopPress players={flagged.filter((p, i) => i < 6 || mine.has(p.id))} loading={!players.data && !players.failed} failed={players.failed} mine={mine} />
+          <StopPress players={flagged.filter((p, i) => i < 6 || mine.has(p.id))} loading={!players.data && !players.failed} failed={players.failed} mine={mine} quiet={live} />
         </section>
         <section className="ph-prices" aria-labelledby="ph-price-h">
           <Prices data={prices} risers={movers.risers} fallers={movers.fallers} now={now} />
         </section>
         <section className="ph-captain" aria-labelledby="ph-cap-h">
-          <Captains landing={landing} template={template} />
+          <Captains landing={landing} template={template} quiet={live} />
         </section>
       </div>
 
@@ -311,10 +314,10 @@ function standfirst({ deadline, now, flagged, mine, hasSquad, fallers }: {
 
 // ---------------------------------------------------------------- stop press
 
-function StopPress({ players, loading, failed, mine }: { players: ListedPlayer[]; loading: boolean; failed: boolean; mine: Set<number> }) {
+function StopPress({ players, loading, failed, mine, quiet }: { players: ListedPlayer[]; loading: boolean; failed: boolean; mine: Set<number>; quiet: boolean }) {
   return (
     <>
-      <SectionHead id="ph-stop-h" tag={<ProvTag kind="official" />}>Stop press: flagged players in popular squads</SectionHead>
+      <SectionHead id="ph-stop-h" small={quiet} tag={<ProvTag kind="official" />}>Stop press: flagged players in popular squads</SectionHead>
       {failed && <p className="ph-empty">The flagged players couldn't be loaded.</p>}
       {loading && <p className="ph-empty">Loading the flagged players…</p>}
       {!loading && !failed && players.length === 0 && <p className="ph-empty">No player is flagged injured, doubtful or suspended.</p>}
@@ -403,7 +406,7 @@ function Prices({ data, risers, fallers, now }: { data: ReturnType<typeof usePri
 
 // ---------------------------------------------------------------- captain
 
-function Captains({ landing, template }: { landing: LandingData | null; template: ReturnType<typeof useTop100Template>["data"] }) {
+function Captains({ landing, template, quiet }: { landing: LandingData | null; template: ReturnType<typeof useTop100Template>["data"]; quiet: boolean }) {
   // Same rule as the classic Home: Top 100 captaincy only counts when it is
   // from the latest completed gameweek; otherwise say so and show none.
   const current = landing?.current_gameweek ?? null;
@@ -412,7 +415,7 @@ function Captains({ landing, template }: { landing: LandingData | null; template
   const max = Math.max(1, ...picks.map((c) => c.count));
   return (
     <>
-      <SectionHead id="ph-cap-h">Captain picks</SectionHead>
+      <SectionHead id="ph-cap-h" small={quiet}>Captain picks</SectionHead>
       <h3 className="ph-sub">What the Top 100 are captaining <ProvTag kind="official" /></h3>
       {!template && <p className="ph-empty">Loading the Top 100 captains…</p>}
       {template && !fresh && (
