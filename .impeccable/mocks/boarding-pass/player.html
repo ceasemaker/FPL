@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erling Haaland · AeroFPL · Boarding Pass mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="../_data/data.js"></script>
+</head>
+<body>
+
+<header class="wallet-head">
+  <div class="in">
+    <a class="brand" href="home.html" aria-label="AeroFPL home">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="5" width="24" height="16" rx="3" fill="#fcfdfe"/><circle cx="17" cy="5" r="2.4" fill="#14213d"/><circle cx="17" cy="21" r="2.4" fill="#14213d"/><path d="M17 8.5v9" stroke="#14213d" stroke-width="1.6" stroke-dasharray="1.6 1.6"/><rect x="4.5" y="10" width="8.5" height="2.2" rx="1" fill="#c8102e"/><rect x="4.5" y="14" width="6" height="2.2" rx="1" fill="#463a8a"/></svg>
+      AeroFPL
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="home.html">Home</a>
+      <a href="#">Matches</a>
+      <a href="player.html" aria-current="page">Players</a>
+      <a href="#">Stats Explorer</a>
+      <a href="#">Teams</a>
+      <a href="#">My team</a>
+      <a href="#">Labs</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wallet">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="#">Players</a> / <span>Haaland</span></nav>
+
+  <!-- The player ticket -->
+  <section class="coupon ticket" aria-labelledby="p-name">
+    <div class="band"><span>Player ticket · 2026/27</span><b id="through">Through GW14</b></div>
+    <div class="ticket-main">
+      <img id="p-img" src="" alt="">
+      <div class="who">
+        <h1 id="p-name"></h1>
+        <dl class="fields" id="p-fields"></dl>
+      </div>
+    </div>
+    <div class="perf-v" aria-hidden="true"></div>
+    <aside class="ticket-stub" aria-label="Next fixture">
+      <p class="next" id="next-leg"></p>
+      <div class="actions">
+        <a class="btn" href="#">Add to my plan</a>
+        <a class="btn ghost" href="#">Compare</a>
+      </div>
+      <span class="prov"><span class="src">Official FPL</span></span>
+    </aside>
+  </section>
+
+  <p class="summary" id="summary"></p>
+
+  <!-- FPL this gameweek -->
+  <div class="sec-head"><h2>In FPL this gameweek</h2><span class="prov"><span class="src">Official FPL</span><span class="src est">FPL estimate</span></span></div>
+  <section class="coupon gw-coupon" aria-label="In FPL this gameweek">
+    <dl class="coupon-body" id="gw-stats"></dl>
+  </section>
+
+  <!-- What's next: a five-leg route -->
+  <div class="sec-head"><h2>What's next</h2><p>FPL difficulty, 1 easiest to 5 hardest</p></div>
+  <section class="coupon route-big" aria-label="Next five fixtures">
+    <div class="coupon-body">
+      <div class="legs" id="route"></div>
+    </div>
+  </section>
+
+  <div class="row two wide">
+    <!-- How he compares -->
+    <section class="coupon" aria-labelledby="cmp-title">
+      <div class="band"><span id="cmp-title">How he compares</span><b>Per 90 · of 22 forwards</b></div>
+      <div class="coupon-body">
+        <ol class="cmp" id="cmp"></ol>
+        <p class="cmp-note">Bar length is his percentile among Premier League forwards with at least 600 minutes. <span class="src">PL only</span></p>
+      </div>
+    </section>
+
+    <!-- Competitions -->
+    <section class="coupon" aria-labelledby="comp-title">
+      <div class="band"><span id="comp-title">His season by competition</span><b>2026/27</b></div>
+      <div class="coupon-body">
+        <table class="tbl">
+          <thead><tr><th scope="col">Competition</th><th scope="col">Apps</th><th scope="col">Goals</th><th scope="col">Assists</th><th scope="col">xG</th></tr></thead>
+          <tbody id="comps"></tbody>
+        </table>
+        <p class="cmp-note">Expected goals are only available for the Premier League, so the Champions League row says so rather than showing 0.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Every game -->
+  <div class="sec-head"><h2>Last five games</h2><span class="prov"><span class="src">Official FPL</span><span class="src">xG: PL only</span></span></div>
+  <section class="coupon" aria-label="Last five games">
+    <div class="coupon-body">
+      <table class="tbl">
+        <thead><tr><th scope="col">GW</th><th scope="col"><span class="l">Opponent</span><abbr class="s" title="Opponent">Opp</abbr></th><th scope="col">Result</th><th scope="col" class="hide-s">Mins</th><th scope="col"><span class="l">Goals</span><abbr class="s" title="Goals">G</abbr></th><th scope="col"><span class="l">Assists</span><abbr class="s" title="Assists">A</abbr></th><th scope="col" class="hide-s">xG</th><th scope="col"><span class="l">Points</span><abbr class="s" title="Points">Pts</abbr></th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="legend">
+    <span class="src">Official FPL</span>
+    <span class="src">PL only</span>
+    <span class="src est">FPL estimate</span>
+    <span class="stamp grey flat">Out of date</span>
+    <p class="note">Labels say where each number comes from. Estimates sit in dashed boxes; stale numbers are stamped, never hidden. Illustrative data for this design mock.</p>
+  </div>
+</main>
+
+<script>
+const P = window.AERO.player;
+const $ = (id) => document.getElementById(id);
+const pos = { FWD: "Forward", MID: "Midfielder", DEF: "Defender", GKP: "Goalkeeper" };
+const ord = (n) => n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
+
+$("p-img").src = P.image_url;
+$("p-name").innerHTML = `<span>${P.first_name}</span>${P.second_name}`;
+$("p-fields").innerHTML = `
+  <div class="field"><dt>Club</dt><dd>${P.team}</dd></div>
+  <div class="field"><dt>Class</dt><dd>${pos[P.pos]}</dd></div>
+  <div class="field"><dt>Fare</dt><dd class="fig">£${P.now_cost.toFixed(1)}m</dd></div>
+  <div class="field"><dt>Owned by</dt><dd class="fig">${P.selected_by_percent}%</dd></div>
+  <div class="field"><dt>Status</dt><dd><span class="stamp flat">${P.status === "a" ? "Available" : "Flagged"}</span></dd></div>`;
+
+const [nOpp, nHa, nDiff, nGw] = P.next[0];
+$("next-leg").innerHTML = `Next leg, Gameweek ${nGw}<b>${nOpp} ${nHa === "H" ? "at home" : "away"}</b>Difficulty ${nDiff} of 5`;
+$("summary").textContent = P.summary;
+
+const ticks = (pct) => `<span class="ticks" aria-hidden="true">${Array.from({ length: 20 }, (_, k) => `<i class="${k < Math.round(pct / 5) ? "on" : ""}"></i>`).join("")}</span>`;
+$("gw-stats").innerHTML = `
+  <div class="stat"><dt>Form</dt><dd class="fig">${P.form.toFixed(1)}</dd></div>
+  <div class="stat"><dt>Points</dt><dd class="fig">${P.total_points}</dd></div>
+  <div class="stat"><dt>Starts</dt><dd class="fig">${P.starts}</dd></div>
+  <div class="stat"><dt>Minutes</dt><dd class="fig">${P.minutes.toLocaleString("en-GB")}</dd></div>
+  <div class="stat price"><dt>Price tonight</dt><dd>
+    <span style="display:flex;justify-content:space-between;align-items:center;gap:10px">${P.price_progress}% of the way to a rise <span class="stamp dashed">Estimate</span></span>
+    ${ticks(P.price_progress)}
+  </dd></div>`;
+
+$("route").innerHTML = P.next.map(([opp, ha, d, gw]) => `
+  <div class="leg"><span class="stop d${d}" aria-label="difficulty ${d}">${d}</span>
+    <span class="opp">${opp}</span><span class="ha">${ha === "H" ? "Home" : "Away"}</span><span class="gwn">GW${gw}</span></div>`).join("");
+
+$("cmp").innerHTML = P.compares.map((c) => `
+  <li><span class="lbl">${c.label}</span>
+    <span class="track" aria-hidden="true"><span class="fill${c.pct >= 90 ? " top" : c.pct < 20 ? " low" : ""}" style="width:${c.pct}%"></span></span>
+    <span class="v">${c.per90.toFixed(2)}</span>
+    <span class="r">${ord(c.rank)} of ${c.of}</span></li>`).join("");
+
+$("comps").innerHTML = P.competitions.map((c) => `
+  <tr><td>${c.comp}</td><td>${c.apps}</td><td class="fig">${c.goals}</td><td>${c.assists}</td>
+  <td>${c.xg === null ? '<span class="none">no xG</span>' : c.xg.toFixed(1)}</td></tr>`).join("");
+
+$("log").innerHTML = P.gameLog.slice().reverse().map((g) => `
+  <tr><td>${g.gw}</td><td>${g.opp} (${g.ha})</td><td class="${g.result[0] === "W" ? "w" : ""}">${g.result}</td>
+  <td class="hide-s">${g.min}</td><td>${g.g}</td><td>${g.a}</td><td class="hide-s">${g.xg.toFixed(2)}</td><td class="pts">${g.pts}</td></tr>`).join("");
+</script>
+</body>
+</html>

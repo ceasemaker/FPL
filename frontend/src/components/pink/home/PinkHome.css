@@ -1,0 +1,363 @@
+/* The Pink: Home. Values follow .impeccable/mocks/the-pink/style.css (Front
+ * page lead, Columns, Stop press, Estimate box, Captain, Quieter lower half).
+ * Scoped to [data-edition="pink"]; the shared pieces live in styles/pink. */
+
+[data-edition="pink"] .ph { color: var(--ink); }
+[data-edition="pink"] .ph p,
+[data-edition="pink"] .ph h1,
+[data-edition="pink"] .ph h2,
+[data-edition="pink"] .ph h3,
+[data-edition="pink"] .ph ul,
+[data-edition="pink"] .ph figure { margin: 0; }
+[data-edition="pink"] .ph ul { padding: 0; list-style: none; }
+/* Names in lists are links to the player, set like the plain names in the mock. */
+[data-edition="pink"] .ph-who a,
+[data-edition="pink"] .ph-rank__name a,
+[data-edition="pink"] .ph-values__name a,
+[data-edition="pink"] .ph-model__pick a,
+[data-edition="pink"] .ph-fixtures__match { text-decoration: none; }
+[data-edition="pink"] .ph-who a:hover,
+[data-edition="pink"] .ph-rank__name a:hover,
+[data-edition="pink"] .ph-values__name a:hover,
+[data-edition="pink"] .ph-model__pick a:hover,
+[data-edition="pink"] .ph-fixtures__match:hover { text-decoration: underline; }
+[data-edition="pink"] .ph-empty { padding: 12px 0; font: 500 15px/1.4 var(--text); color: var(--ink-soft); }
+
+/* ---- Lead: the deadline as a sentence, at banner size. */
+[data-edition="pink"] .ph-lead { padding: 26px 0 28px; border-bottom: var(--rule-single); }
+[data-edition="pink"] .ph-lead__h {
+  font: 900 clamp(54px, 9.4vw, 136px)/0.84 var(--banner);
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+[data-edition="pink"] .ph-lead__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px 40px;
+  align-items: end;
+  margin-top: 20px;
+}
+[data-edition="pink"] .ph-standfirst { font: 500 clamp(19px, 1.7vw, 23px)/1.35 var(--text); max-width: 46ch; text-wrap: pretty; }
+[data-edition="pink"] .ph-standfirst strong { font-weight: 800; }
+[data-edition="pink"] .ph-fresh { margin-top: 10px; max-width: 60ch; font: 500 13px/1.4 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .ph-clockline { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: flex-end; }
+[data-edition="pink"] .ph-clock { font: 800 40px/1 var(--banner); letter-spacing: 0.02em; }
+[data-edition="pink"] .ph-clock--quiet { font-size: 28px; text-transform: uppercase; }
+[data-edition="pink"] .ph-clock small {
+  display: block;
+  margin-top: 4px;
+  font: 600 13px/1.3 var(--table);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--ink-soft);
+}
+
+/* Live: today's matches under the banner. */
+[data-edition="pink"] .ph-today__h { font: 800 16px/1.3 var(--table); text-transform: uppercase; letter-spacing: 0.05em; }
+[data-edition="pink"] .ph-today { margin-top: 4px; max-width: 46ch; }
+[data-edition="pink"] .ph-today li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: var(--rule-hair);
+  align-items: baseline;
+}
+[data-edition="pink"] .ph-today__time { font: 600 15px/1.3 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .ph-today__match { font: 800 clamp(19px, 1.7vw, 23px)/1.2 var(--text); }
+[data-edition="pink"] .ph-today__match b { font: 900 1.2em/1 var(--banner); padding: 0 4px; }
+
+/* ---- Columns: a 1px rule between them, 36px either side. */
+[data-edition="pink"] .ph-cols { display: grid; gap: 0 var(--col-gap); padding-top: 22px; }
+[data-edition="pink"] .ph-cols > section { min-width: 0; }
+[data-edition="pink"] .ph-cols--three { grid-template-columns: 5fr 3fr 4fr; }
+[data-edition="pink"] .ph-cols--two { grid-template-columns: 7fr 5fr; }
+[data-edition="pink"] .ph-cols > section + section { border-left: var(--rule-single); padding-left: var(--col-gap); }
+
+/* ---- Stop press. */
+[data-edition="pink"] .ph-stop__list li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: start;
+  padding: 13px 0;
+  border-bottom: var(--rule-hair);
+}
+[data-edition="pink"] .ph-chance {
+  grid-row: span 2;
+  padding: 6px 0 5px;
+  border: 2px solid var(--ink);
+  text-align: center;
+  font: 900 26px/0.9 var(--banner);
+}
+[data-edition="pink"] .ph-chance small {
+  display: block;
+  margin-top: 3px;
+  font: 700 10px/1.2 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+[data-edition="pink"] .ph-chance__none { display: block; font: 700 12px/1.1 var(--table); }
+[data-edition="pink"] .ph-chance.is-out { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .ph-who { font: 800 19px/1.15 var(--text); }
+[data-edition="pink"] .ph-who span { margin-left: 6px; font: 600 13px var(--table); letter-spacing: 0.02em; color: var(--ink-soft); }
+[data-edition="pink"] .ph-mine {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 4px 6px 3px;
+  background: var(--ink);
+  color: var(--pink);
+  font: 700 11px/1 var(--table);
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  vertical-align: 3px;
+}
+[data-edition="pink"] .ph-news { grid-column: 2; font: 400 15px/1.35 var(--text); }
+[data-edition="pink"] .ph-owned { grid-row: span 2; text-align: right; font: 800 22px/1 var(--banner); }
+[data-edition="pink"] .ph-owned small {
+  display: block;
+  font: 600 11px/1.3 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+/* ---- Ranked lists (price risers, Top 100 captains). */
+[data-edition="pink"] .ph-rank li { padding: 10px 0 9px; border-bottom: var(--rule-hair); }
+[data-edition="pink"] .ph-rank__name { margin-bottom: 6px; font: 800 17px/1.2 var(--text); }
+[data-edition="pink"] .ph-rank__name span { margin-left: 5px; font: 600 13px var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .ph-fallers {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--ink);
+  font: 500 15px/1.4 var(--text);
+}
+[data-edition="pink"] .ph-fallers strong { font-weight: 800; }
+
+/* ---- Captain. */
+[data-edition="pink"] .ph-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 2px;
+  font: 800 16px/1.3 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+[data-edition="pink"] .ph-model {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 4px 16px;
+  margin-top: 18px;
+  padding: 14px 16px 16px;
+  border: 2px solid var(--ink);
+}
+[data-edition="pink"] .ph-model__head { display: flex; grid-column: 1 / -1; justify-content: space-between; align-items: center; gap: 8px; }
+[data-edition="pink"] .ph-model__head h3 { font: 800 16px/1.3 var(--table); text-transform: uppercase; letter-spacing: 0.05em; }
+[data-edition="pink"] .ph-model__pick { margin-top: 6px; font: 900 46px/0.9 var(--banner); text-transform: uppercase; }
+[data-edition="pink"] .ph-model__proj { font: 600 15px/1.4 var(--text); }
+[data-edition="pink"] .ph-model__proj strong { font: 900 24px var(--banner); }
+[data-edition="pink"] .ph-model__photo { align-self: start; aspect-ratio: 11 / 14; }
+[data-edition="pink"] .ph-model__none { grid-column: 1 / -1; margin-top: 6px; font: 600 16px/1.4 var(--text); }
+[data-edition="pink"] .ph-model__record {
+  grid-column: 1 / -1;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: var(--rule-hair);
+  font: 400 15px/1.45 var(--text);
+}
+
+/* ---- Top 100 team: the Pink pitch diagram. */
+[data-edition="pink"] .ph-pitch {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  margin-top: 12px;
+  padding: 18px 10px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(var(--ink), var(--ink)) 50% 50% / 100% 1px no-repeat, var(--pink-pale);
+}
+[data-edition="pink"] .ph-pitch::before,
+[data-edition="pink"] .ph-pitch::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 46%;
+  height: 16%;
+  transform: translateX(-50%);
+  border: var(--rule-single);
+  pointer-events: none;
+}
+[data-edition="pink"] .ph-pitch::before { top: -2px; border-top: 0; }
+[data-edition="pink"] .ph-pitch::after { bottom: -2px; border-bottom: 0; }
+[data-edition="pink"] .ph-pitch__line { position: relative; z-index: 1; display: flex; justify-content: space-evenly; gap: 6px; }
+[data-edition="pink"] .ph-man {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 130px;
+  min-height: 44px;
+  text-align: center;
+  text-decoration: none;
+}
+[data-edition="pink"] .ph-man__dot {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 5px;
+  border: 2px solid var(--ink);
+  background: var(--tone-40), var(--pink-pale);
+}
+[data-edition="pink"] .ph-man__dot b {
+  position: absolute;
+  inset: -9px -12px auto auto;
+  padding: 3px 4px;
+  background: var(--ink);
+  color: var(--pink);
+  font: 800 11px/1 var(--table);
+}
+[data-edition="pink"] .ph-man__n {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 3px;
+  overflow: hidden;
+  background: var(--pink-pale);
+  font: 800 15px/1.15 var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-edition="pink"] .ph-man:hover .ph-man__n { text-decoration: underline; }
+[data-edition="pink"] .ph-man__o {
+  margin-top: 2px;
+  padding: 0 3px;
+  background: var(--pink-pale);
+  font: 600 12px/1.2 var(--table);
+  color: var(--ink-soft);
+}
+
+/* ---- Coming up. */
+[data-edition="pink"] .ph-fixtures li {
+  display: grid;
+  grid-template-columns: 92px 52px minmax(0, 1fr) 44px;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: var(--rule-hair);
+  align-items: baseline;
+  font: 500 15px/1.3 var(--table);
+}
+[data-edition="pink"] .ph-fixtures__day { font-weight: 700; }
+[data-edition="pink"] .ph-fixtures__time { color: var(--ink-soft); }
+[data-edition="pink"] .ph-fixtures__match { font-weight: 700; }
+[data-edition="pink"] .ph-fixtures__comp { text-align: right; font: 700 11px/1 var(--table); letter-spacing: 0.08em; }
+
+/* ---- Fixture runs: opponent, a halftone strip and the number printed. */
+[data-edition="pink"] .ph-runs { margin-top: 4px; }
+[data-edition="pink"] .ph-runs th:not(:first-child) { text-align: center; }
+[data-edition="pink"] .ph-runs td { padding: 8px 4px 6px; text-align: center; vertical-align: top; }
+[data-edition="pink"] .ph-runs__game { display: block; }
+[data-edition="pink"] .ph-runs__game + .ph-runs__game { margin-top: 6px; padding-top: 6px; border-top: var(--rule-hair); }
+[data-edition="pink"] .ph-runs__opp { display: block; font-weight: 700; }
+[data-edition="pink"] .ph-runs__fdr { display: block; height: 7px; margin: 5px 6px 0; border: var(--rule-single); }
+[data-edition="pink"] .ph-runs__d { font: 600 11px var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .ph-runs .pink-missing { font-size: 12px; }
+[data-edition="pink"] .ph-key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font: 600 12px var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .ph-key span { display: inline-flex; align-items: center; gap: 6px; }
+[data-edition="pink"] .ph-key i { display: inline-block; width: 22px; height: 7px; border: var(--rule-single); }
+
+/* ---- In form for the price. */
+[data-edition="pink"] .ph-values li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: var(--rule-hair);
+  align-items: baseline;
+}
+[data-edition="pink"] .ph-values__name { font: 800 17px/1.2 var(--text); }
+[data-edition="pink"] .ph-values__name span { margin-left: 5px; font: 600 13px var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .ph-values__figs { font: 600 14px var(--table); white-space: nowrap; }
+
+/* ---- Live gameweek: the deadline answers step down under today's matches.
+ * Same blocks, same order; small heads and one notch less type. */
+[data-edition="pink"] .ph-stepped__label {
+  padding-top: 22px;
+  font: 800 16px/1.3 var(--table);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+[data-edition="pink"] .ph-cols--stepped { padding-top: 10px; }
+[data-edition="pink"] .ph-cols--stepped .ph-stop__list li { padding: 10px 0; }
+[data-edition="pink"] .ph-cols--stepped .ph-chance { font-size: 22px; }
+[data-edition="pink"] .ph-cols--stepped .ph-who { font-size: 17px; }
+@media (min-width: 761px) {
+  [data-edition="pink"] .ph-cols--stepped .ph-owned { font-size: 20px; }
+}
+[data-edition="pink"] .ph-cols--stepped .ph-model__pick { font-size: 38px; }
+
+/* Touch targets: list links get a 44px hit area without changing the type. */
+[data-edition="pink"] .ph .pink-note a,
+[data-edition="pink"] .ph-who a,
+[data-edition="pink"] .ph-rank__name a,
+[data-edition="pink"] .ph-values__name a,
+[data-edition="pink"] .ph-fixtures__match,
+[data-edition="pink"] .ph-model__record a { display: inline-block; padding: 13px 0; margin: -13px 0; }
+
+/* ---- Tablet: the captain block drops below, full width, under a double rule. */
+@media (max-width: 1080px) {
+  [data-edition="pink"] .ph-cols--three { grid-template-columns: 1fr 1fr; }
+  [data-edition="pink"] .ph-cols--three > .ph-captain {
+    grid-column: 1 / -1;
+    margin-top: 28px;
+    padding-top: 22px;
+    padding-left: 0;
+    border-left: 0;
+    border-top: var(--rule-double);
+  }
+}
+
+/* ---- Phone: one column, banner first, tables scroll sideways. */
+@media (max-width: 760px) {
+  [data-edition="pink"] .ph-lead { padding: 18px 0 22px; }
+  [data-edition="pink"] .ph-lead__h { font-size: 64px; line-height: 0.86; }
+  [data-edition="pink"] .ph-lead__foot { grid-template-columns: 1fr; gap: 16px; }
+  [data-edition="pink"] .ph-clockline { justify-content: space-between; }
+  [data-edition="pink"] .ph-clockline .pink-btn { flex: 1; }
+  [data-edition="pink"] .ph-standfirst { font-size: 18px; }
+  [data-edition="pink"] .ph-today__match { font-size: 18px; }
+  [data-edition="pink"] .ph-cols--three,
+  [data-edition="pink"] .ph-cols--two { grid-template-columns: 1fr; }
+  [data-edition="pink"] .ph-cols > section + section,
+  [data-edition="pink"] .ph-cols--three > .ph-captain {
+    margin-top: 28px;
+    padding-top: 22px;
+    padding-left: 0;
+    border-left: 0;
+    border-top: var(--rule-double);
+  }
+  [data-edition="pink"] .ph-stop__list li { grid-template-columns: 56px minmax(0, 1fr); }
+  [data-edition="pink"] .ph-stop__list .ph-chance { grid-row: span 3; }
+  [data-edition="pink"] .ph-chance small { font-size: 9px; letter-spacing: 0.02em; }
+  [data-edition="pink"] .ph-owned { grid-row: auto; grid-column: 2; text-align: left; font: 600 14px/1.3 var(--table); }
+  [data-edition="pink"] .ph-owned small {
+    display: inline;
+    margin-left: 0.3em;
+    font: 600 14px/1.3 var(--table);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  [data-edition="pink"] .ph-model { grid-template-columns: minmax(0, 1fr) 80px; }
+  [data-edition="pink"] .ph-model__pick { font-size: 40px; }
+  [data-edition="pink"] .ph-fixtures li { grid-template-columns: 80px 44px minmax(0, 1fr) 40px; font-size: 14px; }
+  [data-edition="pink"] .ph-man__n { font-size: 13px; }
+  [data-edition="pink"] .ph-man__o { font-size: 11px; }
+  [data-edition="pink"] .ph-man__dot { width: 24px; height: 24px; }
+  [data-edition="pink"] .ph-pitch { gap: 14px; padding: 14px 4px; }
+  [data-edition="pink"] .ph-runs { min-width: 480px; }
+  [data-edition="pink"] .ph-values li { flex-direction: column; gap: 2px; }
+  [data-edition="pink"] .ph-values__figs { white-space: normal; }
+}

@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroFPL · Home · Boarding Pass mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="../_data/data.js"></script>
+</head>
+<body>
+
+<header class="wallet-head">
+  <div class="in">
+    <a class="brand" href="home.html" aria-label="AeroFPL home">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="5" width="24" height="16" rx="3" fill="#fcfdfe"/><circle cx="17" cy="5" r="2.4" fill="#14213d"/><circle cx="17" cy="21" r="2.4" fill="#14213d"/><path d="M17 8.5v9" stroke="#14213d" stroke-width="1.6" stroke-dasharray="1.6 1.6"/><rect x="4.5" y="10" width="8.5" height="2.2" rx="1" fill="#c8102e"/><rect x="4.5" y="14" width="6" height="2.2" rx="1" fill="#463a8a"/></svg>
+      AeroFPL
+    </a>
+    <nav class="tabs" aria-label="Main">
+      <a href="home.html" aria-current="page">Home</a>
+      <a href="#">Matches</a>
+      <a href="player.html">Players</a>
+      <a href="#">Stats Explorer</a>
+      <a href="#">Teams</a>
+      <a href="#">My team</a>
+      <a href="#">Labs</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wallet">
+
+  <!-- The open gameweek coupon -->
+  <section class="coupon hero" id="hero" aria-labelledby="gw-title">
+    <div class="band"><span>Gameweek coupon</span><b id="band-gw">GW15 · open</b></div>
+    <div class="hero-main">
+      <h1 id="gw-title">Gameweek 15 deadline</h1>
+      <div class="count-wrap">
+        <p class="count-label">Gate closes in</p>
+        <p class="count" id="count" aria-live="off"><span id="cm">58</span><span class="unit">min</span> <span class="sec" id="cs">00</span><span class="unit">s</span></p>
+      </div>
+      <dl class="fields">
+        <div class="field"><dt>Deadline</dt><dd id="dl-time">Wed 9 Dec, 18:30</dd></div>
+        <div class="field"><dt>Results through</dt><dd>Gameweek <span id="done-gw">14</span></dd></div>
+        <div class="field"><dt>FPL data updated</dt><dd id="upd">17:05 today</dd></div>
+      </dl>
+      <div class="hero-actions">
+        <a class="btn" href="#">Check my team <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <span class="prov"><span class="src">Official FPL</span></span>
+      </div>
+      <p class="fresh" id="fresh">Prices, news and ownership from the official FPL snapshot at 17:05. Nothing below is older than Gameweek 14.</p>
+    </div>
+    <div class="perf-v" aria-hidden="true"></div>
+    <aside class="hero-stub" aria-labelledby="stub-title">
+      <h2 id="stub-title">Before the gate closes</h2>
+      <ul class="stub-list" id="stub-list"></ul>
+    </aside>
+  </section>
+
+  <!-- Flagged players -->
+  <section aria-labelledby="flag-title">
+    <div class="sec-head">
+      <h2 id="flag-title">Flagged players in popular squads</h2>
+      <p>Most-owned first · news from <span class="src">Official FPL</span></p>
+    </div>
+    <ol class="tags" id="tags"></ol>
+  </section>
+
+  <div class="row two">
+    <!-- Price changes -->
+    <section class="coupon" aria-labelledby="price-title">
+      <div class="band"><span>Price changes tonight</span><b>Estimate</b></div>
+      <div class="coupon-body">
+        <div class="coupon-title">
+          <h2 id="price-title">Likely price risers</h2>
+          <span class="stamp dashed">Estimate</span>
+        </div>
+        <ol class="list-rows" id="risers"></ol>
+        <p class="fallers" id="fallers"></p>
+        <p class="cmp-note">How far each player is towards a 0.1m change, from tonight's net transfers. FPL doesn't publish its rule, so this is our estimate.</p>
+      </div>
+    </section>
+
+    <!-- Captain picks -->
+    <section class="coupon captain" aria-labelledby="cap-title">
+      <div class="band"><span id="cap-title">Captain picks for Gameweek 15</span><b>Two views</b></div>
+      <div class="cap-col">
+        <h3>What the Top 100 are captaining</h3>
+        <div class="bars" id="cap-bars"></div>
+        <span class="prov"><span class="src">Official FPL · Top 100 squads</span></span>
+      </div>
+      <div class="perf-v" aria-hidden="true"></div>
+      <div class="cap-col" id="model"></div>
+    </section>
+  </div>
+
+  <!-- Quieter: the rest of the gameweek -->
+  <div class="quiet-head">
+    <h2>Also this gameweek</h2>
+    <p>Less urgent, still useful</p>
+  </div>
+
+  <div class="row quiet">
+    <section class="coupon" aria-labelledby="up-title">
+      <div class="band"><span id="up-title">Coming up</span><b>All competitions</b></div>
+      <div class="coupon-body">
+        <table class="timetable">
+          <thead><tr><th scope="col">Day</th><th scope="col">Kick-off</th><th scope="col">Match</th><th scope="col">Comp</th></tr></thead>
+          <tbody id="upcoming"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="coupon" aria-labelledby="run-title">
+      <div class="band"><span id="run-title">Best fixture runs</span><b>Next five gameweeks</b></div>
+      <div class="coupon-body">
+        <div class="routes" id="routes"></div>
+        <div class="key"><span><i></i>2 easier</span><span><i class="d3"></i>3 middling</span><span><i class="d4"></i>4 harder</span><span>Capitals at home, lower case away · FPL difficulty</span></div>
+      </div>
+    </section>
+
+    <section class="coupon" aria-labelledby="seat-title">
+      <div class="band"><span id="seat-title">Top 100 team</span><b>Most owned by the Top 100</b></div>
+      <div class="coupon-body">
+        <div class="seatmap" id="seatmap" role="img" aria-label="Top 100 team on a pitch"></div>
+        <p class="seat-note" style="margin-top:10px">Each seat shows the share of the Top 100 managers who own that player. C marks their captain.</p>
+      </div>
+    </section>
+
+    <section class="coupon" aria-labelledby="val-title">
+      <div class="band"><span id="val-title">In form for their price</span><b>Official FPL</b></div>
+      <div class="coupon-body">
+        <ol class="list-rows" id="value"></ol>
+      </div>
+    </section>
+  </div>
+
+  <section aria-labelledby="used-title">
+    <div class="sec-head"><h2 id="used-title">Earlier gameweeks</h2><p>Used coupons stay in the wallet</p></div>
+    <ol class="used" id="used"></ol>
+  </section>
+
+  <div class="legend">
+    <span class="src">Official FPL</span>
+    <span class="src">PL only</span>
+    <span class="src est">FPL estimate</span>
+    <span class="stamp grey flat">Out of date</span>
+    <p class="note">Labels say where each number comes from. Estimates sit in dashed boxes; stale numbers are stamped, never hidden. Illustrative data for this design mock.</p>
+  </div>
+</main>
+
+<div class="pin" id="pin" aria-hidden="true">
+  <span class="gwk">GW15</span>
+  <span class="t">Gate closes in <b id="pin-t">58:00</b></span>
+  <a class="btn" href="#" tabindex="-1">Check my team</a>
+</div>
+
+<script>
+const D = window.AERO, L = D.landing;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = (n) => "£" + n.toFixed(1) + "m";
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+const fmtDay = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).replace(" at", ",");
+
+/* deadline and countdown: from the mock's "now" to the deadline */
+$("dl-time").textContent = fmtDay(L.deadline.time);
+$("upd").textContent = fmtTime(L.pulse.last_updated) + " today";
+$("done-gw").textContent = L.current_gameweek;
+let remaining = Math.round((new Date(L.deadline.time) - new Date(D.now)) / 1000);
+const tick = () => {
+  const m = Math.max(0, Math.floor(remaining / 60)), s = Math.max(0, remaining % 60);
+  $("cm").textContent = m; $("cs").textContent = String(s).padStart(2, "0");
+  $("pin-t").textContent = m + ":" + String(s).padStart(2, "0");
+  $("count").setAttribute("aria-label", m + " minutes " + s + " seconds");
+  if (remaining > 0) remaining--;
+};
+tick(); setInterval(tick, 1000);
+
+/* stub: the deadline questions answered for your squad */
+const mine = D.flagged.filter((p) => p.mine);
+const fallingMine = D.priceFallers.filter((f) => mine.some((m) => m.web_name === f.web_name));
+const topCap = D.top100Captains[0];
+$("stub-list").innerHTML = `
+  <li><span class="what">${mine.length} flagged in your team</span><span class="stamp red">Check</span>
+    <span class="note">${mine.map((p) => `${esc(p.web_name)} ${p.chance}%`).join(" · ")}</span></li>
+  <li><span class="what">${fallingMine.length} likely to drop in price</span><span class="stamp dashed">Estimate</span>
+    <span class="note">${fallingMine.map((f) => esc(f.web_name)).join(" and ")} could fall 0.1m tonight</span></li>
+  <li><span class="what">Top 100 captain</span><span class="fig">${topCap.count}%</span>
+    <span class="note">${esc(topCap.web_name)} · <a href="#cap-title">See captain picks</a></span></li>`;
+
+/* flagged tags */
+const stampFor = (p) => p.status === "i" ? `<span class="stamp red">Out</span>`
+  : p.status === "s" ? `<span class="stamp red">Suspended</span>`
+  : `<span class="stamp">Doubtful ${p.chance}%</span>`;
+$("tags").innerHTML = D.flagged.map((p, i) => `
+  <li class="tag">
+    <span class="rank" aria-hidden="true">${i + 1}</span>
+    <div class="tag-top">
+      <div><h3>${esc(p.web_name)}</h3><p class="meta">${p.team} · ${p.pos} · ${money(p.now_cost)}</p></div>
+      ${stampFor(p)}
+    </div>
+    <p class="news">${esc(p.news)}</p>
+    <div class="tag-foot">
+      <span>Owned by <span class="fig">${p.selected_by_percent.toFixed(1)}%</span></span>
+      ${p.mine ? `<span class="mine"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 7.2l2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>In your team</span>` : `<span>Added ${fmtDay(p.news_added).split(",")[0]}</span>`}
+    </div>
+  </li>`).join("");
+
+/* price risers as perforated progress */
+const ticks = (pct, down) => `<span class="ticks${down ? " down" : ""}" aria-hidden="true">${Array.from({ length: 20 }, (_, k) => `<i class="${k < Math.round(pct / 5) ? "on" : ""}"></i>`).join("")}</span>`;
+$("risers").innerHTML = D.priceRisers.map((p) => `
+  <li>
+    <span><span class="name">${esc(p.web_name)}</span> <span class="meta">${p.team} · ${p.pos}</span></span>
+    <span class="fig">${money(p.now_cost)} → ${money(p.now_cost + 0.1)}</span>
+    ${ticks(p.progress)}
+    <span class="pct-line"><span>${p.progress}% of the way to a rise</span><span>${(p.net_transfers / 1000).toFixed(0)}k net in</span></span>
+  </li>`).join("");
+$("fallers").innerHTML = `<b>Likely fallers:</b> ${D.priceFallers.map((p) => `${esc(p.web_name)} ${money(p.now_cost)} (${p.progress}%)`).join(", ")}`;
+
+/* captain bars */
+const max = Math.max(...D.top100Captains.map((c) => c.count));
+$("cap-bars").innerHTML = D.top100Captains.map((c) => `
+  <div class="bar"><span class="lbl">${esc(c.web_name)}</span>
+    <span class="track"><span class="fill" style="width:${(c.count / max) * 100}%"></span></span>
+    <span class="n"><b>${c.count}</b> of 100</span></div>`).join("");
+
+/* model pick: live, labelled experimental, with its plain record */
+const cap = L.captain_recommendation, rec = L.captain_record;
+const live = rec.live.rules, mModel = live.find((r) => r.rule === "model"), mOwned = live.find((r) => r.rule === "most_owned");
+const vs = rec.backtest.versus[0];
+const lmax = Math.max(mModel.points, mOwned.points);
+$("model").innerHTML = `
+  <div class="coupon-title"><h3>The model's pick</h3><span class="stamp carbon">Experimental</span></div>
+  <div class="model">
+    <p class="who">${esc(cap.web_name)} <span style="font-size:15px;font-weight:500;color:var(--muted)">${cap.team_short_name}</span></p>
+    <p class="proj"><span class="fig">${cap.predicted_points.toFixed(1)}</span> projected points</p>
+    <span class="prov"><span class="src est">Our model</span></span>
+    <img src="${cap.image_url}" alt="">
+  </div>
+  <div class="record">
+    <p>Its record this season: ${mModel.points.toFixed(1)} points a week against ${mOwned.points.toFixed(1)} for simply captaining the most-owned player, over ${mModel.weeks} weeks.</p>
+    <div class="vs">
+      <div><span>Model pick</span><span class="track"><span class="fill model-fill" style="width:${(mModel.points / lmax) * 100}%"></span></span><b class="fig">${mModel.points.toFixed(1)}</b></div>
+      <div><span>Most-owned player</span><span class="track"><span class="fill" style="width:${(mOwned.points / lmax) * 100}%"></span></span><b class="fig">${mOwned.points.toFixed(1)}</b></div>
+    </div>
+    <p>Over the last ${rec.backtest.seasons.length} seasons it lost to that simple rule by ${Math.abs(vs.difference)} points a week, so treat it as a second opinion.</p>
+  </div>`;
+
+/* coming up */
+$("upcoming").innerHTML = D.comingUp.map((m) => `
+  <tr><td>${m.day}</td><td class="t">${m.time}</td><td>${esc(m.home)} v ${esc(m.away)}</td>
+  <td><span class="comp${m.comp !== "PL" ? " eu" : ""}">${m.comp}</span></td></tr>`).join("");
+
+/* fixture runs as routes */
+const leg = (f) => {
+  const [code, d] = f, home = code === code.toUpperCase();
+  return `<div class="leg"><span class="stop d${d}" aria-label="difficulty ${d}">${d}</span><span class="opp">${code}</span><span class="ha">${home ? "home" : "away"}</span></div>`;
+};
+$("routes").innerHTML = D.fixtureRuns.map((r) => `
+  <div class="route"><span class="team">${r.team}</span><div class="legs">${r.fixtures.map(leg).join("")}</div></div>`).join("");
+
+/* Top 100 team as a seat map */
+const rows = [["FWD", "Forwards"], ["MID", "Midfield"], ["DEF", "Defence"], ["GKP", "Keeper"]];
+$("seatmap").innerHTML = rows.map(([pos, label]) => `
+  <div class="seatrow"><span class="rowlbl">${pos}</span>${D.top100Team.filter((p) => p.pos === pos).map((p) => `
+    <span class="seat${p.captain ? " c" : ""}">${p.captain ? '<span class="cap">C</span>' : ""}${esc(p.web_name)}<small>${p.team} · ${p.own}%</small></span>`).join("")}</div>`).join("");
+
+/* value picks */
+$("value").innerHTML = D.valuePicks.map((p) => `
+  <li><span><span class="name">${esc(p.web_name)}</span> <span class="meta">${p.team} · ${p.pos} · ${money(p.now_cost)}</span></span>
+  <span class="fig">${p.form.toFixed(1)} <span class="meta" style="font-weight:500">form</span></span>
+  <span class="meta" style="grid-column:1/-1">${p.points} points this season</span></li>`).join("");
+
+/* used coupons */
+$("used").innerHTML = [14, 13, 12, 11].map((g) => `
+  <li><span class="gw">GW${g}</span><span class="stamp grey">Used</span><a href="#">Results and your points</a></li>`).join("");
+
+/* the pinned stub appears once the coupon scrolls away */
+const pin = $("pin");
+new IntersectionObserver(([e]) => pin.classList.toggle("show", !e.isIntersecting), { threshold: 0.05 }).observe($("hero"));
+</script>
+</body>
+</html>

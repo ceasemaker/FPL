@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haaland · AeroFPL · The Pink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800;900&family=Sofia+Sans+Semi+Condensed:wght@500;600;700;800&family=Sofia+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="../_data/data.js"></script>
+</head>
+<body data-page="Players">
+<div class="strip" aria-hidden="true"><span>GW15 deadline <b data-count-clock>58:00</b></span><a href="#" tabindex="-1">Check my team</a></div>
+<div class="sheet">
+  <header id="masthead"></header>
+
+  <main>
+    <p class="crumbs"><a href="#">Players</a> / Forwards / Man City</p>
+    <article class="feature" id="feature"></article>
+
+    <div class="cols two">
+      <section aria-labelledby="fpl-h">
+        <h2 class="head" id="fpl-h">In FPL this gameweek <span class="prov solid">Official FPL</span></h2>
+        <dl class="facts" id="facts"></dl>
+        <p class="price-est" id="price-est"></p>
+
+        <h2 class="head small" id="next-h" style="margin-top:34px">What's next</h2>
+        <ol class="next" id="next" aria-labelledby="next-h"></ol>
+        <div class="key" aria-hidden="true"><span>FPL difficulty</span><span><i style="background:var(--tone-20)"></i>2 easy</span><span><i style="background:var(--tone-80)"></i>4 hard</span></div>
+      </section>
+
+      <section aria-labelledby="cmp-h">
+        <h2 class="head" id="cmp-h">How he compares <span class="prov">PL only</span></h2>
+        <ul class="compare" id="compare"></ul>
+        <p class="note">Per 90 minutes, ranked against the 22 forwards with at least 600 Premier League minutes this season.</p>
+      </section>
+    </div>
+
+    <div class="band"></div>
+    <div class="cols two">
+      <section aria-labelledby="games-h">
+        <h2 class="head small" id="games-h">Last five games</h2>
+        <div class="scroll-x"><table class="games" id="games"></table></div>
+        <p class="note">Points are official FPL points. Expected goals (xG) are Premier League only.</p>
+      </section>
+      <section aria-labelledby="comp-h">
+        <h2 class="head small" id="comp-h">His season, competition by competition</h2>
+        <table id="comps"></table>
+        <p class="note">We have no expected goals for the Champions League, so that column is left empty rather than shown as zero.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="colophon">
+    <span>AeroFPL. Official FPL data, plus match stats where labelled.</span>
+    <span>Illustrative data for a design mock, 5 December 2026.</span>
+  </footer>
+</div>
+
+<script src="pink.js"></script>
+<script>
+(function () {
+  const P = window.AERO.player;
+  const $ = (id) => document.getElementById(id);
+  document.querySelector(".strip").classList.add("show");
+
+  $("feature").innerHTML = `
+    <h1>${P.web_name}</h1>
+    <p class="deck"><span>${P.first_name} ${P.second_name}</span><span>${P.team}</span><span>Forward</span><span>£${P.now_cost.toFixed(1)}m</span><span>Owned by ${P.selected_by_percent}%</span><span>Available</span></p>
+    <figure class="photo"><img src="${P.image_url}" alt="${P.first_name} ${P.second_name}"></figure>
+    <p class="standfirst">${P.summary}</p>`;
+
+  $("facts").innerHTML = [
+    ["Form", P.form.toFixed(1), "pts a game"], ["Total points", P.total_points, ""],
+    ["Starts", P.starts, "of 14"], ["Minutes", P.minutes.toLocaleString("en-GB"), ""],
+  ].map(([k, v, s]) => `<div><dt>${k}</dt><dd>${v}${s ? `<small>${s}</small>` : ""}</dd></div>`).join("");
+
+  $("price-est").innerHTML = `<span class="prov est">Our estimate</span> &nbsp;<strong>Likely to rise.</strong> He is ${P.price_progress}% of the way to a price rise from £${P.now_cost.toFixed(1)}m, based on this gameweek's net transfers.
+    <span class="bar est" style="display:block" role="img" aria-label="${P.price_progress}% of the way to a rise"><i style="width:${P.price_progress}%"></i></span>`;
+
+  $("next").innerHTML = P.next.map(([o, ha, d, gw]) => `
+    <li><p class="gw">GW${gw}</p><p class="opp">${o}</p><p class="ha">${ha === "H" ? "Home" : "Away"}</p><span class="fdr" data-d="${d}"></span><p class="d">Difficulty ${d}</p></li>`).join("");
+
+  $("compare").innerHTML = P.compares.map((c) => `
+    <li><p class="lab">${c.label}</p><p class="p90">${c.per90.toFixed(2)}</p><p class="rk">${ord(c.rank)} of ${c.of}</p>
+    <div class="bar${c.pct >= 90 ? " solid" : ""}" role="img" aria-label="Better than ${c.pct}% of forwards"><i style="width:${Math.max(c.pct, 2)}%"></i></div></li>`).join("");
+
+  $("games").innerHTML = `<thead><tr><th scope="col">GW</th><th scope="col" style="text-align:left">Opponent</th><th scope="col">Result</th><th scope="col">Mins</th><th scope="col">Goals</th><th scope="col">Assists</th><th scope="col">xG</th><th scope="col">Points</th></tr></thead>
+    <tbody>${P.gameLog.slice().reverse().map((g) => `<tr><th scope="row">${g.gw}</th><td style="text-align:left">${g.opp} (${g.ha === "H" ? "home" : "away"})</td><td>${g.result}</td><td>${g.min}</td><td>${g.g}</td><td>${g.a}</td><td>${g.xg.toFixed(2)}</td><td><strong>${g.pts}</strong></td></tr>`).join("")}</tbody>`;
+
+  $("comps").innerHTML = `<thead><tr><th scope="col">Competition</th><th scope="col">Apps</th><th scope="col">Goals</th><th scope="col">Assists</th><th scope="col">xG</th></tr></thead>
+    <tbody>${P.competitions.map((c) => `<tr><th scope="row">${c.comp}</th><td>${c.apps}</td><td>${c.goals}</td><td>${c.assists}</td><td>${c.xg === null ? '<em class="none">no xG</em>' : c.xg.toFixed(1)}</td></tr>`).join("")}</tbody>`;
+
+  function ord(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+})();
+</script>
+</body>
+</html>
