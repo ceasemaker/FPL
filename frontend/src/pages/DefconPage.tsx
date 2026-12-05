@@ -28,7 +28,6 @@ export function DefconPage() {
   const [sort, setSort] = useState<Sort>("hitRate");
 
   useEffect(() => {
-    document.title = "DEFCON · AeroFPL";
     fetch("/api/defcon/").then((r) => (r.ok ? r.json() : Promise.reject())).then(setData)
       .catch(() => setError("DEFCON couldn't be loaded. Try again in a minute."));
   }, []);

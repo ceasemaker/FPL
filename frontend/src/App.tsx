@@ -25,9 +25,11 @@ const ModelLabPage = lazy(() => import("./pages/ModelLabPage").then((m) => ({ de
 const DecisionDashboardPage = lazy(() => import("./pages/DecisionDashboardPage").then((m) => ({ default: m.DecisionDashboardPage })));
 
 import { Navigation } from "./components/Navigation";
+import { useRouteTitle } from "./seo";
 
 
 export default function App() {
+  useRouteTitle();
   return (
     <>
       <Navigation />

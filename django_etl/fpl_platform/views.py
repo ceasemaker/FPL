@@ -3,6 +3,8 @@ from django.conf import settings
 from django.http import HttpResponse, HttpResponseNotFound
 from django.views.decorators.cache import never_cache
 
+from fpl_platform.seo import inject
+
 
 @never_cache
 def spa_index(request):
@@ -15,4 +17,6 @@ def spa_index(request):
         )
     # index.html is tiny and changes on every deploy; never let a browser cache it,
     # while the hashed /assets/* files it references are cached by WhiteNoise.
-    return HttpResponse(index.read_bytes(), content_type="text/html")
+    # Each page gets its own title, description and canonical link for search
+    # engines and link previews (fpl_platform.seo).
+    return HttpResponse(inject(index.read_bytes(), request.path), content_type="text/html")

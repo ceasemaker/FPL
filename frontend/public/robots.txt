@@ -22,3 +22,5 @@ Disallow: /
 
 User-agent: *
 Disallow: /admin/
+
+Sitemap: https://aerofpl.net/sitemap.xml
