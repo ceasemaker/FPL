@@ -134,7 +134,7 @@ function DeadlineStrip({ gameweek, time, fallback }: { gameweek: number; time: s
   return (
     <div className={`pink-strip${show ? " is-shown" : ""}`} aria-hidden="true">
       <span>GW{gameweek} deadline <b>{clock(left)}</b></span>
-      <Link to="/planner" tabIndex={-1}>Check my team</Link>
+      <Link to="/my-team" tabIndex={-1}>Check my team</Link>
     </div>
   );
 }
