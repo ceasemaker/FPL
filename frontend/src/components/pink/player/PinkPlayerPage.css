@@ -1,0 +1,222 @@
+/* The Pink: player page. Values follow .impeccable/mocks/the-pink/style.css
+ * (the "Player feature page" block). Scoped to the preview. */
+
+/* The shell is a flex column and the sheet has auto side margins, so give it
+ * the full width or it grows to fit its widest table. */
+[data-edition="pink"] .pk-player { width: 100%; min-width: 0; box-sizing: border-box; color: var(--ink); }
+/* A low-specificity reset (:where), so every class below wins over it. */
+[data-edition="pink"] :where(.pk-player) :where(p, dl, dd, ol, ul, h1, figure) { margin: 0; padding: 0; }
+[data-edition="pink"] :where(.pk-player) :where(ol, ul) { list-style: none; }
+
+[data-edition="pink"] .pk-crumbs { padding-top: 18px; font: 600 13px/1.4 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .pk-crumbs a { color: var(--ink); }
+[data-edition="pink"] .pk-status { padding: 14px 0; font: 500 16px/1.4 var(--text); }
+
+/* ---- The lead: feature-size name beside a halftone photo. */
+[data-edition="pink"] .pk-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  grid-template-areas: "h photo" "deck photo" "sf photo" "act photo";
+  gap: 0 40px;
+  padding: 10px 0 26px;
+  border-bottom: var(--rule-single);
+}
+[data-edition="pink"] .pk-feature h1 {
+  grid-area: h;
+  font: 900 clamp(76px, 13vw, 188px)/0.82 var(--banner);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+[data-edition="pink"] .pk-deck { grid-area: deck; display: flex; flex-wrap: wrap; gap: 6px 0; margin-top: 16px; font: 700 18px/1.3 var(--table); }
+[data-edition="pink"] .pk-deck > span { padding: 0 14px; border-left: var(--rule-single); }
+[data-edition="pink"] .pk-deck > span:first-child { padding-left: 0; border-left: 0; }
+[data-edition="pink"] .pk-standfirst { grid-area: sf; margin-top: 18px; max-width: 62ch; font: 500 clamp(19px, 1.7vw, 23px)/1.35 var(--text); text-wrap: pretty; }
+[data-edition="pink"] .pk-photo { grid-area: photo; align-self: end; aspect-ratio: 11 / 14; border: 2px solid var(--ink); }
+[data-edition="pink"] .pk-actions { grid-area: act; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 22px; }
+[data-edition="pink"] .pk-actions .pink-btn[aria-pressed="true"] { background: var(--pink); color: var(--ink); }
+[data-edition="pink"] .pk-link { display: inline-flex; align-items: center; min-height: 44px; font: 700 16px/1.2 var(--table); }
+
+[data-edition="pink"] .pk-news { margin-top: 14px; padding-bottom: 14px; border-bottom: var(--rule-hair); font: 600 16px/1.45 var(--text); }
+
+/* ---- Bands of columns: 7:5, split by a 1px rule. */
+[data-edition="pink"] .pk-cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 var(--col-gap); padding-top: 22px; }
+[data-edition="pink"] .pk-cols--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-edition="pink"] .pk-cols > section { min-width: 0; }
+[data-edition="pink"] .pk-cols > section + section { border-left: var(--rule-single); padding-left: var(--col-gap); }
+[data-edition="pink"] .pk-block { margin-top: 34px; min-width: 0; }
+[data-edition="pink"] .pink-band + .pk-block { margin-top: 0; padding-top: 22px; }
+
+/* ---- Facts strip: two columns of figures under hairlines. */
+[data-edition="pink"] .pk-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; }
+[data-edition="pink"] .pk-facts > div { padding: 12px 0; border-bottom: var(--rule-hair); min-width: 0; }
+[data-edition="pink"] .pk-facts > div:nth-child(odd) { padding-right: 14px; }
+[data-edition="pink"] .pk-facts > div:nth-child(even) { padding-left: 14px; border-left: var(--rule-hair); }
+[data-edition="pink"] .pk-facts dt { font: 700 12px/1.3 var(--table); text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-soft); }
+[data-edition="pink"] .pk-facts dd { margin-top: 4px; font: 900 38px/1 var(--banner); }
+[data-edition="pink"] .pk-facts dd small { margin-left: 6px; font: 600 14px var(--table); }
+[data-edition="pink"] .pk-facts dd .pink-missing { font: 700 18px/1.2 var(--table); }
+[data-edition="pink"] .pk-facts--four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; }
+[data-edition="pink"] .pk-facts--four > div:nth-child(n) { padding: 12px 14px; border-left: var(--rule-hair); }
+[data-edition="pink"] .pk-facts--four > div:first-child { padding-left: 0; border-left: 0; }
+
+/* ---- Price estimate. */
+[data-edition="pink"] .pk-price { margin-top: 20px; }
+[data-edition="pink"] .pk-price__text { margin: 10px 0 12px; font: 500 16px/1.45 var(--text); }
+[data-edition="pink"] .pk-price__text strong { font-weight: 800; }
+
+/* ---- What's next: a boxed row of fixtures. */
+[data-edition="pink"] .pk-next { display: grid; margin-top: 12px; border: 2px solid var(--ink); }
+[data-edition="pink"] .pk-next li { min-width: 0; }
+[data-edition="pink"] .pk-next li + li { border-left: var(--rule-single); }
+[data-edition="pink"] .pk-next a { display: flex; flex-direction: column; align-items: center; min-height: 44px; padding: 12px 6px 10px; text-align: center; text-decoration: none; }
+[data-edition="pink"] .pk-next a:hover { background: var(--pink-deep); }
+[data-edition="pink"] .pk-next__gw { font: 700 11px/1.2 var(--table); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); }
+[data-edition="pink"] .pk-next__opp { margin: 4px 0; font: 900 30px/1 var(--banner); text-transform: uppercase; }
+[data-edition="pink"] .pk-next__ha { font: 600 13px var(--table); }
+[data-edition="pink"] .pk-fdr { display: block; align-self: stretch; height: 9px; margin: 8px 10% 4px; border: var(--rule-single); }
+[data-edition="pink"] .pk-next__d { font: 600 12px/1.3 var(--table); }
+[data-edition="pink"] .pk-next__date { margin-top: 2px; font: 500 12px/1.3 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .pk-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font: 600 12px var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .pk-key span { display: inline-flex; align-items: center; gap: 6px; }
+[data-edition="pink"] .pk-key i { display: inline-block; width: 22px; height: 7px; border: var(--rule-single); }
+
+/* ---- How he compares: label, the per-90 figure, then the ranked bar. */
+[data-edition="pink"] .pk-compare li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-bottom: var(--rule-hair);
+}
+[data-edition="pink"] .pk-compare__label { font: 700 16px/1.25 var(--text); }
+[data-edition="pink"] .pk-compare__value { font: 800 22px/1 var(--banner); text-align: right; }
+[data-edition="pink"] .pk-compare__value .pink-missing { font: 700 15px/1.2 var(--table); }
+[data-edition="pink"] .pk-compare .pink-ranked,
+[data-edition="pink"] .pk-compare__rank { grid-column: 1 / -1; }
+[data-edition="pink"] .pk-compare .pink-ranked__value,
+[data-edition="pink"] .pk-report__pct .pink-ranked__value { font: 600 13px/1 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .pk-compare .pink-ranked { grid-template-columns: minmax(0, 1fr) 112px; }
+
+/* ---- Game log and competition tables. */
+[data-edition="pink"] .pk-log { min-width: 640px; }
+[data-edition="pink"] .pk-log tbody th { font-weight: 700; white-space: nowrap; }
+[data-edition="pink"] .pk-log tbody th small { display: block; font: 500 12px/1.2 var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .pk-log td { white-space: nowrap; }
+[data-edition="pink"] .pk-log td small { font: 500 12px var(--table); color: var(--ink-soft); }
+[data-edition="pink"] .pk-log__pts strong { font: 800 20px/1 var(--banner); }
+[data-edition="pink"] .pk-unused { color: var(--ink-soft); }
+[data-edition="pink"] .pk-log-scroll:focus-visible { outline-offset: 0; }
+[data-edition="pink"] .pk-comps { min-width: 420px; }
+[data-edition="pink"] .pk-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 15px/1.2 var(--table);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---- Season report section. */
+[data-edition="pink"] .pk-report__tools { display: flex; margin-top: 14px; }
+[data-edition="pink"] .pk-seg {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  background: var(--pink);
+  color: var(--ink);
+  font: 800 15px/1 var(--table);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+[data-edition="pink"] .pk-seg + .pk-seg { border-left: 0; }
+[data-edition="pink"] .pk-seg[aria-pressed="true"] { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .pk-report__summary { margin-top: 18px; max-width: 68ch; font: 500 19px/1.45 var(--text); text-wrap: pretty; }
+[data-edition="pink"] .pk-report .pk-cols { padding-top: 0; }
+[data-edition="pink"] .pk-report .pk-cols > section { margin-top: 30px; }
+[data-edition="pink"] .pk-report__table { min-width: 620px; }
+[data-edition="pink"] .pk-report__table td.pk-report__pct { width: 34%; }
+[data-edition="pink"] .pk-report__table .pink-ranked { grid-template-columns: minmax(0, 1fr) 40px; }
+[data-edition="pink"] .pk-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: var(--rule-hair); }
+[data-edition="pink"] .pk-list__stat { font: 700 16px/1.25 var(--text); }
+[data-edition="pink"] .pk-list b { font: 800 20px/1 var(--banner); text-align: right; }
+[data-edition="pink"] .pk-list b small { font: 600 12px var(--table); }
+[data-edition="pink"] .pk-list em { grid-column: 1 / -1; font: 500 13px/1.3 var(--table); font-style: normal; color: var(--ink-soft); }
+
+/* ---- The full stat sheet keeps its own component; print it on the paper. */
+[data-edition="pink"] .pk-stats .ss { margin-top: 14px; }
+[data-edition="pink"] .pk-stats .mp-sheet { background: transparent; border: 0; border-top: var(--rule-heading); }
+[data-edition="pink"] .pk-stats summary { min-height: 44px; font: 800 15px/1.2 var(--table); text-transform: uppercase; letter-spacing: 0.06em; }
+[data-edition="pink"] .pk-stats .ss-bar { background: var(--pink-deep); }
+[data-edition="pink"] .pk-stats .ss-bar > i,
+[data-edition="pink"] .pk-stats .ss-bar > i.top { background: var(--tone-60); border-right: 2px solid var(--ink); }
+[data-edition="pink"] .pk-stats .tp-seg { border: 2px solid var(--ink); background: var(--pink); }
+[data-edition="pink"] .pk-stats .tp-seg button { min-height: 44px; color: var(--ink); }
+[data-edition="pink"] .pk-stats .tp-seg button[aria-pressed="true"] { background: var(--ink); color: var(--pink); }
+[data-edition="pink"] .pk-stats .sx-badge { border: var(--rule-single); background: transparent; color: var(--ink); }
+
+/* ---- Tablet. */
+@media (max-width: 1080px) {
+  [data-edition="pink"] .pk-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- Phone: one column, the rules between columns become double rules. */
+@media (max-width: 760px) {
+  [data-edition="pink"] .pk-feature {
+    grid-template-columns: minmax(0, 1fr) 112px;
+    grid-template-areas: "h h" "deck photo" "sf sf" "act act";
+    gap: 0 16px;
+  }
+  [data-edition="pink"] .pk-feature h1 { font-size: clamp(52px, 19vw, 76px); }
+  [data-edition="pink"] .pk-photo { margin-top: 16px; align-self: start; }
+  [data-edition="pink"] .pk-deck { flex-direction: column; gap: 2px; font-size: 15px; }
+  [data-edition="pink"] .pk-deck > span { padding: 0; border-left: 0; }
+  [data-edition="pink"] .pk-standfirst { font-size: 18px; }
+  [data-edition="pink"] .pk-actions { flex-direction: column; align-items: stretch; gap: 4px; }
+  /* Short links get a 44px tap area without moving the text around them. */
+  [data-edition="pink"] .pk-crumbs a,
+  [data-edition="pink"] .pk-deck a,
+  [data-edition="pink"] .pk-log tbody th a { display: inline-block; padding: 14px 0; margin: -14px 0; }
+
+  [data-edition="pink"] .pk-cols,
+  [data-edition="pink"] .pk-cols--even { grid-template-columns: minmax(0, 1fr); }
+  [data-edition="pink"] .pk-cols > section + section {
+    border-left: 0;
+    padding-left: 0;
+    border-top: var(--rule-double);
+    margin-top: 28px;
+    padding-top: 22px;
+  }
+  [data-edition="pink"] .pk-report .pk-cols > section + section { margin-top: 30px; }
+
+  [data-edition="pink"] .pk-facts dd { font-size: 32px; }
+  [data-edition="pink"] .pk-facts dd small { display: block; margin: 4px 0 0; }
+  [data-edition="pink"] .pk-facts--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-edition="pink"] .pk-facts--four > div:nth-child(n) { padding: 12px 0; border-left: 0; }
+  [data-edition="pink"] .pk-facts--four > div:nth-child(even) { padding-left: 14px; border-left: var(--rule-hair); }
+
+  [data-edition="pink"] .pk-next a { padding: 10px 2px 8px; }
+  [data-edition="pink"] .pk-next__opp { font-size: 24px; }
+  [data-edition="pink"] .pk-next__date { display: none; }
+
+  /* Opponent stays put while the rest of the row scrolls sideways. */
+  [data-edition="pink"] .pk-log thead th:first-child,
+  [data-edition="pink"] .pk-log tbody th {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 138px;
+    background: var(--pink);
+    border-right: var(--rule-hair);
+    white-space: normal;
+  }
+}

@@ -1,9 +1,9 @@
 import { track } from "@amplitude/unified";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { buildReport, rankText, type ReportRow } from "../components/seasonReport/reportModel";
-import { loadExplorer } from "../components/statsExplorer/StatSheet";
-import { ordinal, type ExplorerPayload } from "../components/statsExplorer/explorerModel";
+import { rankText, type ReportRow } from "../components/seasonReport/reportModel";
+import { useSeasonReport } from "../components/seasonReport/useSeasonReport";
+import { ordinal } from "../components/statsExplorer/explorerModel";
 import "./SeasonReportPage.css";
 
 // Season report (/players/:id/report): one player's Premier League season on
@@ -24,7 +24,6 @@ export function SeasonReportPage() {
   const id = Number(playerId);
   const [params, setParams] = useSearchParams();
   const [info, setInfo] = useState<PageInfo | null | undefined>(undefined);
-  const [payload, setPayload] = useState<ExplorerPayload | null | undefined>(undefined);
   const current = info?.season ?? null;
   const season = Number(params.get("season")) || current;
 
@@ -34,15 +33,7 @@ export function SeasonReportPage() {
     return () => { alive = false; };
   }, [id]);
 
-  useEffect(() => {
-    if (!season) return;
-    let alive = true;
-    setPayload(undefined);
-    loadExplorer(season).then((d) => { if (alive) setPayload(d); });
-    return () => { alive = false; };
-  }, [season]);
-
-  const report = useMemo(() => (payload ? buildReport(payload, id, { name: info?.short, finished: !!current && payload.season < current }) : null), [payload, id, info, current]);
+  const { payload, report } = useSeasonReport(id, season, current, info?.short);
   useEffect(() => {
     if (info) document.title = `${info.name}: season report · AeroFPL`;
     if (report) track("Season Report Viewed", { player: id, season: report.seasonLabel });
