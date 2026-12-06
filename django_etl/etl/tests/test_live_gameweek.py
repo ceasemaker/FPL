@@ -1,0 +1,165 @@
+from __future__ import annotations
+
+from datetime import timedelta
+from unittest import mock
+
+from django.core.cache import cache
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+
+from ..models import Athlete, GameweekSummary, Team, Top100Manager, Top100Pick
+from ..services import live_gameweek as live
+
+# A 3-4-3: keeper 1, defenders 2-4, midfielders 5-8, forwards 9-11; bench keeper 12, then 13 DEF, 14 MID, 15 FWD.
+POS = {1: 1, 2: 2, 3: 2, 4: 2, 5: 3, 6: 3, 7: 3, 8: 3, 9: 4, 10: 4, 11: 4, 12: 1, 13: 2, 14: 3, 15: 4}
+
+
+def squad(captain=9, vice=10, chip=None):
+    picks = []
+    for slot in range(1, 16):
+        m = 0 if slot > 11 else 1
+        if chip == "bboost":
+            m = 1
+        if slot == captain:
+            m = 3 if chip == "3xc" else 2
+        picks.append({"element": slot, "position": slot, "multiplier": m, "is_captain": slot == captain, "is_vice_captain": slot == vice})
+    return picks
+
+
+def states(**over):
+    """Everyone played 60 minutes for 2 points unless told otherwise, e.g. p2=(0, "done")."""
+    out = {pid: {"points": 2, "minutes": 60, "bonus": 0, "provisional": 0, "status": "done"} for pid in POS}
+    for key, (minutes, status) in over.items():
+        out[int(key[1:])] = {"points": 2 if minutes else 0, "minutes": minutes, "bonus": 0, "provisional": 0, "status": status}
+    return out
+
+
+class BonusTests(SimpleTestCase):
+    def rows(self, *values):
+        return [{"element": i, "value": v} for i, v in enumerate(values, start=1)]
+
+    def test_plain_and_tied_bonus(self):
+        self.assertEqual(live.bonus_from_bps(self.rows(30, 20, 15, 10)), {1: 3, 2: 2, 3: 1})
+        self.assertEqual(live.bonus_from_bps(self.rows(30, 30, 20, 10)), {1: 3, 2: 3, 3: 1})
+        self.assertEqual(live.bonus_from_bps(self.rows(30, 20, 20, 10)), {1: 3, 2: 2, 3: 2})
+        self.assertEqual(live.bonus_from_bps(self.rows(30, 20, 10, 10)), {1: 3, 2: 2, 3: 1, 4: 1})
+
+    def test_provisional_only_for_started_games_without_published_bonus(self):
+        bps = {"identifier": "bps", "h": [{"element": 1, "value": 30}], "a": [{"element": 2, "value": 20}, {"element": 3, "value": 5}]}
+        live_game = {"id": 1, "team_h": 1, "team_a": 2, "started": True, "finished_provisional": False, "stats": [bps]}
+        settled = {**live_game, "id": 2, "finished_provisional": True,
+                   "stats": [bps, {"identifier": "bonus", "h": [{"element": 1, "value": 3}], "a": []}]}
+        not_started = {**live_game, "id": 3, "started": False}
+        rows = {r["id"]: r for r in live.fixture_rows([live_game, settled, not_started])}
+        self.assertEqual(rows[1]["bonus"], {1: 3, 2: 2, 3: 1})
+        self.assertEqual((rows[2]["bonus"], rows[2]["done"]), ({}, True))  # already in FPL's points
+        self.assertEqual(rows[3]["bonus"], {})
+
+    def test_player_states(self):
+        fixtures = [{"id": 1, "h": 1, "a": 2, "started": True, "done": False, "bonus": {10: 2}},
+                    {"id": 2, "h": 3, "a": 4, "started": False, "done": False, "bonus": {}},
+                    {"id": 3, "h": 1, "a": 5, "started": True, "done": True, "bonus": {}}]
+        elements = [{"id": pid, "stats": {"total_points": 5, "minutes": 30, "bonus": 0}} for pid in (10, 20, 30)]
+        st = live.player_states(elements, fixtures, {10: 1, 20: 3, 30: 9})
+        self.assertEqual((st[10]["points"], st[10]["provisional"], st[10]["status"]), (7, 2, "playing"))  # a double, one still on
+        self.assertEqual(st[20]["status"], "to_play")
+        self.assertEqual(st[30]["status"], "blank")
+
+
+class AutoSubTests(SimpleTestCase):
+    def test_first_bench_player_who_played_comes_on(self):
+        r = live.score_team(squad(), None, states(p2=(0, "done")), POS)
+        self.assertEqual(r["subs"], [{"out": 2, "in": 13}])
+        self.assertEqual(r["points"], 2 * 10 + 4)  # ten scorers at 2, the captain doubled
+        self.assertEqual(r["benchPoints"], 6)  # 12, 14 and 15 stay on the bench
+
+    def test_sub_that_breaks_the_formation_is_skipped(self):
+        pos = {**POS, 13: 3, 14: 2}  # first outfield sub is a midfielder: three defenders are the minimum
+        r = live.score_team(squad(), None, states(p2=(0, "done")), pos)
+        self.assertEqual(r["subs"], [{"out": 2, "in": 14}])
+
+    def test_waits_for_a_bench_player_still_to_play(self):
+        r = live.score_team(squad(), None, states(p2=(0, "done"), p13=(0, "to_play")), POS)
+        self.assertEqual((r["subs"], r["waiting"]), ([], [{"out": 2, "in": 13}]))
+        self.assertEqual(r["playersLeft"], 1)
+
+    def test_bench_player_who_did_not_play_is_passed_over(self):
+        r = live.score_team(squad(), None, states(p5=(0, "done"), p13=(0, "done")), POS)
+        self.assertEqual(r["subs"], [{"out": 5, "in": 14}])
+
+    def test_keeper_only_for_keeper(self):
+        r = live.score_team(squad(), None, states(p1=(0, "done"), p5=(0, "blank")), POS)
+        self.assertEqual(r["subs"], [{"out": 1, "in": 12}, {"out": 5, "in": 13}])
+
+    def test_no_sub_while_the_starter_may_still_play(self):
+        r = live.score_team(squad(), None, states(p2=(0, "playing")), POS)
+        self.assertEqual((r["subs"], r["playersLeft"]), ([], 1))
+
+    def test_vice_takes_the_armband(self):
+        r = live.score_team(squad(chip="3xc"), "3xc", states(p9=(0, "done"), p13=(0, "done"), p14=(0, "done"), p15=(0, "done")), POS)
+        by = {p["id"]: p for p in r["players"]}
+        self.assertEqual((by[10]["multiplier"], by[9]["multiplier"], r["captainPlayed"]), (3, 1, False))
+
+    def test_bench_boost_counts_everyone_and_makes_no_subs(self):
+        r = live.score_team(squad(chip="bboost"), "bboost", states(p2=(0, "done")), POS, hits=4)
+        self.assertEqual((r["subs"], r["gross"], r["points"], r["benchPoints"]), ([], 2 * 14 + 2, 26, 0))
+
+
+class FakeFPL:
+    def __init__(self, timeout=10):
+        pass
+
+    def get_fixtures(self, gw):
+        return [{"id": 1, "team_h": 1, "team_a": 2, "team_h_score": 1, "team_a_score": 0, "started": True,
+                 "finished": False, "finished_provisional": False, "minutes": 70, "kickoff_time": "2026-12-06T14:00:00Z",
+                 "stats": [{"identifier": "bps", "h": [{"element": 9, "value": 40}], "a": [{"element": 104, "value": 20}]}]}]
+
+    def get_event_live(self, gw):
+        return {"elements": [{"id": pid, "stats": {"total_points": 2, "minutes": 70, "bonus": 0}} for pid in list(range(1, 16)) + [101, 104]]}
+
+    def get_manager_picks(self, entry, gw):
+        picks = squad(captain=9) if entry in (1, 3) else [dict(p, element=p["element"] + 100 if p["element"] == 4 else p["element"]) for p in squad(captain=1)]
+        return {"active_chip": None, "picks": picks,
+                "entry_history": {"total_points": 900 + entry, "points": 0, "event_transfers_cost": 4 if entry == 2 else 0}}
+
+    def get_manager_info(self, entry):
+        return {"name": f"Team {entry}"}
+
+    def get_league_standings(self, league_id):
+        return {"league": {"name": "Friends"}, "standings": {"has_next": False, "results": [
+            {"entry": 1, "entry_name": "Team 1"}, {"entry": 2, "entry_name": "Team 2"}]}}
+
+
+class LivePayloadTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        now = timezone.now()
+        GameweekSummary.objects.create(season=2026, gameweek=14, deadline_time=now - timedelta(days=1))
+        GameweekSummary.objects.create(season=2026, gameweek=15, deadline_time=now + timedelta(days=6))
+        home = Team.objects.create(id=1, code=3, name="Arsenal", short_name="ARS")
+        away = Team.objects.create(id=2, code=8, name="Chelsea", short_name="CHE")
+        for pid, pos in list(POS.items()) + [(104, 2)]:
+            Athlete.objects.create(id=pid, code=1000 + pid, web_name=f"P{pid}", team=home if pid != 104 else away, element_type=pos)
+        top = Top100Manager.objects.create(entry_id=7, game_week=14, player_name="x", entry_name="x", rank=1)
+        Top100Pick.objects.create(manager=top, athlete_id=9, game_week=14, position=9, is_captain=True, multiplier=2)
+
+    @mock.patch.object(live, "FPLClient", FakeFPL)
+    def test_manager_live(self):
+        d = live.manager_live(1)
+        self.assertEqual((d["gameweek"]["id"], d["gameweek"]["games"]["playing"], d["manager"]["team"]), (14, 1, "Team 1"))
+        cap = next(p for p in d["players"] if p["id"] == 9)
+        self.assertEqual((cap["points"], cap["provisional"], cap["counted"], cap["eoTop100"]), (5, 3, 10, 200.0))
+        self.assertEqual(cap["games"][0]["opp"], "CHE")
+        self.assertEqual(d["total"], 901 + d["points"])
+        self.assertEqual(d["playersLeft"], 11)
+
+    @mock.patch.object(live, "FPLClient", FakeFPL)
+    def test_league_live_with_you_outside_the_page(self):
+        d = live.league_live(55, 3)
+        rows = {r["entry"]: r for r in d["rows"]}
+        self.assertEqual((rows[1]["liveRank"], rows[2]["liveRank"], rows[2]["hits"]), (1, 2, 4))
+        self.assertTrue(rows[3]["outside"] and rows[3]["you"])
+        self.assertEqual(rows[1]["captainName"], "P9")
+        # Team 2 has P104 where you (entry 3) have P4: a league threat you don't own.
+        self.assertIn(104, [s["id"] for s in d["hurting"]])
+        self.assertNotIn("_mults", rows[1])

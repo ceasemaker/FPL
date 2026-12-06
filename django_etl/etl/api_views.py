@@ -3673,6 +3673,39 @@ def planner_league(request, league_id):
         return JsonResponse({"error": "That league couldn't be loaded from FPL. Try again in a minute."}, status=502)
 
 
+@require_GET
+def live_manager(request, manager_id):
+    """A manager's gameweek as it is played: live points, auto-subs and provisional bonus."""
+    from etl.services.live_gameweek import manager_live
+    from etl.services.planner import ManagerNotFound
+
+    try:
+        return JsonResponse(manager_live(manager_id))
+    except ManagerNotFound:
+        return JsonResponse({"error": "We couldn't find a team for that FPL manager ID this gameweek."}, status=404)
+    except Exception:
+        logger.exception("live manager %s failed", manager_id)
+        return JsonResponse({"error": "FPL didn't answer just now. Try again in a minute."}, status=502)
+
+
+@require_GET
+def live_league(request, league_id):
+    """A mini-league's live table, with effective ownership inside it."""
+    from etl.services.live_gameweek import league_live
+    from etl.services.planner import ManagerNotFound
+
+    manager = request.GET.get("manager", "")
+    if not manager.isdigit():
+        return JsonResponse({"error": "manager must be an FPL manager ID."}, status=400)
+    try:
+        return JsonResponse(league_live(league_id, int(manager)))
+    except ManagerNotFound:
+        return JsonResponse({"error": "We couldn't find a team for that FPL manager ID this gameweek."}, status=404)
+    except Exception:
+        logger.exception("live league %s failed", league_id)
+        return JsonResponse({"error": "That league couldn't be loaded from FPL. Try again in a minute."}, status=502)
+
+
 @csrf_exempt
 def planner_sync(request, code=None):
     """Plans and the watchlist under a sync code. POST creates a code, GET reads,

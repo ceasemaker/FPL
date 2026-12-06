@@ -49,6 +49,7 @@ const sections: Section[] = [
     icon: <PlannerIcon />,
     sub: [
       { to: "/my-team", label: "This week" },
+      { to: "/live", label: "Live gameweek" },
       { to: "/planner", label: "Transfer planner" },
       { to: "/rate-my-team", label: "Rate my team" },
       { to: "/analyse", label: "Analyse a manager" },

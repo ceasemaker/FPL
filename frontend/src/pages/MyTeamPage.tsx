@@ -151,6 +151,7 @@ export function MyTeamPage() {
 
       <nav className="mt-tabs" aria-label="My team tools">
         <span aria-current="page">This week</span>
+        <Link to={`/live?manager=${data.managerId}`}>Live gameweek</Link>
         <Link to={`/planner?manager=${data.managerId}`}>Plan transfers</Link>
         <Link to={`/rate-my-team?manager=${data.managerId}`}>Rate my team</Link>
         <Link to="/analyse">Season history</Link>

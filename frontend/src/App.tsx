@@ -17,6 +17,7 @@ const PlayerPage = lazy(() => import("./pages/PlayerPage").then((m) => ({ defaul
 const SeasonReportPage = lazy(() => import("./pages/SeasonReportPage").then((m) => ({ default: m.SeasonReportPage })));
 const PlannerPage = lazy(() => import("./pages/PlannerPage").then((m) => ({ default: m.PlannerPage })));
 const DefconPage = lazy(() => import("./pages/DefconPage").then((m) => ({ default: m.DefconPage })));
+const LivePage = lazy(() => import("./pages/LivePage").then((m) => ({ default: m.LivePage })));
 const MyTeamPage = lazy(() => import("./pages/MyTeamPage").then((m) => ({ default: m.MyTeamPage })));
 const RateTeamPage = lazy(() => import("./pages/RateTeamPage").then((m) => ({ default: m.RateTeamPage })));
 const WatchlistPage = lazy(() => import("./pages/WatchlistPage").then((m) => ({ default: m.WatchlistPage })));
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="/analyse" element={<AnalyzeManagerPage />} />
           <Route path="/analyze" element={<Navigate to="/analyse" replace />} />
           <Route path="/my-team" element={<MyTeamPage />} />
+          <Route path="/live" element={<LivePage />} />
           <Route path="/planner" element={<PlannerPage />} />
           <Route path="/watchlist" element={<WatchlistPage />} />
           <Route path="/team-news" element={<Navigate to="/players?status=flagged" replace />} />

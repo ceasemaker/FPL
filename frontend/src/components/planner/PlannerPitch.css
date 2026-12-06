@@ -287,3 +287,20 @@ a.pp-card { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   .pp-card { transition: none; }
 }
+
+/* Live badges (SquadPitch tag): on, off and playing now. */
+.pp-tag {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: var(--aero-radius-pill);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: 1.4;
+  z-index: 1;
+}
+.pp-tag.on { background: var(--aero-lime); color: var(--aero-lime-ink); }
+.pp-tag.off { background: var(--aero-text); color: var(--aero-bg); }
+.pp-tag.live { background: #fff; color: var(--aero-text); box-shadow: 0 1px 3px rgba(16, 17, 20, 0.18); }
+.pp-card.is-muted { opacity: 0.55; }

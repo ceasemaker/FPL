@@ -1,0 +1,413 @@
+"""The gameweek as it is played: a manager's live points and a live mini-league.
+
+FPL's event live feed gives each player's points so far. On top of it this adds
+what FPL only settles at the end of the gameweek:
+
+- provisional bonus, worked out from the bonus points system (BPS) for any game
+  whose bonus FPL hasn't published yet;
+- automatic substitutions, by FPL's rules: a starter who didn't play once all
+  his club's games are over is replaced by the first bench player who played and
+  keeps a valid formation (the keeper only by the keeper). A bench player whose
+  game is still to come may yet play, so FPL waits for him and so do we;
+- the vice-captain taking the armband when the captain didn't play.
+
+Everything here is FPL's own numbers and rules; nothing is predicted.
+
+Picks for the current gameweek are fixed once its deadline passes, so they are
+cached for hours; the live feed is cached for a minute while games are on.
+Only HTTP runs in the thread pool; the database is read in the request thread.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+
+import requests
+from django.core.cache import cache
+from django.utils import timezone
+
+from ..models import Athlete, Team, Top100Pick
+from .fpl_client import FPLClient
+from .planner import CHIPS, POSITIONS, ManagerNotFound, _gameweeks
+
+logger = logging.getLogger(__name__)
+
+LIVE_TTL = 60            # seconds, while any game is unfinished
+SETTLED_TTL = 10 * 60    # once every game is over
+PICKS_TTL = 6 * 60 * 60  # picks can't change after the deadline
+LEAGUE_SIZE = 50         # one page of FPL's standings
+LEAGUE_DEADLINE = 20     # seconds to fetch every manager's picks
+MIN_IN_XI = {1: 1, 2: 3, 3: 2, 4: 1}
+EMPTY = {"points": 0, "minutes": 0, "bonus": 0, "provisional": 0, "status": "blank"}
+
+_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="live-gw")
+
+
+# ------------------------------------------------------------------ pure rules
+
+def bonus_from_bps(rows: list[dict]) -> dict[int, int]:
+    """FPL's bonus from one game's BPS: 3, 2 and 1 by rank, ties sharing.
+
+    A tie for first gives 3, 3 then 1; a tie for second 3, 2, 2; a tie for
+    third 3, 2, 1, 1. That is: rank = 1 + players with strictly more BPS.
+    """
+    out = {}
+    for r in rows:
+        rank = 1 + sum(1 for o in rows if o["value"] > r["value"])
+        if rank <= 3:
+            out[r["element"]] = 4 - rank
+    return out
+
+
+def _stat(fixture: dict, identifier: str) -> dict:
+    return next((s for s in fixture.get("stats") or [] if s.get("identifier") == identifier), {}) or {}
+
+
+def fixture_rows(raw: list[dict]) -> list[dict]:
+    """FPL fixtures for one gameweek, with provisional bonus for any started game
+    whose bonus FPL hasn't published (published bonus is already in the points)."""
+    rows = []
+    for f in raw:
+        official = _stat(f, "bonus")
+        bps = _stat(f, "bps")
+        has_official = bool((official.get("h") or []) + (official.get("a") or []))
+        provisional = {} if has_official or not f.get("started") else bonus_from_bps((bps.get("h") or []) + (bps.get("a") or []))
+        rows.append({
+            "id": f["id"], "h": f.get("team_h"), "a": f.get("team_a"),
+            "hs": f.get("team_h_score"), "as": f.get("team_a_score"),
+            "started": bool(f.get("started")),
+            "done": bool(f.get("finished") or f.get("finished_provisional")),
+            "minutes": f.get("minutes") or 0, "kickoff": f.get("kickoff_time"),
+            "bonus": provisional,
+        })
+    return rows
+
+
+def player_states(elements: list[dict], fixtures: list[dict], team_of: dict[int, int]) -> dict[int, dict]:
+    """Each player's live points (with provisional bonus) and where his games stand:
+    done, playing, to_play, or blank (no game this gameweek)."""
+    by_team = defaultdict(list)
+    for f in fixtures:
+        by_team[f["h"]].append(f)
+        by_team[f["a"]].append(f)
+    out = {}
+    for e in elements:
+        pid, s = e["id"], e.get("stats") or {}
+        games = by_team.get(team_of.get(pid), [])
+        provisional = sum(f["bonus"].get(pid, 0) for f in games)
+        if not games:
+            status = "blank"
+        elif all(f["done"] for f in games):
+            status = "done"
+        elif any(f["started"] and not f["done"] for f in games):
+            status = "playing"
+        else:
+            status = "to_play"
+        out[pid] = {"points": (s.get("total_points") or 0) + provisional, "minutes": s.get("minutes") or 0,
+                    "bonus": (s.get("bonus") or 0) + provisional, "provisional": provisional, "status": status}
+    return out
+
+
+def _valid(xi: list[int], positions: dict[int, int]) -> bool:
+    n = Counter(positions.get(p) for p in xi)
+    return n[1] == 1 and all(n[pos] >= least for pos, least in MIN_IN_XI.items())
+
+
+def score_team(picks: list[dict], chip: str | None, states: dict[int, dict], positions: dict[int, int], hits: int = 0) -> dict:
+    """A squad's live gameweek score by FPL's rules (see the module notes)."""
+    picks = sorted(picks, key=lambda p: p["position"])
+    st = lambda pid: states.get(pid, EMPTY)
+    out = lambda pid: st(pid)["minutes"] == 0 and st(pid)["status"] in ("done", "blank")
+    played = lambda pid: st(pid)["minutes"] > 0
+    xi = [p["element"] for p in picks if p["position"] <= 11]
+    bench = [p["element"] for p in picks if p["position"] > 11]
+    mult = {p["element"]: p["multiplier"] for p in picks}
+    captain = next((p["element"] for p in picks if p.get("is_captain")), None)
+    vice = next((p["element"] for p in picks if p.get("is_vice_captain")), None)
+    subs, waiting = [], []
+
+    if chip == "bboost":
+        counting = set(xi) | set(bench)
+    else:
+        used: set[int] = set()
+        for pid in list(xi):
+            if not out(pid):
+                continue
+            if waiting:  # an earlier sub is undecided, so which bench player this one gets is too
+                waiting.append({"out": pid, "in": None})
+                continue
+            keeper = positions.get(pid) == 1
+            for b in (bench[:1] if keeper else bench[1:]):
+                if b in used or (positions.get(b) == 1) != keeper:
+                    continue
+                swapped = [b if x == pid else x for x in xi]
+                if not _valid(swapped, positions):
+                    continue
+                if played(b):
+                    xi, mult[b] = swapped, 1
+                    used.add(b)
+                    subs.append({"out": pid, "in": b})
+                    break
+                if not out(b):  # his game is still to come: FPL waits for him
+                    waiting.append({"out": pid, "in": b})
+                    break
+        counting = set(xi)
+        if captain and out(captain) and vice in counting and not out(vice):
+            mult[vice], mult[captain] = mult.get(captain) or 2, 1
+        for p in picks:
+            if p["element"] not in counting:
+                mult[p["element"]] = 0
+
+    subbed_in = {s["in"] for s in subs}
+    subbed_out = {s["out"] for s in subs}
+    players = []
+    for p in picks:
+        pid, s = p["element"], st(p["element"])
+        m = mult[pid] if pid in counting else 0
+        players.append({"id": pid, "slot": p["position"], "multiplier": m, "points": s["points"], "counted": s["points"] * m,
+                        "minutes": s["minutes"], "bonus": s["bonus"], "provisional": s["provisional"], "status": s["status"],
+                        "captain": pid == captain, "vice": pid == vice, "subIn": pid in subbed_in, "subOut": pid in subbed_out})
+    left = sum(1 for p in players if p["multiplier"] and p["status"] in ("playing", "to_play"))
+    left += sum(1 for w in waiting if w["in"])
+    total = sum(p["counted"] for p in players)
+    return {
+        "points": total - hits, "gross": total, "hits": hits, "chip": chip,
+        "benchPoints": 0 if chip == "bboost" else sum(p["points"] for p in players if p["slot"] > 11 and not p["multiplier"]),
+        "playersLeft": left, "players": players, "subs": subs, "waiting": waiting, "captain": captain,
+        "captainPlayed": bool(captain) and not out(captain),
+    }
+
+
+# ------------------------------------------------------------------ FPL reads
+
+def current_gameweek() -> int | None:
+    """The latest gameweek whose deadline has passed."""
+    next_gw, _ = _gameweeks()
+    return next_gw - 1 if next_gw > 1 else None
+
+
+def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
+    key = f"live:gw:{gw}:v1"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    client = client or FPLClient(timeout=10)
+    fixtures = fixture_rows(client.get_fixtures(gw))
+    live = client.get_event_live(gw)
+    team_of = dict(Athlete.objects.values_list("id", "team_id"))
+    states = player_states(live.get("elements", []), fixtures, team_of)
+    snap = {"gameweek": gw, "fixtures": fixtures, "states": states, "at": timezone.now().isoformat(),
+            "over": bool(fixtures) and all(f["done"] for f in fixtures)}
+    cache.set(key, snap, SETTLED_TTL if snap["over"] else LIVE_TTL)
+    return snap
+
+
+def manager_picks(entry: int, gw: int, client: FPLClient | None = None) -> dict:
+    """The manager's picks, chip, hits and points before this gameweek (all fixed after the deadline)."""
+    key = f"live:picks:{entry}:{gw}:v1"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    try:
+        raw = (client or FPLClient(timeout=8)).get_manager_picks(entry, gw)
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 404:
+            raise ManagerNotFound(str(exc)) from exc
+        raise
+    eh = raw.get("entry_history") or {}
+    slim = {
+        "chip": raw.get("active_chip"), "hits": eh.get("event_transfers_cost") or 0,
+        "before": (eh.get("total_points") or 0) - (eh.get("points") or 0),
+        "picks": [{k: p[k] for k in ("element", "position", "multiplier", "is_captain", "is_vice_captain")} for p in raw.get("picks", [])],
+    }
+    cache.set(key, slim, PICKS_TTL)
+    return slim
+
+
+def _manager_name(entry: int) -> str:
+    key = f"live:entry-name:{entry}:v1"
+    name = cache.get(key)
+    if name is None:
+        try:
+            name = FPLClient(timeout=8).get_manager_info(entry).get("name") or ""
+        except requests.HTTPError as exc:
+            if exc.response is not None and exc.response.status_code == 404:
+                raise ManagerNotFound(str(exc)) from exc
+            raise
+        cache.set(key, name, PICKS_TTL)
+    return name
+
+
+def _players(ids) -> dict[int, dict]:
+    return {a.id: {"name": a.web_name, "team": str(a.team.code) if a.team else "", "teamShort": a.team.short_name if a.team else "",
+                   "position": POSITIONS.get(a.element_type, "")}
+            for a in Athlete.objects.filter(id__in=set(ids)).select_related("team")}
+
+
+def _positions(ids) -> dict[int, int]:
+    return dict(Athlete.objects.filter(id__in=set(ids)).values_list("id", "element_type"))
+
+
+def _fixtures_out(snap: dict) -> list[dict]:
+    teams = {t.id: (t.short_name, str(t.code)) for t in Team.objects.all()}
+    out = []
+    for f in sorted(snap["fixtures"], key=lambda f: f["kickoff"] or ""):
+        h, a = teams.get(f["h"], ("", "")), teams.get(f["a"], ("", ""))
+        state = "done" if f["done"] else "playing" if f["started"] else "to_play"
+        out.append({"id": f["id"], "home": h[0], "away": a[0], "homeCode": h[1], "awayCode": a[1],
+                    "homeScore": f["hs"], "awayScore": f["as"], "state": state, "minutes": f["minutes"], "kickoff": f["kickoff"]})
+    return out
+
+
+def _team_of_player(snap: dict, ids) -> dict[int, list[dict]]:
+    """Each player's games this gameweek, from his club's side."""
+    team_of = dict(Athlete.objects.filter(id__in=set(ids)).values_list("id", "team_id"))
+    shorts = dict(Team.objects.values_list("id", "short_name"))
+    out = {}
+    for pid in ids:
+        tid = team_of.get(pid)
+        games = []
+        for f in snap["fixtures"]:
+            if tid not in (f["h"], f["a"]):
+                continue
+            home = f["h"] == tid
+            games.append({"opp": shorts.get(f["a"] if home else f["h"], ""), "home": home,
+                          "state": "done" if f["done"] else "playing" if f["started"] else "to_play",
+                          "kickoff": f["kickoff"], "minutes": f["minutes"],
+                          "score": None if not f["started"] else [f["hs"], f["as"]] if home else [f["as"], f["hs"]]})
+        out[pid] = games
+    return out
+
+
+def top100_eo(gw: int) -> dict[int, float]:
+    """Effective ownership among the top 100 managers this gameweek, as a percentage
+    (a captain counts twice), from their picks as made at the deadline."""
+    key = f"live:top100-eo:{gw}:v1"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    rows = list(Top100Pick.objects.filter(game_week=gw).values_list("manager_id", "athlete_id", "multiplier"))
+    managers = len({m for m, _, _ in rows})
+    eo: dict[int, float] = defaultdict(float)
+    for _, pid, m in rows:
+        eo[pid] += m
+    out = {pid: round(v / managers * 100, 1) for pid, v in eo.items()} if managers else {}
+    cache.set(key, out, PICKS_TTL)
+    return out
+
+
+def _gameweek_head(gw: int, snap: dict) -> dict:
+    fx = snap["fixtures"]
+    return {"id": gw, "over": snap["over"], "updatedAt": snap["at"],
+            "games": {"done": sum(f["done"] for f in fx), "playing": sum(f["started"] and not f["done"] for f in fx),
+                      "toPlay": sum(not f["started"] for f in fx)}}
+
+
+# ------------------------------------------------------------------ payloads
+
+def manager_live(manager_id: int) -> dict:
+    gw = current_gameweek()
+    if gw is None:
+        raise ManagerNotFound("The season hasn't started.")
+    picks = manager_picks(manager_id, gw)
+    name = _manager_name(manager_id)
+    snap = live_snapshot(gw)
+    ids = [p["element"] for p in picks["picks"]]
+    scored = score_team(picks["picks"], picks["chip"], snap["states"], _positions(ids), picks["hits"])
+    info = _players(ids)
+    games = _team_of_player(snap, ids)
+    eo = top100_eo(gw)
+    for p in scored["players"]:
+        p.update(info.get(p["id"], {"name": "?", "team": "", "teamShort": "", "position": ""}))
+        p["games"] = games.get(p["id"], [])
+        p["eoTop100"] = eo.get(p["id"]) if eo else None
+    return {
+        "gameweek": _gameweek_head(gw, snap), "manager": {"id": manager_id, "team": name},
+        **scored, "chipName": CHIPS.get(scored["chip"] or "", None),
+        "total": picks["before"] + scored["points"], "before": picks["before"],
+        "fixtures": _fixtures_out(snap), "hasTop100": bool(eo),
+    }
+
+
+def _standings(league_id: int) -> dict:
+    key = f"live:standings:{league_id}:v1"
+    cached = cache.get(key)
+    if cached is None:
+        raw = FPLClient(timeout=10).get_league_standings(str(league_id))
+        cached = {"name": (raw.get("league") or {}).get("name", ""),
+                  "more": bool((raw.get("standings") or {}).get("has_next")),
+                  "entries": [{"entry": e["entry"], "team": e.get("entry_name", "")}
+                              for e in (raw.get("standings") or {}).get("results", [])[:LEAGUE_SIZE]]}
+        cache.set(key, cached, 5 * 60)
+    return cached
+
+
+def league_live(league_id: int, manager_id: int) -> dict:
+    gw = current_gameweek()
+    if gw is None:
+        raise ManagerNotFound("The season hasn't started.")
+    standings = _standings(league_id)
+    snap = live_snapshot(gw)
+    entries = standings["entries"]
+    if not any(e["entry"] == manager_id for e in entries):
+        entries = entries + [{"entry": manager_id, "team": _manager_name(manager_id), "outside": True}]
+
+    end = time.monotonic() + LEAGUE_DEADLINE
+    futures = [(e, _pool.submit(manager_picks, e["entry"], gw)) for e in entries]
+    loaded = []
+    for e, fut in futures:
+        try:
+            loaded.append((e, fut.result(timeout=max(0.1, end - time.monotonic()))))
+        except Exception as exc:  # one manager FPL won't give us doesn't sink the table
+            logger.info("live league %s: picks for %s failed: %s", league_id, e["entry"], exc)
+    missing = len(entries) - len(loaded)
+
+    positions = _positions({p["element"] for _, pk in loaded for p in pk["picks"]})
+    rows = []
+    for e, pk in loaded:
+        s = score_team(pk["picks"], pk["chip"], snap["states"], positions, pk["hits"])
+        mults = {p["id"]: p["multiplier"] for p in s["players"]}
+        rows.append({"entry": e["entry"], "team": e["team"], "you": e["entry"] == manager_id, "outside": bool(e.get("outside")),
+                     "gw": s["points"], "hits": s["hits"], "chip": CHIPS.get(s["chip"] or "", None), "left": s["playersLeft"],
+                     "before": pk["before"], "total": pk["before"] + s["points"], "captain": s["captain"],
+                     "captainPlayed": s["captainPlayed"], "_mults": mults})
+
+    ranked = [r for r in rows if not r["outside"]]
+    for key, field in (("before", "startRank"), ("total", "liveRank")):
+        ordered = sorted(ranked, key=lambda r: -r[key])
+        for r in ranked:
+            r[field] = 1 + sum(1 for o in ordered if o[key] > r[key])
+
+    # Effective ownership inside the league: everyone's multipliers after subs, as a percentage.
+    n = len(ranked) or 1
+    eo: dict[int, float] = defaultdict(float)
+    for r in ranked:
+        for pid, m in r["_mults"].items():
+            eo[pid] += m
+    mine = next((r["_mults"] for r in rows if r["you"]), {})
+    ids = set(eo) | set(mine) | {r["captain"] for r in rows if r["captain"]}
+    info = _players(ids)
+    swing = []
+    for pid in ids:
+        league_eo = eo.get(pid, 0) / n * 100
+        yours = mine.get(pid, 0) * 100
+        diff = yours - league_eo
+        if abs(diff) < 10:
+            continue
+        st = snap["states"].get(pid, EMPTY)
+        swing.append({"id": pid, **info.get(pid, {"name": "?", "team": "", "teamShort": "", "position": ""}),
+                      "eo": round(league_eo), "yours": yours, "diff": round(diff), "points": st["points"], "status": st["status"]})
+    for r in rows:
+        cap = info.get(r["captain"]) if r["captain"] else None
+        r["captainName"] = cap["name"] if cap else None
+        del r["_mults"]
+    rows.sort(key=lambda r: (r["outside"], r.get("liveRank") or 10**9))
+    return {
+        "league": {"id": league_id, "name": standings["name"], "more": standings["more"], "shown": len(ranked)},
+        "gameweek": _gameweek_head(gw, snap), "rows": rows, "missing": missing,
+        # Players still to play first (they still decide the gameweek), then by how far you differ.
+        "helping": sorted([s for s in swing if s["diff"] > 0], key=lambda s: (s["status"] in ("done", "blank"), -s["diff"]))[:8],
+        "hurting": sorted([s for s in swing if s["diff"] < 0], key=lambda s: (s["status"] in ("done", "blank"), s["diff"]))[:8],
+    }
