@@ -65,6 +65,11 @@ class BonusTests(SimpleTestCase):
         self.assertEqual(st[20]["status"], "to_play")
         self.assertEqual(st[30]["status"], "blank")
 
+    def test_games_from_the_live_feed_when_the_club_is_unknown(self):
+        fixtures = [{"id": 2, "h": 3, "a": 4, "started": False, "done": False, "bonus": {}}]
+        st = live.player_states([{"id": 40, "stats": {"minutes": 0}, "explain": [{"fixture": 2}]}], fixtures, {})
+        self.assertEqual(st[40]["status"], "to_play")  # a new signing not yet in our database isn't benched
+
 
 class AutoSubTests(SimpleTestCase):
     def test_first_bench_player_who_played_comes_on(self):
@@ -99,6 +104,15 @@ class AutoSubTests(SimpleTestCase):
         r = live.score_team(squad(chip="3xc"), "3xc", states(p9=(0, "done"), p13=(0, "done"), p14=(0, "done"), p15=(0, "done")), POS)
         by = {p["id"]: p for p in r["players"]}
         self.assertEqual((by[10]["multiplier"], by[9]["multiplier"], r["captainPlayed"]), (3, 1, False))
+
+    def test_waiting_keeper_sub_does_not_hold_up_outfield_subs(self):
+        r = live.score_team(squad(), None, states(p1=(0, "done"), p12=(0, "to_play"), p5=(0, "done")), POS)
+        self.assertEqual((r["subs"], r["waiting"]), ([{"out": 5, "in": 13}], [{"out": 1, "in": 12}]))
+
+    def test_vice_takes_the_armband_with_bench_boost(self):
+        r = live.score_team(squad(chip="bboost"), "bboost", states(p9=(0, "done")), POS)
+        by = {p["id"]: p for p in r["players"]}
+        self.assertEqual((by[10]["multiplier"], by[9]["multiplier"]), (2, 1))
 
     def test_bench_boost_counts_everyone_and_makes_no_subs(self):
         r = live.score_team(squad(chip="bboost"), "bboost", states(p2=(0, "done")), POS, hits=4)

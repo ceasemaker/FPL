@@ -3676,11 +3676,13 @@ def planner_league(request, league_id):
 @require_GET
 def live_manager(request, manager_id):
     """A manager's gameweek as it is played: live points, auto-subs and provisional bonus."""
-    from etl.services.live_gameweek import manager_live
+    from etl.services.live_gameweek import NoGameweek, manager_live
     from etl.services.planner import ManagerNotFound
 
     try:
         return JsonResponse(manager_live(manager_id))
+    except NoGameweek:
+        return JsonResponse({"error": "The first gameweek hasn't started yet. Live points begin at its deadline."}, status=404)
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find a team for that FPL manager ID this gameweek."}, status=404)
     except Exception:
@@ -3691,7 +3693,7 @@ def live_manager(request, manager_id):
 @require_GET
 def live_league(request, league_id):
     """A mini-league's live table, with effective ownership inside it."""
-    from etl.services.live_gameweek import league_live
+    from etl.services.live_gameweek import NoGameweek, league_live
     from etl.services.planner import ManagerNotFound
 
     manager = request.GET.get("manager", "")
@@ -3699,6 +3701,8 @@ def live_league(request, league_id):
         return JsonResponse({"error": "manager must be an FPL manager ID."}, status=400)
     try:
         return JsonResponse(league_live(league_id, int(manager)))
+    except NoGameweek:
+        return JsonResponse({"error": "The first gameweek hasn't started yet. Live points begin at its deadline."}, status=404)
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find a team for that FPL manager ID this gameweek."}, status=404)
     except Exception:

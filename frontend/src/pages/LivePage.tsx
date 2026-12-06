@@ -1,5 +1,5 @@
 import { track } from "@amplitude/unified";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SquadPitch, type SquadPlayer } from "../components/SquadPitch";
 import "./MyTeamPage.css";
@@ -117,6 +117,7 @@ function YourTeam({ data }: { data: LiveData }) {
 
 function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOver: boolean }) {
   const [leagues, setLeagues] = useState<{ id: number; name: string; rank: number | null }[] | null>(null);
+  const [leaguesError, setLeaguesError] = useState(false);
   const [leagueId, setLeagueId] = useState<number | null>(() => { const v = safeGet("aero_live_league"); return v && /^\d+$/.test(v) ? Number(v) : null; });
   const [data, setData] = useState<LeagueData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,16 +126,18 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/planner/${managerId}/leagues/`).then((r) => (r.ok ? r.json() : { leagues: [] })).then((d) => {
+    setLeagues(null); setLeaguesError(false);
+    fetch(`/api/planner/${managerId}/leagues/`).then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((d) => {
       if (!alive) return;
       setLeagues(d.leagues);
       setLeagueId((cur) => (cur && d.leagues.some((l: { id: number }) => l.id === cur) ? cur : d.leagues[0]?.id ?? null));
-    }).catch(() => alive && setLeagues([]));
+    }).catch(() => alive && setLeaguesError(true));
     return () => { alive = false; };
   }, [managerId]);
 
   useEffect(() => {
-    if (!leagueId) return;
+    // Only a league from this manager's own list (the remembered one may be another manager's).
+    if (!leagueId || !leagues?.some((l) => l.id === leagueId)) return;
     let alive = true;
     setLoading(true); setError(null);
     fetch(`/api/live/league/${leagueId}/?manager=${managerId}`)
@@ -143,7 +146,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
       .catch((e: Error) => alive && setError(e.message))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [leagueId, managerId, tick]);
+  }, [leagueId, leagues, managerId, tick]);
 
   useEffect(() => {
     if (gameweekOver) return;
@@ -151,6 +154,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
     return () => window.clearInterval(t);
   }, [gameweekOver]);
 
+  if (leaguesError) return <p className="aero-error" role="alert">Your mini-leagues couldn't be loaded from FPL just now. Try again in a minute.</p>;
   if (leagues && leagues.length === 0) return <section className="aero-card lv-empty"><p>You aren't in any private mini-leagues. The live table works for invitational leagues, the ones you join with a code.</p></section>;
 
   const ranked = data?.rows.filter((r) => !r.outside) ?? [];
@@ -237,16 +241,23 @@ export function LivePage() {
   const [loading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
   const tab = params.get("view") === "league" ? "league" : "team";
+  const current = useRef<number | null>(managerId);
+  current.current = managerId;
 
   const load = useCallback((id: number, quiet: boolean) => {
     if (!quiet) { setLoading(true); setError(null); }
     return fetch(`/api/live/${id}/`)
       .then(async (r) => {
-        if (!r.ok) throw new Error(r.status === 404 ? "We couldn't find a team for that FPL manager ID this gameweek. It's the number in your team's points page address." : "FPL didn't answer just now. Try again in a minute.");
+        if (!r.ok) {
+          const msg = r.status === 404 ? (await r.json().catch(() => ({}))).error : null;
+          throw new Error(msg ? `${msg}${msg.includes("manager ID") ? " It's the number in your team's points page address." : ""}` : "FPL didn't answer just now. Try again in a minute.");
+        }
         return r.json() as Promise<LiveData>;
       })
-      .then((d) => { setData(d); setError(null); safeSet("fpl_manager_id", String(d.manager.id)); if (!quiet) track("Live Loaded"); })
-      .catch((e: Error) => { if (!quiet) setError(e.message); })
+      .then((d) => {
+        if (current.current !== id) return; // the visitor has moved on to another team
+        setData(d); setError(null); safeSet("fpl_manager_id", String(d.manager.id)); if (!quiet) track("Live Loaded"); })
+      .catch((e: Error) => { if (!quiet && current.current === id) setError(e.message); })
       .finally(() => { if (!quiet) setLoading(false); });
   }, []);
 
