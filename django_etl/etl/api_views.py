@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import os
+import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -3663,13 +3664,54 @@ def planner_league(request, league_id):
     from etl.services.planner import ManagerNotFound, league_view
 
     manager = request.GET.get("manager", "")
-    if not manager.isdigit():
+    if not re.fullmatch(r"[0-9]{1,10}", manager):
         return JsonResponse({"error": "manager must be an FPL manager ID."}, status=400)
     try:
         return JsonResponse(league_view(league_id, int(manager)))
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find that FPL manager ID."}, status=404)
     except Exception:  # FPL down or the league is private to us
+        return JsonResponse({"error": "That league couldn't be loaded from FPL. Try again in a minute."}, status=502)
+
+
+@require_GET
+def live_manager(request, manager_id):
+    """A manager's gameweek as it is played: live points, auto-subs and provisional bonus."""
+    from etl.services.live_gameweek import NoGameweek, manager_live
+    from etl.services.planner import ManagerNotFound
+
+    try:
+        return JsonResponse(manager_live(manager_id))
+    except NoGameweek:
+        return JsonResponse({"error": "The first gameweek hasn't started yet. Live points begin at its deadline."}, status=404)
+    except ManagerNotFound:
+        return JsonResponse({"error": "We couldn't find a team for that FPL manager ID this gameweek."}, status=404)
+    except requests.RequestException:  # FPL slow or down; our own bugs surface as 500s
+        logger.exception("live manager %s failed", manager_id)
+        return JsonResponse({"error": "FPL didn't answer just now. Try again in a minute."}, status=502)
+
+
+@require_GET
+def live_league(request, league_id):
+    """A mini-league's live table, with effective ownership inside it."""
+    from etl.services.live_gameweek import LeagueNotStarted, NoGameweek, NotInLeague, league_live
+    from etl.services.planner import ManagerNotFound
+
+    manager = request.GET.get("manager", "")
+    if not re.fullmatch(r"[0-9]{1,10}", manager):
+        return JsonResponse({"error": "manager must be an FPL manager ID."}, status=400)
+    try:
+        return JsonResponse(league_live(league_id, int(manager)))
+    except NotInLeague:
+        return JsonResponse({"error": "That manager isn't in this league."}, status=403)
+    except LeagueNotStarted as exc:
+        return JsonResponse({"error": f"This league starts scoring in gameweek {exc.start}."}, status=409)
+    except NoGameweek:
+        return JsonResponse({"error": "The first gameweek hasn't started yet. Live points begin at its deadline."}, status=404)
+    except ManagerNotFound:
+        return JsonResponse({"error": "We couldn't find a team for that FPL manager ID this gameweek."}, status=404)
+    except requests.RequestException:  # FPL slow or down; our own bugs surface as 500s
+        logger.exception("live league %s failed", league_id)
         return JsonResponse({"error": "That league couldn't be loaded from FPL. Try again in a minute."}, status=502)
 
 

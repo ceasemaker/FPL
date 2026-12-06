@@ -58,6 +58,11 @@ PAGES = {
         "FPL transfer planner · AeroFPL",
         "Plan your Fantasy Premier League transfers and chips for the gameweeks ahead.",
     ),
+    "/live": (
+        "FPL live points and live mini-league table · AeroFPL",
+        "Your Fantasy Premier League points as the games are played, with auto-subs and provisional "
+        "bonus, and a live table for your mini-leagues with effective ownership.",
+    ),
     "/rate-my-team": (
         "Rate my FPL team · AeroFPL",
         "Your Fantasy Premier League squad's projected points over the next gameweeks, "
