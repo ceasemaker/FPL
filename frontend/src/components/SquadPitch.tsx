@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import "./planner/PlannerPitch.css";
-import { PitchBrand } from "./PitchBrand";
+import { PitchField } from "./PitchField";
 
 // A read-only FPL squad on the pitch: the XI in formation rows, the bench
 // underneath in substitution order. Same look as the planner's pitch.
@@ -40,22 +40,14 @@ export function SquadPitch<P extends SquadPlayer>({ squad, stat, describe }: Pro
   return (
     <div className="pp">
       <div className="pp-pitch">
-        <svg className="pp-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="1" y="1" width="98" height="98" />
-          <rect x="22" y="1" width="56" height="17" />
-          <rect x="37" y="1" width="26" height="6" />
-          <path d="M40 18a10 6 0 0 0 20 0" />
-          <path d="M1 99h98" />
-          <path d="M38 99a12 9 0 0 1 24 0" />
-        </svg>
-        <PitchBrand />
+        <PitchField />
         {ROWS.map((pos) => (
-          <div className="pp-row" key={pos}>{squad.xi.filter((id) => byId.get(id)?.position === pos).map((id) => card(id))}</div>
+          <div className={`pp-row r-${pos}`} key={pos}>{squad.xi.filter((id) => byId.get(id)?.position === pos).map((id) => card(id))}</div>
         ))}
-      </div>
-      <div className="pp-bench" aria-label="Bench">
-        <span className="pp-bench-title">Bench</span>
-        <div className="pp-row">{squad.bench.map((id, i) => card(id, i === 0 ? "GK" : String(i)))}</div>
+        <div className="pp-bench" aria-label="Bench">
+          <span className="pp-bench-title">Bench</span>
+          <div className="pp-row">{squad.bench.map((id, i) => card(id, i === 0 ? "GK" : String(i)))}</div>
+        </div>
       </div>
     </div>
   );

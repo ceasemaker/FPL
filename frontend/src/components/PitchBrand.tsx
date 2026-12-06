@@ -2,9 +2,8 @@ import "./PitchBrand.css";
 
 // Our name and address on the pitch, like the boards behind a goal, so a
 // screenshot of any squad or lineup carries where it came from.
-// "boards" puts one board in each top corner of the pitch. "strip" is a single
-// tag that sits under the pitch instead, for the match page, where players
-// stand all over the pitch and a board would cover someone.
+// It sits under the pitch as one tag (the match page, where players stand
+// all over the pitch). Squad pitches use PitchField's boards instead.
 
 const Mark = () => (
   <svg className="pb-mark" viewBox="0 0 64 64" aria-hidden="true">
@@ -14,18 +13,10 @@ const Mark = () => (
   </svg>
 );
 
-export function PitchBrand({ variant = "boards" }: { variant?: "boards" | "strip" }) {
-  if (variant === "strip") {
-    return (
-      <div className="pb pb-strip" aria-hidden="true">
-        <span className="pb-board"><Mark />AeroFPL <span className="pb-url">aerofpl.net</span></span>
-      </div>
-    );
-  }
+export function PitchBrand() {
   return (
-    <div className="pb" aria-hidden="true">
-      <span className="pb-board"><Mark />AeroFPL</span>
-      <span className="pb-board pb-url">aerofpl.net</span>
+    <div className="pb pb-strip" aria-hidden="true">
+      <span className="pb-board"><Mark />AeroFPL <span className="pb-url">aerofpl.net</span></span>
     </div>
   );
 }

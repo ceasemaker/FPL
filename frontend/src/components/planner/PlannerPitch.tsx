@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { projected, swapPlayers, type ChipKey, type Clash, type Lineup, type PlannerData, type PlannerPlayer } from "./planModel";
 import "./PlannerPitch.css";
-import { PitchBrand } from "../PitchBrand";
+import { PitchField } from "../PitchField";
 
 // The planner's squad on a pitch, laid out like FPL's Pick Team: the XI in
 // formation rows, the bench underneath in substitution order. Tap a player for
@@ -145,22 +145,14 @@ export function PlannerPitch({ data, gw, sheet, byId, chip, newIds, selling, onC
         </svg>
       )}
       <div className="pp-pitch">
-        <svg className="pp-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="1" y="1" width="98" height="98" />
-          <rect x="22" y="1" width="56" height="17" />
-          <rect x="37" y="1" width="26" height="6" />
-          <path d="M40 18a10 6 0 0 0 20 0" />
-          <path d="M1 99h98" />
-          <path d="M38 99a12 9 0 0 1 24 0" />
-        </svg>
-        <PitchBrand />
+        <PitchField />
         {ROWS.map((pos) => (
-          <div className="pp-row" key={pos}>{sheet.xi.filter((id) => byId.get(id)?.position === pos).map((id) => card(id))}</div>
+          <div className={`pp-row r-${pos}`} key={pos}>{sheet.xi.filter((id) => byId.get(id)?.position === pos).map((id) => card(id))}</div>
         ))}
-      </div>
-      <div className={`pp-bench${chip === "bboost" ? " boosted" : ""}`} aria-label="Bench">
-        <span className="pp-bench-title">{chip === "bboost" ? "Bench (Bench Boost: these score too)" : "Bench"}</span>
-        <div className="pp-row">{sheet.bench.map((id, i) => card(id, i === 0 ? "GK" : String(i)))}</div>
+        <div className={`pp-bench${chip === "bboost" ? " boosted" : ""}`} aria-label="Bench">
+          <span className="pp-bench-title">{chip === "bboost" ? "Bench (Bench boost: these score too)" : "Bench"}</span>
+          <div className="pp-row">{sheet.bench.map((id, i) => card(id, i === 0 ? "GK" : String(i)))}</div>
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { PitchBrand } from "./PitchBrand";
+import { PitchField } from "./PitchField";
 import PlayerGameweekModal from "./PlayerGameweekModal";
 
 interface Player {
@@ -229,7 +229,7 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
     <>
       {/* Gameweek Selector: always shown, so a gameweek that fails never strands you */}
       <div className="gameweek-selector-header">
-        <h2 className="gameweek-title">Gameweek Team</h2>
+        <h2 className="gameweek-title">Gameweek team</h2>
         <div className="gameweek-selector">
           <button
             className="gw-nav-button"
@@ -319,28 +319,28 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
       {/* Gameweek Stats */}
       <div className="gameweek-stats-bar">
         <div className="gw-stat">
-          <span className="gw-stat-label">Points:</span>
+          <span className="gw-stat-label">Points</span>
           <span className="gw-stat-value">{picks.entry_history.points}</span>
         </div>
         <div className="gw-stat">
-          <span className="gw-stat-label">Rank:</span>
+          <span className="gw-stat-label">Rank</span>
           <span className="gw-stat-value">{picks.entry_history.rank?.toLocaleString() || "—"}</span>
         </div>
         <div className="gw-stat">
-          <span className="gw-stat-label">Transfers:</span>
+          <span className="gw-stat-label">Transfers</span>
           <span className="gw-stat-value">{picks.entry_history.event_transfers}</span>
         </div>
         <div className="gw-stat">
-          <span className="gw-stat-label">Transfer Cost:</span>
+          <span className="gw-stat-label">Transfer cost</span>
           <span className="gw-stat-value">{picks.entry_history.event_transfers_cost > 0 ? `-${picks.entry_history.event_transfers_cost}` : "0"}</span>
         </div>
         <div className="gw-stat">
-          <span className="gw-stat-label">Bench Points:</span>
+          <span className="gw-stat-label">Bench points</span>
           <span className="gw-stat-value">{picks.entry_history.points_on_bench}</span>
         </div>
         {picks.active_chip && (
           <div className="gw-stat chip">
-            <span className="gw-stat-label">Chip:</span>
+            <span className="gw-stat-label">Chip</span>
             <span className="gw-stat-value chip-active">{picks.active_chip}</span>
           </div>
         )}
@@ -348,17 +348,17 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
 
       {/* Formation Display */}
       <div className="formation-pitch">
-        <PitchBrand />
-        <div className="formation-row">
+        <PitchField />
+        <div className="formation-row r-GKP">
           {gkp.map((p) => renderPlayerCard(p, allPlayers.get(p.element)))}
         </div>
-        <div className="formation-row">
+        <div className="formation-row r-DEF">
           {def.map((p) => renderPlayerCard(p, allPlayers.get(p.element)))}
         </div>
-        <div className="formation-row">
+        <div className="formation-row r-MID">
           {mid.map((p) => renderPlayerCard(p, allPlayers.get(p.element)))}
         </div>
-        <div className="formation-row">
+        <div className="formation-row r-FWD">
           {fwd.map((p) => renderPlayerCard(p, allPlayers.get(p.element)))}
         </div>
       </div>
