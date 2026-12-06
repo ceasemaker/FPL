@@ -257,7 +257,7 @@ interface HomeSquads { top100: (Squad<EliteSquadPlayer> & { gameweek: number; ma
 interface ManagerSquadPlayer extends SquadPlayer { gwPoints: number | null }
 interface TopManager { entry: number; rank: number; name: string; team: string; total: number; gwTotal: number; chip: string | null; xi: number[]; bench: number[]; captain: number | null; vice: number | null }
 interface TopManagers { top100: { gameweek: number; players: Record<string, ManagerSquadPlayer>; managers: TopManager[] } | null }
-const CHIPS: Record<string, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain", manager: "Assistant Manager" };
+const CHIPS: Record<string, string> = { wildcard: "Wildcard", freehit: "Free hit", bboost: "Bench boost", "3xc": "Triple captain", manager: "Assistant manager" };
 function SquadsCard(){
   const [data,setData]=useState<HomeSquads|null>(null);
   const [failed,setFailed]=useState(false);
@@ -267,7 +267,7 @@ function SquadsCard(){
   },[]);
   const top=data?.top100??null, season=data?.season??null;
   const subtitle=view==="managers"?undefined:view==="top100"
-    ?top?`The players most owned by the top 100 managers in their GW${top.gameweek} squads${top.freeHit?` (the ${top.freeHit} on Free Hit counted with their GW${top.gameweek-1} team)`:""}. Starters are the ones they start most, the captain the one they captain most.${top.managers<100?` Counts ${top.managers} of the 100: Free Hit managers with no GW${top.gameweek-1} team stored are left out.`:""}`:undefined
+    ?top?`The players most owned by the top 100 managers in their GW${top.gameweek} squads${top.freeHit?` (the ${top.freeHit} on Free hit counted with their GW${top.gameweek-1} team)`:""}. Starters are the ones they start most, the captain the one they captain most.${top.managers<100?` Counts ${top.managers} of the 100: Free hit managers with no GW${top.gameweek-1} team stored are left out.`:""}`:undefined
     :season?`The most FPL points in each position so far, whatever the club or price. The starting XI has scored ${season.points} points.`:undefined;
   return <article className="command-card squads-card">
     <header className="command-card-title">

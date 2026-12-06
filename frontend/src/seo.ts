@@ -14,6 +14,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/teams": "Premier League teams · AeroFPL",
   "/compare": "Compare FPL players · AeroFPL",
   "/analyse": "Analyse any FPL manager · AeroFPL",
+  "/my-team": "My FPL team this week · AeroFPL",
   "/planner": "FPL transfer planner · AeroFPL",
   "/rate-my-team": "Rate my FPL team · AeroFPL",
   "/defcon": "FPL defensive contribution (DEFCON) points · AeroFPL",

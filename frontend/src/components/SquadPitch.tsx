@@ -15,9 +15,10 @@ interface Props<P extends SquadPlayer> {
   squad: Squad<P>;
   stat: (p: P) => string;         // the figure under each name, e.g. "98%" or "68 pts"
   describe: (p: P) => string;     // the same, spelt out for screen readers
+  detail?: (p: P) => string;      // left of the figure; the club code when not given
 }
 
-export function SquadPitch<P extends SquadPlayer>({ squad, stat, describe }: Props<P>) {
+export function SquadPitch<P extends SquadPlayer>({ squad, stat, describe, detail }: Props<P>) {
   const byId = new Map(squad.players.map((p) => [p.id, p]));
   const card = (id: number, benchSlot?: string) => {
     const p = byId.get(id);
@@ -31,7 +32,7 @@ export function SquadPitch<P extends SquadPlayer>({ squad, stat, describe }: Pro
           {arm === "vice-captain" && <span className="pp-arm v" title="Vice-captain">V</span>}
           <img className="pp-shirt" src={`${SHIRT}${p.team}${p.position === "GKP" ? "_1" : ""}-110.webp`} alt="" width={56} height={56} loading="lazy" />
           <span className="pp-name">{p.name}</span>
-          <span className="pp-info"><span className="pp-opp">{p.teamShort}</span><b>{stat(p)}</b></span>
+          <span className="pp-info"><span className="pp-opp">{detail ? detail(p) : p.teamShort}</span><b>{stat(p)}</b></span>
         </Link>
       </div>
     );

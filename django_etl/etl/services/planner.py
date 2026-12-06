@@ -33,7 +33,7 @@ from .match_goals import COMPETITIONS
 HORIZON = 6
 MAX_FREE_TRANSFERS = 5
 POSITIONS = {1: "GKP", 2: "DEF", 3: "MID", 4: "FWD"}
-CHIPS = {"wildcard": "Wildcard", "freehit": "Free Hit", "bboost": "Bench Boost", "3xc": "Triple Captain"}
+CHIPS = {"wildcard": "Wildcard", "freehit": "Free hit", "bboost": "Bench boost", "3xc": "Triple captain"}
 SHORT_COMPS = {2: "EFL", 1: "FAC", 5: "UCL", 6: "UEL", 1125: "UECL", 38: "CS", 174: "USC"}
 
 

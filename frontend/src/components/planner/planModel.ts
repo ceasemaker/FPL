@@ -35,7 +35,7 @@ export interface Plan {
   /** The gameweek the plan was last checked against FPL's squad; overrides from older weeks are dropped. */
   from?: number;
 }
-export const CHIP_NAMES: Record<ChipKey, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
+export const CHIP_NAMES: Record<ChipKey, string> = { wildcard: "Wildcard", freehit: "Free hit", bboost: "Bench boost", "3xc": "Triple captain" };
 const chipAt = (plan: Plan, gw: number) => plan.chips?.[String(gw)];
 
 export const SQUAD_SHAPE: Record<string, number> = { GKP: 2, DEF: 5, MID: 5, FWD: 3 };

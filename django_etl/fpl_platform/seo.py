@@ -49,6 +49,11 @@ PAGES = {
         "Analyse any FPL manager · AeroFPL",
         "Look up any Fantasy Premier League manager to review their season history, squad and gameweek performance.",
     ),
+    "/my-team": (
+        "My FPL team this week · AeroFPL",
+        "Your Fantasy Premier League team for the coming gameweek: fixtures, projected points, "
+        "the deadline, bank, free transfers and chips left.",
+    ),
     "/planner": (
         "FPL transfer planner · AeroFPL",
         "Plan your Fantasy Premier League transfers and chips for the gameweeks ahead.",
