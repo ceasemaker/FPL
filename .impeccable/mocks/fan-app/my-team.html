@@ -72,28 +72,28 @@ main { padding-bottom: 96px; }
 .stat span { color: var(--muted); font-size: 12px; line-height: 1.25; display: block; margin-top: 2px; }
 .stat.hero b { color: var(--lime); }
 
-/* ---------- pitch ---------- */
-.pitch-wrap { position: relative; }
-.pitch {
-  position: relative; overflow: hidden;
-  background: repeating-linear-gradient(180deg, var(--grass-a) 0 56px, var(--grass-b) 56px 112px);
-  padding: 34px 6px 26px;
-  display: grid; gap: 18px;
+/* ---------- pitch scene (perspective) ---------- */
+.scene {
+  position: relative; overflow: hidden; height: 760px;
+  background:
+    radial-gradient(60% 40% at 0% 0%, rgba(165,255,1,.10), transparent 70%),
+    radial-gradient(60% 40% at 100% 0%, rgba(165,255,1,.08), transparent 70%),
+    linear-gradient(180deg, #1d2320 0%, #131614 55%, #101011 100%);
 }
-.pitch::before { /* depth: darker at the far end */
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,0) 40%, rgba(0,0,0,.12));
-}
-.pitch { --board-h: 30px; padding-top: calc(var(--board-h) + 30px) !important; padding-bottom: 92px !important; }
-.pitch svg.lines { position: absolute; top: var(--board-h); left: 0; right: 0; bottom: 0; width: 100%; height: calc(100% - var(--board-h)); pointer-events: none; }
-/* Stadium hoarding behind the goal: our name, so every screenshot carries it. */
-.adboard { position: absolute; top: 0; left: 0; right: 0; height: var(--board-h); z-index: 1; display: flex; align-items: center; justify-content: space-around; gap: 18px; overflow: hidden; background: linear-gradient(180deg, #b4ff2a, #9bf000); border-bottom: 2px solid #5c8f00; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
-.adboard span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--lime-ink); font-size: 12.5px; font-weight: 800; font-variation-settings: "wdth" 85; letter-spacing: .01em; }
-.adboard span.url { color: #2d4500; font-weight: 600; }
-.adboard svg { width: 18px; height: 18px; flex: none; }
-/* Our mark mown into the centre circle. */
-.grass-mark { position: absolute; left: 50%; bottom: 14px; width: 60px; height: 60px; transform: translateX(-50%); opacity: .16; pointer-events: none; }
+.scene svg.field { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.scene-rows { position: absolute; inset: 0; z-index: 3; }
+.scene-row { position: absolute; display: flex; justify-content: space-evenly; align-items: flex-start; }
+.scene-row .player { transform: scale(var(--s, 1)); transform-origin: top center; }
+/* Boards standing on the far touchline either side of the goal. */
+.board { position: absolute; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: linear-gradient(180deg, #ffffff, #eef0f2); color: #101011; border-radius: 6px 6px 2px 2px;
+  font-weight: 800; font-size: 15px; font-variation-settings: "wdth" 88; white-space: nowrap; letter-spacing: -.005em;
+  box-shadow: 0 5px 0 0 #b8bdc4, 0 12px 18px rgba(0,0,0,.4); }
+.board svg { width: 22px; height: 22px; flex: none; }
+.board .globe { width: 20px; height: 20px; fill: none; stroke: #101011; stroke-width: 2; }
+.board.url { font-weight: 700; }
 .row { position: relative; display: flex; justify-content: space-evenly; align-items: flex-start; }
+.player { z-index: 1; }
 
 .player { position: relative; width: 80px; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; border-radius: 10px; }
 .player:hover .plate-name { background: #2e2e31; }
@@ -108,10 +108,10 @@ main { padding-bottom: 96px; }
 .plate-meta .fx { padding: 2px 4px; color: #fff; }
 .plate-meta .xp { padding: 2px 6px; background: rgba(16,16,17,.92); color: var(--text); }
 
-.bench { background: #161617; padding: 14px 6px 16px; }
+.bench { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 4; padding: 12px 6px 14px; border-radius: 16px; background: rgba(16,16,17,.62); backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.35); }
 .bench-head { display: flex; justify-content: space-between; padding: 0 10px 10px; color: var(--muted); font-size: 13px; }
 .bench .row { justify-content: space-around; }
-.bench .player { opacity: .92; }
+
 .bench-pos { font-size: 11.5px; color: var(--faint); margin-bottom: 4px; font-weight: 600; }
 
 .actions { display: flex; gap: 10px; padding: 16px; }
@@ -194,11 +194,11 @@ main { padding-bottom: 96px; }
   .team-head { padding-top: 0; }
   .team-name { font-size: 40px; }
   .pitch-card { border-radius: var(--radius-l); overflow: hidden; }
-  .pitch { --board-h: 36px; padding: 44px 24px 36px; gap: 26px; }
-  .adboard span { font-size: 14px; }
-  .adboard svg { width: 22px; height: 22px; }
-  .grass-mark { width: 84px; height: 84px; bottom: 20px; }
-  .pitch { padding-bottom: 124px !important; }
+  .scene { height: 980px; }
+  .board { font-size: 20px; gap: 10px; }
+  .board svg { width: 28px; height: 28px; }
+  .board .globe { width: 26px; height: 26px; }
+  .bench { left: 16px; right: 16px; bottom: 16px; }
   .player { width: 104px; }
   .shirt { width: 66px; height: 66px; }
   .plate-name { font-size: 14px; }
@@ -268,21 +268,13 @@ main { padding-bottom: 96px; }
       <div class="stats num" id="stats"></div>
 
       <div class="pitch-card">
-        <div class="pitch" id="pitch">
-          <div class="adboard" aria-hidden="true"></div>
-          <svg class="grass-mark" aria-hidden="true"><use href="#aero-mark-grass"/></svg>
-          <svg class="lines" viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true">
-            <g fill="none" stroke="rgba(255,255,255,.26)" stroke-width="2" vector-effect="non-scaling-stroke">
-              <rect x="6" y="4" width="388" height="592" vector-effect="non-scaling-stroke"/>
-              <rect x="88" y="4" width="224" height="92" vector-effect="non-scaling-stroke"/>
-              <rect x="150" y="4" width="100" height="34" vector-effect="non-scaling-stroke"/>
-              <path d="M160 96 Q200 130 240 96" vector-effect="non-scaling-stroke"/>
-              <path d="M130 596 A70 70 0 0 1 270 596" vector-effect="non-scaling-stroke"/>
-              <line x1="6" y1="596" x2="394" y2="596" vector-effect="non-scaling-stroke"/>
-            </g>
-          </svg>
+        <div class="scene" id="scene">
+          <svg class="field" id="field" aria-hidden="true"></svg>
+          <div class="board" id="board-l" aria-hidden="true"><svg><use href="#aero-mark"/></svg>AeroFPL</div>
+          <div class="board url" id="board-r" aria-hidden="true"><svg class="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></svg>aerofpl.net</div>
+          <div class="scene-rows" id="rows"></div>
+          <div class="bench" id="bench"></div>
         </div>
-        <div class="bench" id="bench"></div>
       </div>
 
       <div class="actions">
@@ -379,18 +371,120 @@ window.SQUAD={"meta": {"teamName": "Didier Drogon", "overallRank": 1788247, "poi
   }
 
   function renderPitch() {
-    const pitch = document.getElementById("pitch");
-    pitch.querySelectorAll(".row").forEach((r) => r.remove());
+    const rows = document.getElementById("rows");
+    rows.innerHTML = "";
     ["GKP", "DEF", "MID", "FWD"].forEach((pos) => {
       const row = document.createElement("div");
-      row.className = "row";
+      row.className = "scene-row";
+      row.dataset.pos = pos;
       row.innerHTML = starters().filter((p) => p.pos === pos).map((p) => playerHTML(p, false)).join("");
-      pitch.appendChild(row);
+      rows.appendChild(row);
     });
     document.getElementById("bench").innerHTML = `
       <div class="bench-head"><span>Bench</span><span class="num">${bench().reduce((t, p) => t + (p.xp[GW] || 0), 0).toFixed(1)} projected</span></div>
       <div class="row">${bench().map((p) => playerHTML(p, true)).join("")}</div>`;
+    layoutScene();
   }
+
+  /* ---------- the pitch in perspective ----------
+     Flat pitch coordinates are metres: x across (-34..34), d down the pitch
+     from our goal line (0) towards the halfway line (52.5) and beyond.
+     The far end is narrower (ratio R), and depth is foreshortened the way a
+     camera sees it, so markings and spacing read as 3D. */
+  const R = 0.7;          // far width as a share of near width
+  const LMAX = 72;        // metres of grass shown, down to the bottom of the scene
+  const ROW_D = { GKP: 5, DEF: 19.5, MID: 35, FWD: 50 };
+  function layoutScene() {
+    const scene = document.getElementById("scene");
+    const W = scene.clientWidth, H = scene.clientHeight;
+    const desk = W >= 600;
+    const y0 = desk ? 84 : 60;              // screen y of the far goal line
+    const nearW = W * 0.98;
+    const widthAt = (d) => 1 / (1 / R - (d / LMAX) * (1 / R - 1));   // share of near width
+    const yAt = (d) => y0 + ((widthAt(d) - R) / (1 - R)) * (H - y0);
+    const xAt = (x, d) => W / 2 + (x / 34) * (nearW / 2) * widthAt(d);
+    const pt = (x, d) => `${xAt(x, d).toFixed(1)},${yAt(d).toFixed(1)}`;
+    const poly = (pts) => pts.map(([x, d]) => pt(x, d)).join(" ");
+    const arc = (cx, cd, r, a0, a1, n = 40) => {
+      const out = [];
+      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * (i / n); out.push([cx + r * Math.cos(a), cd + r * Math.sin(a)]); }
+      return out;
+    };
+
+    // grass: mown bands, wider than the lines to leave run-off
+    const BAND = 5.25, ROFF = 4;
+    let grass = "";
+    for (let d = -6, i = 0; d < LMAX; d += BAND, i++) {
+      grass += `<polygon points="${poly([[-34 - ROFF, d], [34 + ROFF, d], [34 + ROFF, Math.min(d + BAND, LMAX)], [-34 - ROFF, Math.min(d + BAND, LMAX)]])}" fill="${i % 2 ? "#2a8247" : "#25763f"}"/>`;
+    }
+    const edge = poly([[-34 - ROFF, -6], [34 + ROFF, -6], [34 + ROFF, LMAX], [-34 - ROFF, LMAX]]);
+
+    // markings
+    const L = [];
+    L.push(poly([[-34, LMAX], [-34, 0], [34, 0], [34, LMAX]]));             // touchlines + goal line
+    L.push(poly([[-34, 52.5], [34, 52.5]]));                                 // halfway
+    // The scene is taller than a real half pitch (the player cards need the
+    // room), so depth is stretched. Boxes are drawn shallower and circles as
+    // flattened ellipses in screen space, which is how a pitch lying flat looks.
+    const BOX = 12, SIX = 4.2, SPOT = 8.6;
+    L.push(poly([[-20.16, 0], [-20.16, BOX], [20.16, BOX], [20.16, 0]]));   // penalty area
+    L.push(poly([[-9.16, 0], [-9.16, SIX], [9.16, SIX], [9.16, 0]]));       // goal area
+    const ell = (d, rM, a0, a1, flat = 0.42, n = 56) => {
+      const cx = xAt(0, d), cy = yAt(d), rx = rM * (nearW / 68) * widthAt(d), ry = rx * flat, out = [];
+      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * (i / n); out.push(`${(cx + rx * Math.cos(a)).toFixed(1)},${(cy + ry * Math.sin(a)).toFixed(1)}`); }
+      return out.join(" ");
+    };
+    const D = Math.acos((BOX - SPOT) / 9.15);
+    L.push(ell(SPOT, 9.15, Math.PI / 2 - D, Math.PI / 2 + D, 0.42, 24));     // penalty arc
+    L.push(ell(52.5, 9.15, 0, Math.PI * 2));                                 // centre circle
+    L.push(poly(arc(-34, 0, 1, 0, Math.PI / 2, 8)));                         // corner arcs
+    L.push(poly(arc(34, 0, 1, Math.PI / 2, Math.PI, 8)));
+    const spot = (d) => `<ellipse cx="${xAt(0, d)}" cy="${yAt(d)}" rx="${2.2 * widthAt(d)}" ry="${1.6 * widthAt(d)}" fill="rgba(255,255,255,.8)"/>`;
+
+    // the goal: drawn a little larger than life so it reads at phone size
+    const gw = 7.32 * 1.7, gh = (desk ? 34 : 26), gx0 = xAt(-gw / 2, 0), gx1 = xAt(gw / 2, 0), gy = yAt(0);
+    const back = 7;
+    const goal = `
+      <defs><pattern id="net" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="rgba(255,255,255,.35)" stroke-width=".8"/></pattern></defs>
+      <polygon points="${gx0 + back},${gy - gh - back} ${gx1 - back},${gy - gh - back} ${gx1},${gy - gh} ${gx0},${gy - gh}" fill="url(#net)"/>
+      <rect x="${gx0 + back}" y="${gy - gh - back}" width="${gx1 - gx0 - 2 * back}" height="${gh}" fill="url(#net)"/>
+      <path d="M${gx0},${gy} V${gy - gh} H${gx1} V${gy}" fill="none" stroke="#fff" stroke-width="${desk ? 4 : 3}" stroke-linejoin="round"/>`;
+
+    const field = document.getElementById("field");
+    field.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    field.innerHTML = `
+      <defs>
+        <clipPath id="grass-clip"><polygon points="${edge}"/></clipPath>
+        <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#000" stop-opacity=".32"/>
+          <stop offset=".45" stop-color="#000" stop-opacity=".06"/>
+          <stop offset="1" stop-color="#fff" stop-opacity=".05"/>
+        </linearGradient>
+      </defs>
+      <g>${grass}</g>
+      <rect width="${W}" height="${H}" fill="url(#haze)" clip-path="url(#grass-clip)"/>
+      <g fill="none" stroke="rgba(255,255,255,.72)" stroke-width="${desk ? 2.4 : 1.8}" stroke-linejoin="round">${L.map((pts) => `<polyline points="${pts}"/>`).join("")}</g>
+      ${spot(SPOT)}${spot(52.5)}
+      ${goal}`;
+
+    // boards stand just behind the goal line, either side of the goal
+    const bh = desk ? 52 : 34, gap = desk ? 14 : 8;
+    const bl = document.getElementById("board-l"), br = document.getElementById("board-r");
+    const bw = Math.min(desk ? 260 : 150, (gx0 - gap) - xAt(-34, 0) + 24);
+    Object.assign(bl.style, { left: `${gx0 - gap - bw}px`, width: `${bw}px`, height: `${bh}px`, top: `${gy - bh - (desk ? 4 : 2)}px` });
+    Object.assign(br.style, { left: `${gx1 + gap}px`, width: `${bw}px`, height: `${bh}px`, top: `${gy - bh - (desk ? 4 : 2)}px` });
+
+    // player rows: placed by depth, a touch smaller towards the far end
+    const blockH = desk ? 112 : 92;
+    document.querySelectorAll(".scene-row").forEach((row) => {
+      const d = ROW_D[row.dataset.pos];
+      const s = 0.84 + 0.16 * ((widthAt(d) - R) / (1 - R));
+      const left = Math.max(4, xAt(-40, d)), right = Math.min(W - 4, xAt(40, d));
+      Object.assign(row.style, { left: `${left}px`, width: `${right - left}px`, top: `${yAt(d) - blockH * s * 0.62}px` });
+      row.style.setProperty("--s", s.toFixed(3));
+    });
+  }
+  window.addEventListener("resize", layoutScene);
 
   function renderTicker() {
     const rows = squad.map((p) => `
@@ -468,11 +562,6 @@ window.SQUAD={"meta": {"teamName": "Didier Drogon", "overallRank": 1788247, "poi
     }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && root.classList.contains("open")) closeSheet(); });
-
-  // Board items repeat to fill whatever width the pitch has.
-  const board = document.querySelector(".adboard");
-  const unit = '<span><svg><use href="#aero-mark"/></svg>AeroFPL</span><span class="url">aerofpl.net</span>';
-  board.innerHTML = unit.repeat(6);
 
   renderStats(); renderPitch(); renderTicker(); renderChips();
 })();
