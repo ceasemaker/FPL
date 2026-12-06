@@ -44,9 +44,14 @@ class BonusTests(SimpleTestCase):
         self.assertEqual(live.bonus_from_bps(self.rows(30, 20, 20, 10)), {1: 3, 2: 2, 3: 2})
         self.assertEqual(live.bonus_from_bps(self.rows(30, 20, 10, 10)), {1: 3, 2: 2, 3: 1, 4: 1})
 
+    def test_no_provisional_bonus_in_the_first_twenty_minutes(self):
+        bps = {"identifier": "bps", "h": [{"element": i, "value": 3} for i in range(1, 12)], "a": []}
+        early = {"id": 1, "team_h": 1, "team_a": 2, "started": True, "finished_provisional": False, "minutes": 2, "stats": [bps]}
+        self.assertEqual(live.fixture_rows([early])[0]["bonus"], {})
+
     def test_provisional_only_for_started_games_without_published_bonus(self):
         bps = {"identifier": "bps", "h": [{"element": 1, "value": 30}], "a": [{"element": 2, "value": 20}, {"element": 3, "value": 5}]}
-        live_game = {"id": 1, "team_h": 1, "team_a": 2, "started": True, "finished_provisional": False, "stats": [bps]}
+        live_game = {"id": 1, "team_h": 1, "team_a": 2, "started": True, "finished_provisional": False, "minutes": 55, "stats": [bps]}
         settled = {**live_game, "id": 2, "finished_provisional": True,
                    "stats": [bps, {"identifier": "bonus", "h": [{"element": 1, "value": 3}], "a": []}]}
         not_started = {**live_game, "id": 3, "started": False}
@@ -277,10 +282,6 @@ class LivePayloadTests(TestCase):
         self.assertEqual(([r["entry"] for r in d["rows"]], d["missing"], d["pending"], d["youMissing"]), ([1, 3], 0, 1, False))
         self.assertEqual(len(live.league_live(55, 3)["rows"]), 3)  # next refresh fills in
 
-    def test_no_team_marker_reads_as_not_found(self):
-        cache.set("live:picks:9:14:v3", live.NO_TEAM, 60)
-        with self.assertRaises(live.ManagerNotFound):
-            live.manager_picks(9, 14)
 
     @mock.patch.object(live, "FPLClient", FakeFPL)
     def test_league_must_be_one_of_yours(self):

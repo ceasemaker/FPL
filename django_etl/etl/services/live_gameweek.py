@@ -35,6 +35,7 @@ from .planner import CHIPS, POSITIONS, ManagerNotFound, _gameweeks
 
 logger = logging.getLogger(__name__)
 
+BONUS_FROM_MINUTE = 20
 LIVE_TTL = 60            # seconds, while any game is unfinished
 SETTLED_TTL = 10 * 60    # once every game is over
 PICKS_TTL = 6 * 60 * 60  # picks can't change after the deadline
@@ -46,7 +47,6 @@ MIN_IN_XI = {1: 1, 2: 3, 3: 2, 4: 1}
 # other must stay free for everyone else. A second cold build shows what's cached and fills
 # in the rest on its next refresh.
 _cold_builds = threading.BoundedSemaphore(1)
-NO_TEAM = {"noTeam": True}  # cached for members with no picks this gameweek (joined after the deadline)
 EMPTY = {"points": 0, "minutes": 0, "bonus": 0, "provisional": 0, "status": "blank"}
 
 class NoGameweek(Exception):
@@ -83,7 +83,10 @@ def fixture_rows(raw: list[dict]) -> list[dict]:
         official = _stat(f, "bonus")
         bps = _stat(f, "bps")
         has_official = bool((official.get("h") or []) + (official.get("a") or []))
-        provisional = {} if has_official or not f.get("started") else bonus_from_bps((bps.get("h") or []) + (bps.get("a") or []))
+        # Like FPL's own app, provisional bonus only from 20 minutes in: before then most of the
+        # side shares the same BPS and would all "earn" 3.
+        settled_enough = f.get("finished_provisional") or f.get("finished") or (f.get("minutes") or 0) >= BONUS_FROM_MINUTE
+        provisional = {} if has_official or not f.get("started") or not settled_enough else bonus_from_bps((bps.get("h") or []) + (bps.get("a") or []))
         rows.append({
             "id": f["id"], "h": f.get("team_h"), "a": f.get("team_a"),
             "hs": f.get("team_h_score"), "as": f.get("team_a_score"),
@@ -305,8 +308,6 @@ def manager_picks(entry: int, gw: int, client: FPLClient | None = None) -> dict:
     key = f"live:picks:{entry}:{gw}:v3"
     cached = cache.get(key)
     if cached is not None:
-        if cached.get("noTeam"):  # a league build found he has no team this gameweek
-            raise ManagerNotFound(f"{entry} has no picks for gameweek {gw}")
         return cached
     if client is None:
         slim = _fetch_picks(entry, gw)
@@ -525,11 +526,15 @@ def league_live(league_id: int, manager_id: int) -> dict:
     if start > gw:
         raise LeagueNotStarted(start)  # (and gameweek start - 1 must be over before we take its total)
     keys = {("picks", e["entry"]): f"live:picks:{e['entry']}:{gw}:v3" for e in entries}
+    # Members FPL had no picks for (joined after the deadline) are remembered apart, so a passing
+    # 404 here never blocks that manager's own live page.
+    no_team_keys = {e["entry"]: f"live:noteam:{e['entry']}:{gw}:v1" for e in entries}
+    known_no_team = {entry for entry, key in no_team_keys.items() if key in cache.get_many(list(no_team_keys.values()))}
     if start > 1:
         keys.update({("before", e["entry"]): f"live:before:{e['entry']}:{start}:v1" for e in entries})
     got = cache.get_many(list(keys.values()))
     jobs = {k: ((_fetch_picks, (k[1], gw)) if k[0] == "picks" else (_fetch_points_before, (k[1], start)))
-            for k, key in keys.items() if key not in got}
+            for k, key in keys.items() if key not in got and k[1] not in known_no_team}
     skipped = 0
     if jobs and _cold_builds.acquire(blocking=False):
         try:
@@ -544,7 +549,8 @@ def league_live(league_id: int, manager_id: int) -> dict:
         skipped = len({k[1] for k in jobs} - {manager_id})
     if not_found:
         # Short: a 404 just after the deadline can be FPL still processing it.
-        cache.set_many({keys[k]: NO_TEAM for k in not_found if k[0] == "picks"}, 10 * 60)
+        cache.set_many({no_team_keys[k[1]]: 1 for k in not_found if k[0] == "picks"}, 10 * 60)
+    not_found |= {("picks", entry) for entry in known_no_team}
     if fresh:
         cache.set_many({keys[k]: v for k, v in fresh.items() if k[0] == "picks"}, PICKS_TTL)
         # Points before a league began never change.
@@ -555,9 +561,6 @@ def league_live(league_id: int, manager_id: int) -> dict:
         pk = value(("picks", e["entry"]))
         offset = value(("before", e["entry"])) if start > 1 else 0
         if pk is None or offset is None:
-            continue
-        if pk.get("noTeam"):
-            not_found.add(("picks", e["entry"]))
             continue
         loaded.append((e, {**pk, "before": pk["before"] - offset}))
     no_team = sum(1 for k in not_found if k[0] == "picks")
@@ -574,7 +577,7 @@ def league_live(league_id: int, manager_id: int) -> dict:
         captain_mult = 3 if pk["chip"] == "3xc" else 2
         vice = next((p["element"] for p in pk["picks"] if p.get("is_vice_captain")), None)
         for w in s["waiting"]:  # for ownership, the likely replacement counts, not the starter who didn't play
-            takes_armband = w["out"] == s["captain"] and w["in"] == vice
+            takes_armband = w["in"] == vice and not s["captainPlayed"]
             mults[w["in"]], mults[w["out"]] = (captain_mult if takes_armband else 1), 0
         rows.append({"entry": e["entry"], "team": e["team"], "you": e["entry"] == manager_id, "outside": bool(e.get("outside")),
                      "gw": s["points"], "hits": s["hits"], "chip": CHIPS.get(s["chip"] or "", None), "left": s["playersLeft"],

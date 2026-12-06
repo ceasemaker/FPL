@@ -151,7 +151,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
     fetch(`/api/live/league/${leagueId}/?manager=${managerId}`)
       .then(async (r) => {
         if (!r.ok) {
-          if (alive && r.status >= 400 && r.status < 500) setStuck(true);
+          if (alive && (r.status === 403 || r.status === 409)) setStuck(true); // not your league, or not started
           throw new Error((await r.json().catch(() => ({}))).error ?? "That league couldn't be loaded. Try again in a minute.");
         }
         if (alive) setStuck(false);
@@ -224,7 +224,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
             <p className="mt-key">
               <b>Live rank</b> is by total points with this gameweek's live score{data.league.more ? `, among the top ${data.league.shown} of the league` : ""}; the arrows show the change since the gameweek began.
               {" "}<b>Left</b> counts players still to play, including bench players who may come on. A struck-through captain didn't play.
-              {data.pending > 0 ? ` ${data.pending} more team${data.pending > 1 ? "s are" : " is"} still loading and will appear on the next refresh.` : ""}
+              {data.pending > 0 ? ` ${data.pending} more team${data.pending > 1 ? "s are" : " is"} still loading${gameweekOver ? "; reload the page to see them" : " and will appear on the next refresh"}.` : ""}
               {data.missing > 0 ? ` ${data.missing} team${data.missing > 1 ? "s" : ""} couldn't be loaded from FPL and ${data.missing > 1 ? "are" : "is"} left out.` : ""}
             </p>
           </section>
