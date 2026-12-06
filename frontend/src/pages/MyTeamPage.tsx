@@ -36,6 +36,10 @@ export function MyTeamPage() {
   const [data, setData] = useState<PlannerData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // Re-render once a minute so the deadline countdown stays true.
+  const [, setNow] = useState(0);
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(t); }, []);
 
   useEffect(() => {
     if (!managerId) return;
@@ -55,7 +59,7 @@ export function MyTeamPage() {
       .catch((e: Error) => { if (alive) setError(e.message); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [managerId]);
+  }, [managerId, attempt]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -63,6 +67,7 @@ export function MyTeamPage() {
     if (!/^\d+$/.test(id)) { setError("Your manager ID is a number, like 576154."); return; }
     setParams({ manager: id }, { replace: true });
     setManagerId(Number(id));
+    setAttempt((n) => n + 1);
   };
 
   const view = useMemo(() => {
@@ -75,15 +80,23 @@ export function MyTeamPage() {
       const fx = data.fixtures[team]?.[String(gw)]?.fixtures ?? [];
       return fx.length ? fx.map((f) => `${f.opp} (${f.home ? "H" : "A"})`).join(", ") : "No game";
     };
-    const players: (SquadPlayer & { fixture: string; xp: number | null })[] = data.squad.map((s) => {
-      const p = byId.get(s.id)!;
-      return { id: p.id, name: p.name, team: p.team, teamShort: p.teamShort, position: (p.position || "MID") as SquadPlayer["position"], points: p.points, fixture: fixtureText(p.team), xp: projected(data, p.id, gw) };
+    // A double gameweek won't fit two fixtures on a plate; the full list goes to screen readers.
+    const plateText = (team: string) => {
+      const n = data.fixtures[team]?.[String(gw)]?.fixtures.length ?? 0;
+      return n > 1 ? `${n} games` : fixtureText(team);
+    };
+    // A squad player FPL no longer lists (left the league mid-season) has no player row: leave him out.
+    const players: (SquadPlayer & { fixture: string; plate: string; xp: number | null })[] = data.squad.flatMap((s) => {
+      const p = byId.get(s.id);
+      if (!p) return [];
+      return [{ id: p.id, name: p.name, team: p.team, teamShort: p.teamShort, position: (p.position || "MID") as SquadPlayer["position"], points: p.points, fixture: fixtureText(p.team), plate: plateText(p.team), xp: projected(data, p.id, gw) }];
     });
+    const available = [...sheet.xi, ...sheet.bench].some((id) => projected(data, id, gw) != null);
     const deadline = data.gameweeks.find((g) => g.gameweek === gw)?.deadline ?? null;
     const chips = data.chips.filter((c) => c.available).map((c) => CHIP_NAMES[c.key as ChipKey] ?? c.name);
     const fplOnly = new Set(data.projections.fplOnly);
     const anyFplOnly = [...sheet.xi, ...sheet.bench].some((id) => fplOnly.has(id));
-    return { gw, sheet, pts, players, deadline, chips, anyFplOnly };
+    return { gw, sheet, pts, players, deadline, chips, anyFplOnly, available };
   }, [data]);
 
   if (!data || !view) {
@@ -101,7 +114,7 @@ export function MyTeamPage() {
     );
   }
 
-  const { gw, sheet, pts, players, deadline, chips, anyFplOnly } = view;
+  const { gw, sheet, pts, players, deadline, chips, anyFplOnly, available } = view;
   const record = data.projections.record;
   const left = timeLeft(deadline);
   const xpById = new Map(players.map((p) => [p.id, p]));
@@ -130,7 +143,7 @@ export function MyTeamPage() {
       </header>
 
       <section className="mt-stats" aria-label="This week">
-        <div><small>Projected points</small><b>{pts.total.toFixed(1)}</b><span>XI {pts.xi.toFixed(1)}, captain +{pts.captain.toFixed(1)}</span></div>
+        <div><small>Projected points</small>{available ? <><b>{pts.total.toFixed(1)}</b><span>XI {pts.xi.toFixed(1)}, captain +{pts.captain.toFixed(1)}</span></> : <><b>Not yet</b><span>no forecast for gameweek {gw} yet</span></>}</div>
         <div><small>Free transfers</small><b>{data.freeTransfers}</b><span>estimate</span></div>
         <div><small>Bank</small><b>{money(data.bank)}</b></div>
         <div><small>Team value</small><b>{data.teamValue != null ? money(data.teamValue) : "–"}</b></div>
@@ -145,22 +158,22 @@ export function MyTeamPage() {
 
       <section className="aero-card mt-pitch-card">
         <div className="mt-pitch-head">
-          <h2>Your team for gameweek {gw}</h2>
+          <h2>Your team</h2>
           <div className="mt-chips" aria-label="Chips left">
             {chips.length ? chips.map((c) => <span key={c} className="mt-chip">{c}</span>) : <span className="mt-chip none">No chips left</span>}
           </div>
         </div>
         <SquadPitch
           squad={{ players, xi: sheet.xi, bench: sheet.bench, captain: sheet.captain ?? -1, vice: sheet.vice ?? -1 }}
-          detail={(p) => xpById.get(p.id)?.fixture ?? p.teamShort}
+          detail={(p) => xpById.get(p.id)?.plate ?? p.teamShort}
           stat={(p) => { const x = xpById.get(p.id)?.xp; return x != null ? x.toFixed(1) : "–"; }}
           describe={(p) => { const x = xpById.get(p.id); return `${x?.fixture ?? ""}, ${x?.xp != null ? `${x.xp.toFixed(1)} projected points` : "no projection"}`; }}
         />
         <p className="mt-key">
-          <b>Numbers on the plates</b> are projected points for gameweek {gw} from the AeroFPL forecast.
+          <b>This is your team from gameweek {data.currentGameweek}</b>, the latest picks FPL makes public. Transfers and captain changes you've made since show here once the gameweek {gw} deadline passes; try them out in the <Link to={`/planner?manager=${data.managerId}`}>transfer planner</Link>.
+          {" "}<b>Numbers on the plates</b> are projected points for gameweek {gw} from the AeroFPL forecast.
           {record ? ` Tested on ${record.playerWeeks.toLocaleString("en-GB")} player-weeks across ${record.seasons.join(", ")}, it was off by ${record.modelError.toFixed(2)} points a week on average, against ${record.formError.toFixed(2)} for a guess from form alone.` : ""}
           {" "}It is a guide, not a promise.{anyFplOnly ? " Players it has no history for show FPL's own expected points." : ""}
-          {" "}This is your team as FPL has it now; change it in the <Link to={`/planner?manager=${data.managerId}`}>transfer planner</Link>.
         </p>
       </section>
     </main>
