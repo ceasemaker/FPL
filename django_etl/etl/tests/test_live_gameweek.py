@@ -76,6 +76,11 @@ class BonusTests(SimpleTestCase):
         st = live.player_states([{"id": 10, "stats": {"total_points": 9, "minutes": 90, "bonus": 3}, "explain": explain}], fixtures, {10: 1})
         self.assertEqual((st[10]["points"], st[10]["provisional"]), (9, 0))
 
+    def test_confirmed_bonus_the_live_feed_has_not_caught_up_with(self):
+        fixtures = [{"id": 1, "h": 1, "a": 2, "started": True, "done": True, "bonus": {}, "official": {10: 3}}]
+        st = live.player_states([{"id": 10, "stats": {"total_points": 6, "minutes": 90, "bonus": 0}, "explain": [{"fixture": 1, "stats": []}]}], fixtures, {10: 1})
+        self.assertEqual((st[10]["points"], st[10]["provisional"]), (9, 3))
+
     def test_games_from_the_live_feed_when_the_club_is_unknown(self):
         fixtures = [{"id": 2, "h": 3, "a": 4, "started": False, "done": False, "bonus": {}}]
         st = live.player_states([{"id": 40, "stats": {"minutes": 0}, "explain": [{"fixture": 2}]}], fixtures, {})

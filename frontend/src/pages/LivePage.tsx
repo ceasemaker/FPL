@@ -73,7 +73,6 @@ function YourTeam({ data }: { data: LiveData }) {
   const viceName = data.players.find((p) => p.vice)?.name;
   const viceTakesOver = data.players.some((p) => p.vice && p.multiplier > 1);
   const vp = data.players.find((p) => p.vice);
-  const viceOnBench = !!vp && vp.slot > 11 && !vp.subIn && vp.minutes > 0;
   const viceMayPlay = !!vp && vp.minutes === 0 && (vp.status === "to_play" || vp.status === "playing");
   const viceIsOn = viceTakesOver && !viceMayPlay; // he has played: the armband is his
   const anyProvisional = data.players.some((p) => p.provisional > 0 && (p.multiplier > 0 || p.slot <= 11));
@@ -107,7 +106,7 @@ function YourTeam({ data }: { data: LiveData }) {
         {data.subs.length > 0 && <p><b>Auto-subs:</b> {data.subs.map((s) => `${name(s.in)} on for ${name(s.out)}`).join("; ")}.</p>}
         {data.waiting.length > 0 && <p><b>Waiting:</b> {data.waiting.map((w) => w.in ? `${name(w.out)} didn't play; ${name(w.in)} comes on if he plays` : `${name(w.out)} didn't play; his sub depends on the one before`).join("; ")}.</p>}
         {!data.captainPlayed && captainName && (
-          <p><b>Captain:</b> {viceIsOn ? `${captainName} didn't play, so the armband passes to ${viceName}.` : viceMayPlay ? `${captainName} didn't play; ${viceName} takes the armband if he plays and is in the side.` : `${captainName} didn't play, and ${viceOnBench ? `${viceName} is on the bench` : "nor did the vice-captain"}, so nobody's points are ${data.chip === "3xc" ? "tripled" : "doubled"}.`}</p>
+          <p><b>Captain:</b> {viceIsOn ? `${captainName} didn't play, so the armband passes to ${viceName}.` : viceMayPlay ? `${captainName} didn't play; ${viceName} takes the armband if he plays and is in the side.` : `${captainName} didn't play, and nor did the vice-captain, so nobody's points are ${data.chip === "3xc" ? "tripled" : "doubled"}.`}</p>
         )}
       </div>
       <p className="mt-key">
@@ -256,6 +255,7 @@ export function LivePage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const tab = params.get("view") === "league" ? "league" : "team";
   const current = useRef<number | null>(managerId);
   current.current = managerId;
@@ -272,8 +272,8 @@ export function LivePage() {
       })
       .then((d) => {
         if (current.current !== id) return; // the visitor has moved on to another team
-        setData(d); setError(null); safeSet("fpl_manager_id", String(d.manager.id)); if (!quiet) track("Live Loaded"); })
-      .catch((e: Error) => { if (!quiet && current.current === id) setError(e.message); })
+        setData(d); setError(null); setRefreshFailed(false); safeSet("fpl_manager_id", String(d.manager.id)); if (!quiet) track("Live Loaded"); })
+      .catch((e: Error) => { if (current.current !== id) return; if (quiet) setRefreshFailed(true); else setError(e.message); })
       .finally(() => { if (!quiet && current.current === id) setLoading(false); });
   }, []);
 
@@ -325,7 +325,7 @@ export function LivePage() {
           <p className="mt-eyebrow">Gameweek {g.id} · {g.over ? "final" : "live"}</p>
           <h1>{data.manager.team || "Your team"}</h1>
           <p className="mt-sub">
-            Updated {time(g.updatedAt)}{!g.over && ", refreshes every minute"}
+            {refreshFailed ? <>Couldn't refresh just now; showing {time(g.updatedAt)}</> : <>Updated {time(g.updatedAt)}{!g.over && ", refreshes every minute"}</>}
             {" · "}<button type="button" className="mt-link" onClick={() => { setData(null); setManagerId(null); setDraft(""); setParams({}, { replace: true }); }}>Load another team</button>
           </p>
         </div>

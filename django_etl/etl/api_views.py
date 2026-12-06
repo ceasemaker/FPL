@@ -3686,7 +3686,7 @@ def live_manager(request, manager_id):
         return JsonResponse({"error": "The first gameweek hasn't started yet. Live points begin at its deadline."}, status=404)
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find a team for that FPL manager ID this gameweek."}, status=404)
-    except Exception:
+    except requests.RequestException:  # FPL slow or down; our own bugs surface as 500s
         logger.exception("live manager %s failed", manager_id)
         return JsonResponse({"error": "FPL didn't answer just now. Try again in a minute."}, status=502)
 
@@ -3710,7 +3710,7 @@ def live_league(request, league_id):
         return JsonResponse({"error": "The first gameweek hasn't started yet. Live points begin at its deadline."}, status=404)
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find a team for that FPL manager ID this gameweek."}, status=404)
-    except Exception:
+    except requests.RequestException:  # FPL slow or down; our own bugs surface as 500s
         logger.exception("live league %s failed", league_id)
         return JsonResponse({"error": "That league couldn't be loaded from FPL. Try again in a minute."}, status=502)
 

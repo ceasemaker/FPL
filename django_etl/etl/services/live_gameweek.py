@@ -88,6 +88,7 @@ def fixture_rows(raw: list[dict]) -> list[dict]:
         settled_enough = f.get("finished_provisional") or f.get("finished") or (f.get("minutes") or 0) >= BONUS_FROM_MINUTE
         provisional = {} if has_official or not f.get("started") or not settled_enough else bonus_from_bps((bps.get("h") or []) + (bps.get("a") or []))
         rows.append({
+            "official": {r["element"]: r["value"] for r in (official.get("h") or []) + (official.get("a") or [])},
             "id": f["id"], "h": f.get("team_h"), "a": f.get("team_a"),
             "hs": f.get("team_h_score"), "as": f.get("team_a_score"),
             "started": bool(f.get("started")),
@@ -115,10 +116,10 @@ def player_states(elements: list[dict], fixtures: list[dict], team_of: dict[int,
         games = {f["id"]: f for f in by_team.get(team_of.get(pid), [])}
         games.update({fid: by_id[fid] for fid in explain if fid in by_id})
         games = list(games.values())
-        # Provisional bonus only where the live feed hasn't already counted real bonus for him
-        # (FPL can publish it between our two requests).
+        # Bonus the live feed hasn't counted for him yet: FPL's confirmed figure if the fixtures
+        # feed has it (the two feeds update separately), otherwise the provisional one from BPS.
         settled = lambda f: any(st.get("identifier") == "bonus" and st.get("points") for st in (explain.get(f["id"]) or {}).get("stats") or [])
-        provisional = sum(f["bonus"].get(pid, 0) for f in games if not settled(f))
+        provisional = sum((f.get("official") or {}).get(pid) or f["bonus"].get(pid, 0) for f in games if not settled(f))
         if not games:
             # No game known: a blank, unless we don't know his club (a new signing) and games remain.
             status = "blank" if team_of.get(pid) or all(f["done"] for f in fixtures) else "to_play"
@@ -250,7 +251,8 @@ def _build_snapshot(gw: int, client: FPLClient) -> dict:
     team_of = dict(Athlete.objects.values_list("id", "team_id"))
     states = player_states(live.get("elements", []), fixtures, team_of)
     return {"gameweek": gw, "fixtures": fixtures, "states": states, "at": timezone.now().isoformat(),
-            "over": all(f.get("confirmed") for f in fixtures)}  # bonus settled everywhere; no games counts as over
+            # Over once FPL has confirmed every game's bonus and the live feed has caught up with it.
+            "over": all(f.get("confirmed") for f in fixtures) and not any(st["provisional"] for st in states.values())}
 
 
 def _undo_fpl_subs(raw: dict) -> list[dict]:
@@ -577,13 +579,8 @@ def league_live(league_id: int, manager_id: int) -> dict:
     for e, pk in loaded:
         s = score_team(pk["picks"], pk["chip"], states, positions, pk["hits"])
         mults = {p["id"]: p["multiplier"] for p in s["players"]}
-        captain_mult = 3 if pk["chip"] == "3xc" else 2
-        vice = next((p["element"] for p in pk["picks"] if p.get("is_vice_captain")), None)
         for w in s["waiting"]:  # for ownership, the likely replacement counts, not the starter who didn't play
-            takes_armband = w["in"] == vice and not s["captainPlayed"]
-            mults[w["in"]], mults[w["out"]] = (captain_mult if takes_armband else 1), 0
-            if takes_armband and mults.get(s["captain"], 0) > 1:
-                mults[s["captain"]] = 1  # one armband per team
+            mults[w["in"]], mults[w["out"]] = 1, 0
         rows.append({"entry": e["entry"], "team": e["team"], "you": e["entry"] == manager_id, "outside": bool(e.get("outside")),
                      "gw": s["points"], "hits": s["hits"], "chip": CHIPS.get(s["chip"] or "", None), "left": s["playersLeft"],
                      "before": pk["before"], "total": pk["before"] + s["points"], "captain": s["captain"],
