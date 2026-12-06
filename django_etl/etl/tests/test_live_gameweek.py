@@ -65,6 +65,12 @@ class BonusTests(SimpleTestCase):
         self.assertEqual(st[20]["status"], "to_play")
         self.assertEqual(st[30]["status"], "blank")
 
+    def test_no_provisional_bonus_once_the_live_feed_has_the_real_one(self):
+        fixtures = [{"id": 1, "h": 1, "a": 2, "started": True, "done": True, "bonus": {10: 3}}]
+        explain = [{"fixture": 1, "stats": [{"identifier": "bonus", "points": 3, "value": 3}]}]
+        st = live.player_states([{"id": 10, "stats": {"total_points": 9, "minutes": 90, "bonus": 3}, "explain": explain}], fixtures, {10: 1})
+        self.assertEqual((st[10]["points"], st[10]["provisional"]), (9, 0))
+
     def test_games_from_the_live_feed_when_the_club_is_unknown(self):
         fixtures = [{"id": 2, "h": 3, "a": 4, "started": False, "done": False, "bonus": {}}]
         st = live.player_states([{"id": 40, "stats": {"minutes": 0}, "explain": [{"fixture": 2}]}], fixtures, {})
@@ -125,6 +131,12 @@ class AutoSubTests(SimpleTestCase):
         by = {p["id"]: p for p in r["players"]}
         self.assertEqual((by[10]["multiplier"], by[9]["multiplier"]), (2, 1))
 
+    def test_vice_armband_follows_the_chip_not_the_captains_pick(self):
+        picks = squad(chip="3xc")
+        picks[8]["multiplier"] = 0  # FPL's picks after it has applied its own subs
+        r = live.score_team(picks, "3xc", states(p9=(0, "done"), p13=(0, "done"), p14=(0, "done"), p15=(0, "done")), POS)
+        self.assertEqual(next(p for p in r["players"] if p["id"] == 10)["multiplier"], 3)
+
     def test_bench_boost_counts_everyone_and_makes_no_subs(self):
         r = live.score_team(squad(chip="bboost"), "bboost", states(p2=(0, "done")), POS, hits=4)
         self.assertEqual((r["subs"], r["gross"], r["points"], r["benchPoints"]), ([], 2 * 14 + 2, 26, 0))
@@ -155,7 +167,7 @@ class FakeFPL:
                 "entry_history": {"total_points": 900 + entry + 10 - (4 if entry == 2 else 0), "points": 10, "event_transfers_cost": 4 if entry == 2 else 0}}
 
     def get_manager_info(self, entry):
-        return {"name": f"Team {entry}", "leagues": {"classic": [{"id": 55}]}}
+        return {"name": f"Team {entry}", "leagues": {"classic": [{"id": 55, "league_type": "x"}, {"id": 314, "league_type": "s"}]}}
 
     def get_league_standings(self, league_id):
         return {"league": {"name": "Friends"}, "standings": {"has_next": False, "results": [
@@ -199,3 +211,5 @@ class LivePayloadTests(TestCase):
     def test_league_must_be_one_of_yours(self):
         with self.assertRaises(live.NotInLeague):
             live.league_live(99, 3)
+        with self.assertRaises(live.NotInLeague):  # public leagues are too big to fetch
+            live.league_live(314, 3)

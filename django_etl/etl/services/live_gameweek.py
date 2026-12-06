@@ -47,7 +47,6 @@ class NoGameweek(Exception):
     """No gameweek deadline has passed yet this season."""
 
 
-_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="live-gw")
 
 
 # ------------------------------------------------------------------ pure rules
@@ -84,6 +83,7 @@ def fixture_rows(raw: list[dict]) -> list[dict]:
             "hs": f.get("team_h_score"), "as": f.get("team_a_score"),
             "started": bool(f.get("started")),
             "done": bool(f.get("finished") or f.get("finished_provisional")),
+            "confirmed": bool(f.get("finished")),  # FPL has settled its bonus
             "minutes": f.get("minutes") or 0, "kickoff": f.get("kickoff_time"),
             "bonus": provisional,
         })
@@ -102,10 +102,14 @@ def player_states(elements: list[dict], fixtures: list[dict], team_of: dict[int,
     for e in elements:
         pid, s = e["id"], e.get("stats") or {}
         # The live feed lists his games; his club's fill in any it doesn't yet (a double's second game).
+        explain = {x.get("fixture"): x for x in e.get("explain") or []}
         games = {f["id"]: f for f in by_team.get(team_of.get(pid), [])}
-        games.update({x["fixture"]: by_id[x["fixture"]] for x in e.get("explain") or [] if x.get("fixture") in by_id})
+        games.update({fid: by_id[fid] for fid in explain if fid in by_id})
         games = list(games.values())
-        provisional = sum(f["bonus"].get(pid, 0) for f in games)
+        # Provisional bonus only where the live feed hasn't already counted real bonus for him
+        # (FPL can publish it between our two requests).
+        settled = lambda f: any(st.get("identifier") == "bonus" and st.get("points") for st in (explain.get(f["id"]) or {}).get("stats") or [])
+        provisional = sum(f["bonus"].get(pid, 0) for f in games if not settled(f))
         if not games:
             # No game known: a blank, unless we don't know his club (a new signing) and games remain.
             status = "blank" if team_of.get(pid) or all(f["done"] for f in fixtures) else "to_play"
@@ -116,7 +120,8 @@ def player_states(elements: list[dict], fixtures: list[dict], team_of: dict[int,
         else:
             status = "to_play"
         out[pid] = {"points": (s.get("total_points") or 0) + provisional, "minutes": s.get("minutes") or 0,
-                    "bonus": (s.get("bonus") or 0) + provisional, "provisional": provisional, "status": status}
+                    "bonus": (s.get("bonus") or 0) + provisional, "provisional": provisional, "status": status,
+                    "fixtures": [f["id"] for f in games]}
     return out
 
 
@@ -163,7 +168,7 @@ def score_team(picks: list[dict], chip: str | None, states: dict[int, dict], pos
                     break
         counting = set(xi)
     if captain and out(captain) and vice in counting and not out(vice):
-        mult[vice], mult[captain] = mult.get(captain) or 2, 1
+        mult[vice], mult[captain] = (3 if chip == "3xc" else 2), 1
     for p in picks:
         if p["element"] not in counting:
             mult[p["element"]] = 0
@@ -197,7 +202,7 @@ def current_gameweek() -> int | None:
 
 
 def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
-    key = f"live:gw:{gw}:v1"
+    key = f"live:gw:{gw}:v2"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -209,7 +214,7 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
     team_of = dict(Athlete.objects.values_list("id", "team_id"))
     states = player_states(live.get("elements", []), fixtures, team_of)
     snap = {"gameweek": gw, "fixtures": fixtures, "states": states, "at": timezone.now().isoformat(),
-            "over": all(f["done"] for f in fixtures)}  # no games at all counts as over
+            "over": all(f.get("confirmed") for f in fixtures)}  # bonus settled everywhere; no games counts as over
     cache.set(key, snap, SETTLED_TTL if snap["over"] else LIVE_TTL)
     return snap
 
@@ -257,7 +262,8 @@ def _manager_info(entry: int, fresh: bool = False) -> dict:
             if exc.response is not None and exc.response.status_code == 404:
                 raise ManagerNotFound(str(exc)) from exc
             raise
-        info = {"name": raw.get("name") or "", "leagues": [l["id"] for l in (raw.get("leagues") or {}).get("classic", [])]}
+        # Invitational leagues only: the public ones (overall, country, club) are vast and anyone's.
+        info = {"name": raw.get("name") or "", "leagues": [l["id"] for l in (raw.get("leagues") or {}).get("classic", []) if l.get("league_type") == "x"]}
         cache.set(key, info, 60 * 60)
     return info
 
@@ -292,18 +298,20 @@ def _fixtures_out(snap: dict) -> list[dict]:
     return out
 
 
-def _team_of_player(snap: dict, ids) -> dict[int, list[dict]]:
-    """Each player's games this gameweek, from his club's side."""
+def _games_of(snap: dict, ids) -> dict[int, list[dict]]:
+    """Each player's games this gameweek (the same ones his score uses), from his club's side."""
     team_of = dict(Athlete.objects.filter(id__in=set(ids)).values_list("id", "team_id"))
     shorts = dict(Team.objects.values_list("id", "short_name"))
+    by_id = {f["id"]: f for f in snap["fixtures"]}
     out = {}
     for pid in ids:
         tid = team_of.get(pid)
         games = []
-        for f in snap["fixtures"]:
-            if tid not in (f["h"], f["a"]):
+        for fid in snap["states"].get(pid, {}).get("fixtures", []):
+            f = by_id.get(fid)
+            if not f:
                 continue
-            home = f["h"] == tid
+            home = f["h"] == tid if tid in (f["h"], f["a"]) else True  # club unknown: list it from the home side
             games.append({"opp": shorts.get(f["a"] if home else f["h"], ""), "home": home,
                           "state": "done" if f["done"] else "playing" if f["started"] else "to_play",
                           "kickoff": f["kickoff"], "minutes": f["minutes"],
@@ -331,7 +339,7 @@ def manager_live(manager_id: int) -> dict:
     ids = [p["element"] for p in picks["picks"]]
     scored = score_team(picks["picks"], picks["chip"], snap["states"], _positions(picks["picks"]), picks["hits"])
     info = _players(ids)
-    games = _team_of_player(snap, ids)
+    games = _games_of(snap, ids)
     for p in scored["players"]:
         p.update(info.get(p["id"], {"name": "?", "team": "", "teamShort": "", "position": ""}))
         p["games"] = games.get(p["id"], [])
@@ -362,23 +370,33 @@ def league_live(league_id: int, manager_id: int) -> dict:
     if gw is None:
         raise NoGameweek()
     # Only the requester's own leagues: each cold league costs FPL up to 51 requests.
-    if league_id not in _manager_info(manager_id)["leagues"] and league_id not in _manager_info(manager_id, fresh=True)["leagues"]:
-        raise NotInLeague()  # (asked FPL again first, in case he joined it since we cached his leagues)
+    if league_id not in _manager_info(manager_id)["leagues"]:
+        # Ask FPL again in case he joined it since we cached his leagues, at most once every two minutes.
+        if not cache.add(f"live:entry-recheck:{manager_id}", 1, 120) or league_id not in _manager_info(manager_id, fresh=True)["leagues"]:
+            raise NotInLeague()
     standings = _standings(league_id)
     snap = live_snapshot(gw)
     entries = standings["entries"]
     if not any(e["entry"] == manager_id for e in entries):
         entries = entries + [{"entry": manager_id, "team": _manager_name(manager_id), "outside": True}]
 
+    # A pool per request, so one cold league can't queue in front of another. Past the deadline
+    # the queue is dropped; requests already running finish in the background and fill the cache.
+    pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="live-gw")
     end = time.monotonic() + LEAGUE_DEADLINE
-    futures = [(e, _pool.submit(manager_picks, e["entry"], gw)) for e in entries]
+    futures = [(e, pool.submit(manager_picks, e["entry"], gw)) for e in entries]
     loaded = []
-    for e, fut in futures:
-        try:
-            loaded.append((e, fut.result(timeout=max(0.1, end - time.monotonic()))))
-        except Exception as exc:  # one manager FPL won't give us doesn't sink the table
-            fut.cancel()  # past the deadline: drop it if it hasn't started (a running one still fills the cache)
-            logger.info("live league %s: picks for %s failed: %s", league_id, e["entry"], exc)
+    try:
+        for e, fut in futures:
+            left = end - time.monotonic()
+            try:
+                if left <= 0 and not fut.done():
+                    raise TimeoutError("past the league deadline")
+                loaded.append((e, fut.result(timeout=max(0.0, left))))
+            except Exception as exc:  # one manager FPL won't give us doesn't sink the table
+                logger.info("live league %s: picks for %s failed: %s", league_id, e["entry"], exc)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
     missing = len(entries) - len(loaded)
 
     positions = _positions([p for _, pk in loaded for p in pk["picks"]])
