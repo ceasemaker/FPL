@@ -59,11 +59,12 @@ with something plausible.
 - Name: AeroFPL.
 - Voice: plain, direct and evidence-first. Label provenance ("Official FPL",
   "Estimated", "PL only"), never hype.
-- Visual direction (chosen 5 Dec 2026): "The Pink", the Saturday results paper
-  in black ink on pink newsprint. `Design.md` describes it; the reference mocks
-  are in `.impeccable/mocks/the-pink/`. The app still runs the old look (dark
-  surfaces, lime accent) in `frontend/src/styles/design-system.css` until each
-  page is rebuilt.
+- The current interface (dark surfaces, lime accent, Inter) lives in
+  `frontend/src/styles/design-system.css`; `Design.md` describes it. On 6 Dec
+  2026 the owner decided the experience needs a rebuild and dropped "The Pink"
+  newspaper direction. The look is being rebuilt on a shared component kit, keeping the
+  graphite and lime colours and all the content, and benchmarked against fan
+  apps (the official FPL app, Fotmob).
 - Navigation: seven items (Home, Matches, Players, Stats Explorer, Teams,
   My team, Labs); see `.impeccable/shape/2026-12-05-structure.md`.
 
@@ -86,4 +87,4 @@ with something plausible.
 ## Accessibility & Inclusion
 
 WCAG 2.2 AA. Colour (e.g. percentile shading) is never the only carrier of
-meaning; tables are keyboard-navigable; contrast meets AA on the pink newsprint ground.
+meaning; tables are keyboard-navigable; contrast meets AA on the dark theme.
