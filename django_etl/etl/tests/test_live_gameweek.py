@@ -222,6 +222,21 @@ class LivePayloadTests(TestCase):
         self.assertEqual(rows[2]["before"], 902)  # the hit counts once, in this gameweek's score
 
     @mock.patch.object(live, "FPLClient", FakeFPL)
+    def test_league_that_started_late_ranks_on_its_own_points(self):
+        class LateLeague(FakeFPL):
+            def get_league_standings(self, league_id):
+                return {**super().get_league_standings(league_id), "league": {"name": "Late", "start_event": 10}}
+
+            def get_manager_history(self, entry):
+                # Team 1 had 200 more points than team 2 before gameweek 10.
+                return {"current": [{"event": 9, "total_points": 500 if entry == 1 else 300}]}
+
+        with mock.patch.object(live, "FPLClient", LateLeague):
+            rows = {r["entry"]: r for r in live.league_live(55, 3)["rows"]}
+        self.assertEqual((rows[1]["before"], rows[2]["before"]), (901 - 500, 902 - 300))
+        self.assertEqual((rows[2]["liveRank"], rows[1]["liveRank"]), (1, 2))
+
+    @mock.patch.object(live, "FPLClient", FakeFPL)
     def test_league_must_be_one_of_yours(self):
         with self.assertRaises(live.NotInLeague):
             live.league_live(99, 3)

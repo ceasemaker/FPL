@@ -38,8 +38,8 @@ LIVE_TTL = 60            # seconds, while any game is unfinished
 SETTLED_TTL = 10 * 60    # once every game is over
 PICKS_TTL = 6 * 60 * 60  # picks can't change after the deadline
 LEAGUE_SIZE = 50         # one page of FPL's standings
-LEAGUE_DEADLINE = 8      # seconds to fetch every manager's picks; the server has two request threads
-                         # to spare. Late ones finish in the background and fill the cache for the next refresh.
+LEAGUE_DEADLINE = 8      # seconds to fetch every manager's picks; the server has two request threads.
+                         # Teams not back by then are listed as missing and asked for again on the next refresh.
 MIN_IN_XI = {1: 1, 2: 3, 3: 2, 4: 1}
 EMPTY = {"points": 0, "minutes": 0, "bonus": 0, "provisional": 0, "status": "blank"}
 
@@ -206,6 +206,11 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
     cached = cache.get(key)
     if cached is not None:
         return cached
+    # One request rebuilds it; others in that moment get the last copy rather than all downloading the feed.
+    if not cache.add(f"{key}:building", 1, 20):
+        stale = cache.get(f"{key}:stale")
+        if stale is not None:
+            return stale
     if client is None:
         with FPLClient(timeout=8) as own:
             return live_snapshot(gw, own)
@@ -216,6 +221,8 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
     snap = {"gameweek": gw, "fixtures": fixtures, "states": states, "at": timezone.now().isoformat(),
             "over": all(f.get("confirmed") for f in fixtures)}  # bonus settled everywhere; no games counts as over
     cache.set(key, snap, SETTLED_TTL if snap["over"] else LIVE_TTL)
+    cache.set(f"{key}:stale", snap, 6 * 60 * 60)
+    cache.delete(f"{key}:building")
     return snap
 
 
@@ -261,6 +268,13 @@ def _fetch_picks(entry: int, gw: int) -> dict:
         if exc.response is not None and exc.response.status_code == 404:
             raise ManagerNotFound(str(exc)) from exc
         raise
+
+
+def _fetch_points_before(entry: int, start: int) -> int:
+    """Season points before a league's first gameweek (a league can start scoring late)."""
+    with FPLClient(timeout=6) as client:
+        history = client.get_manager_history(entry).get("current", [])
+    return next((h.get("total_points") or 0 for h in history if h.get("event") == start - 1), 0)
 
 
 def manager_picks(entry: int, gw: int, client: FPLClient | None = None) -> dict:
@@ -396,12 +410,13 @@ def manager_live(manager_id: int) -> dict:
 
 
 def _standings(league_id: int) -> dict:
-    key = f"live:standings:{league_id}:v1"
+    key = f"live:standings:{league_id}:v2"
     cached = cache.get(key)
     if cached is None:
         with FPLClient(timeout=6) as client:
             raw = client.get_league_standings(str(league_id))
         cached = {"name": (raw.get("league") or {}).get("name", ""),
+                  "start": (raw.get("league") or {}).get("start_event") or 1,
                   "more": bool((raw.get("standings") or {}).get("has_next")),
                   "entries": [{"entry": e["entry"], "team": e.get("entry_name", "")}
                               for e in (raw.get("standings") or {}).get("results", [])[:LEAGUE_SIZE]]}
@@ -415,6 +430,31 @@ def _standings(league_id: int) -> dict:
                 seen.add(e["entry"])
         cache.set(key, cached, 5 * 60)
     return cached
+
+
+def _fan_out(jobs: dict, league_id: int) -> tuple[dict, set]:
+    """Run FPL requests eight at a time for at most LEAGUE_DEADLINE seconds. A pool per request,
+    so one cold league can't queue in front of another; what isn't back by then is dropped."""
+    if not jobs:
+        return {}, set()
+    pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="live-gw")
+    end = time.monotonic() + LEAGUE_DEADLINE
+    futures = {k: pool.submit(fn, *args) for k, (fn, args) in jobs.items()}
+    done, not_found = {}, set()
+    try:
+        for k, fut in futures.items():
+            left = end - time.monotonic()
+            try:
+                if left <= 0 and not fut.done():
+                    raise TimeoutError("past the league deadline")
+                done[k] = fut.result(timeout=max(0.0, left))
+            except ManagerNotFound:
+                not_found.add(k)  # joined after this gameweek's deadline: no team to show
+            except Exception as exc:  # one manager FPL won't give us doesn't sink the table
+                logger.info("live league %s: %s failed: %s", league_id, k, exc)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    return done, not_found
 
 
 def league_live(league_id: int, manager_id: int) -> dict:
@@ -432,35 +472,29 @@ def league_live(league_id: int, manager_id: int) -> dict:
     if not any(e["entry"] == manager_id for e in entries):
         entries = entries + [{"entry": manager_id, "team": _manager_name(manager_id), "outside": True}]
 
-    # A pool per request, so one cold league can't queue in front of another. Past the deadline
-    # the queue is dropped; requests already running finish in the background and fill the cache.
+    # Each team's picks, and for a league that started scoring late, his points before it began.
     # Cache reads and writes stay in this thread; the pool only does HTTP.
-    keys = {e["entry"]: f"live:picks:{e['entry']}:{gw}:v3" for e in entries}
-    hit = cache.get_many(list(keys.values()))
-    loaded = [(e, hit[keys[e["entry"]]]) for e in entries if keys[e["entry"]] in hit]
-    cold = [e for e in entries if keys[e["entry"]] not in hit]
-    no_team = 0
-    if cold:
-        pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="live-gw")
-        end = time.monotonic() + LEAGUE_DEADLINE
-        futures = [(e, pool.submit(_fetch_picks, e["entry"], gw)) for e in cold]
-        fresh = {}
-        try:
-            for e, fut in futures:
-                left = end - time.monotonic()
-                try:
-                    if left <= 0 and not fut.done():
-                        raise TimeoutError("past the league deadline")
-                    fresh[keys[e["entry"]]] = fut.result(timeout=max(0.0, left))
-                    loaded.append((e, fresh[keys[e["entry"]]]))
-                except ManagerNotFound:
-                    no_team += 1  # joined after this gameweek's deadline: no team to show
-                except Exception as exc:  # one manager FPL won't give us doesn't sink the table
-                    logger.info("live league %s: picks for %s failed: %s", league_id, e["entry"], exc)
-        finally:
-            pool.shutdown(wait=False, cancel_futures=True)
-        if fresh:
-            cache.set_many(fresh, PICKS_TTL)
+    start = standings.get("start", 1)
+    keys = {("picks", e["entry"]): f"live:picks:{e['entry']}:{gw}:v3" for e in entries}
+    if start > 1:
+        keys.update({("before", e["entry"]): f"live:before:{e['entry']}:{start}:v1" for e in entries})
+    got = cache.get_many(list(keys.values()))
+    jobs = {k: ((_fetch_picks, (k[1], gw)) if k[0] == "picks" else (_fetch_points_before, (k[1], start)))
+            for k, key in keys.items() if key not in got}
+    fresh, not_found = _fan_out(jobs, league_id)
+    if fresh:
+        cache.set_many({keys[k]: v for k, v in fresh.items() if k[0] == "picks"}, PICKS_TTL)
+        # Points before a league began never change.
+        cache.set_many({keys[k]: v for k, v in fresh.items() if k[0] == "before"}, 30 * 24 * 60 * 60)
+    value = lambda k: fresh[k] if k in fresh else got.get(keys[k])
+    loaded = []
+    for e in entries:
+        pk = value(("picks", e["entry"]))
+        offset = value(("before", e["entry"])) if start > 1 else 0
+        if pk is None or offset is None:
+            continue
+        loaded.append((e, {**pk, "before": pk["before"] - offset}))
+    no_team = sum(1 for k in not_found if k[0] == "picks")
     missing = len(entries) - len(loaded) - no_team
 
     positions = _positions([p for _, pk in loaded for p in pk["picks"]])
@@ -507,7 +541,7 @@ def league_live(league_id: int, manager_id: int) -> dict:
         del r["_mults"]
     rows.sort(key=lambda r: (r["outside"], r.get("liveRank") or 10**9))
     return {
-        "league": {"id": league_id, "name": standings["name"], "more": standings["more"], "shown": len(ranked)},
+        "league": {"id": league_id, "name": standings["name"], "more": standings["more"], "shown": len(standings["entries"]), "start": start},
         "gameweek": _gameweek_head(gw, snap), "rows": rows, "missing": missing, "youMissing": not you_loaded,
         # Players still to play first (they still decide the gameweek), then by how far you differ.
         "helping": sorted([s for s in swing if s["diff"] > 0], key=lambda s: (s["status"] in ("done", "blank"), -s["diff"]))[:8],
