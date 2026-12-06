@@ -209,7 +209,8 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
     # One request rebuilds it; others in that moment get the last copy rather than all downloading
     # the feed (with no copy yet, they build too: there is nothing else to show).
     lock = f"{key}:building"
-    if not cache.add(lock, 1, 20):
+    mine = cache.add(lock, 1, 20)
+    if not mine:
         stale = cache.get(f"{key}:stale")
         if stale is not None:
             return stale
@@ -220,7 +221,8 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
         else:
             snap = _build_snapshot(gw, client)
     finally:
-        cache.delete(lock)
+        if mine:
+            cache.delete(lock)
     cache.set(key, snap, SETTLED_TTL if snap["over"] else LIVE_TTL)
     cache.set(f"{key}:stale", snap, 6 * 60 * 60)
     return snap
@@ -307,8 +309,27 @@ def manager_picks(entry: int, gw: int, client: FPLClient | None = None) -> dict:
     return slim
 
 
+class LeagueNotStarted(Exception):
+    """The league starts scoring in a later gameweek."""
+
+    def __init__(self, start: int):
+        super().__init__(start)
+        self.start = start
+
+
 class NotInLeague(Exception):
     """The manager isn't in that league, so we won't fetch it for him."""
+
+
+def _states_for(snap: dict, ids) -> dict[int, dict]:
+    """The snapshot's player states, plus any picked player the live feed left out, worked out
+    from his club's games (so he isn't taken for a blank and subbed off)."""
+    missing = set(ids) - set(snap["states"])
+    if not missing:
+        return snap["states"]
+    team_of = dict(Athlete.objects.filter(id__in=missing).values_list("id", "team_id"))
+    extra = player_states([{"id": pid, "stats": {}} for pid in missing], snap["fixtures"], team_of)
+    return {**snap["states"], **extra}
 
 
 def _manager_info(entry: int, fresh: bool = False) -> dict:
@@ -359,7 +380,7 @@ def _fixtures_out(snap: dict) -> list[dict]:
     return out
 
 
-def _games_of(snap: dict, ids) -> dict[int, list[dict]]:
+def _games_of(snap: dict, states: dict, ids) -> dict[int, list[dict]]:
     """Each player's games this gameweek (the same ones his score uses), from his club's side."""
     team_of = dict(Athlete.objects.filter(id__in=set(ids)).values_list("id", "team_id"))
     shorts = dict(Team.objects.values_list("id", "short_name"))
@@ -368,7 +389,7 @@ def _games_of(snap: dict, ids) -> dict[int, list[dict]]:
     for pid in ids:
         tid = team_of.get(pid)
         games = []
-        for fid in snap["states"].get(pid, {}).get("fixtures", []):
+        for fid in states.get(pid, {}).get("fixtures", []):
             f = by_id.get(fid)
             if not f:
                 continue
@@ -404,9 +425,10 @@ def manager_live(manager_id: int) -> dict:
         name = ""
     snap = live_snapshot(gw)
     ids = [p["element"] for p in picks["picks"]]
-    scored = score_team(picks["picks"], picks["chip"], snap["states"], _positions(picks["picks"]), picks["hits"])
+    states = _states_for(snap, ids)
+    scored = score_team(picks["picks"], picks["chip"], states, _positions(picks["picks"]), picks["hits"])
     info = _players(ids)
-    games = _games_of(snap, ids)
+    games = _games_of(snap, states, ids)
     picked_as = {p["element"]: POSITIONS.get(p.get("element_type"), "MID") for p in picks["picks"]}
     for p in scored["players"]:
         # A player not yet in our database still goes in his row on the pitch.
@@ -486,6 +508,8 @@ def league_live(league_id: int, manager_id: int) -> dict:
     # Each team's picks, and for a league that started scoring late, his points before it began.
     # Cache reads and writes stay in this thread; the pool only does HTTP.
     start = standings.get("start", 1)
+    if start > gw:
+        raise LeagueNotStarted(start)  # (and gameweek start - 1 must be over before we take its total)
     keys = {("picks", e["entry"]): f"live:picks:{e['entry']}:{gw}:v3" for e in entries}
     if start > 1:
         keys.update({("before", e["entry"]): f"live:before:{e['entry']}:{start}:v1" for e in entries})
@@ -506,12 +530,15 @@ def league_live(league_id: int, manager_id: int) -> dict:
             continue
         loaded.append((e, {**pk, "before": pk["before"] - offset}))
     no_team = sum(1 for k in not_found if k[0] == "picks")
+    if any(e.get("outside") for e in entries) and not any(e.get("outside") for e, _ in loaded):
+        no_team += 1  # your own row, outside the page: reported on its own (youMissing), not as a rival
     missing = len(entries) - len(loaded) - no_team
 
     positions = _positions([p for _, pk in loaded for p in pk["picks"]])
+    states = _states_for(snap, positions.keys() | {p["element"] for _, pk in loaded for p in pk["picks"]})
     rows = []
     for e, pk in loaded:
-        s = score_team(pk["picks"], pk["chip"], snap["states"], positions, pk["hits"])
+        s = score_team(pk["picks"], pk["chip"], states, positions, pk["hits"])
         mults = {p["id"]: p["multiplier"] for p in s["players"]}
         for w in s["waiting"]:  # for ownership, the likely replacement counts, not the starter who didn't play
             mults[w["in"]], mults[w["out"]] = 1, 0
@@ -543,7 +570,7 @@ def league_live(league_id: int, manager_id: int) -> dict:
         diff = yours - league_eo
         if abs(diff) < 10:
             continue
-        st = snap["states"].get(pid, EMPTY)
+        st = states.get(pid, EMPTY)
         swing.append({"id": pid, **info.get(pid, {"name": "?", "team": "", "teamShort": "", "position": ""}),
                       "eo": round(league_eo), "yours": yours, "diff": round(diff), "points": st["points"], "status": st["status"]})
     for r in rows:

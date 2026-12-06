@@ -244,6 +244,27 @@ class LivePayloadTests(TestCase):
         self.assertEqual((rows[1]["before"], rows[2]["before"]), (901 - 500, 902 - 300))
         self.assertEqual((rows[2]["liveRank"], rows[1]["liveRank"]), (1, 2))
 
+    def test_league_not_started_yet(self):
+        class Future(FakeFPL):
+            def get_league_standings(self, league_id):
+                return {**super().get_league_standings(league_id), "league": {"name": "Next", "start_event": 15}}
+
+        with mock.patch.object(live, "FPLClient", Future), self.assertRaises(live.LeagueNotStarted):
+            live.league_live(55, 3)
+
+    @mock.patch.object(live, "FPLClient", FakeFPL)
+    def test_player_missing_from_the_live_feed_isnt_taken_for_a_blank(self):
+        class Gappy(FakeFPL):
+            def get_event_live(self, gw):
+                d = super().get_event_live(gw)
+                d["elements"] = [e for e in d["elements"] if e["id"] != 2]
+                return d
+
+        with mock.patch.object(live, "FPLClient", Gappy):
+            d = live.manager_live(1)
+        two = next(p for p in d["players"] if p["id"] == 2)
+        self.assertEqual((two["status"], two["subOut"]), ("playing", False))
+
     @mock.patch.object(live, "FPLClient", FakeFPL)
     def test_league_must_be_one_of_yours(self):
         with self.assertRaises(live.NotInLeague):

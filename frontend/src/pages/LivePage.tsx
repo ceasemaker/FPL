@@ -96,7 +96,7 @@ function YourTeam({ data }: { data: LiveData }) {
         muted={(p) => { const x = byId.get(p.id)!; return x.subOut || (x.slot > 11 && !x.subIn && data.chip !== "bboost"); }}
         describe={(p) => {
           const x = byId.get(p.id)!;
-          return `${x.points} point${x.points === 1 ? "" : "s"}${x.multiplier > 1 ? `, ${x.counted} as captain` : ""}${x.provisional ? `, including ${x.provisional} provisional bonus` : ""}, ${statusText[x.status]}${x.subIn ? ", auto-subbed on" : x.subOut ? ", auto-subbed off" : ""}`;
+          return `${x.points} point${x.points === 1 ? "" : "s"}${x.multiplier > 1 ? `, ${x.counted} with the armband` : ""}${x.provisional ? `, including ${x.provisional} provisional bonus` : ""}, ${statusText[x.status]}${x.subIn ? ", auto-subbed on" : x.subOut ? ", auto-subbed off" : ""}`;
         }}
       />
       <div className="lv-notes">
@@ -125,6 +125,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
+  const [stuck, setStuck] = useState(false); // a 4xx: refreshing won't change the answer
 
   useEffect(() => {
     let alive = true;
@@ -144,7 +145,14 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
     setLoading(true); setError(null);
     if (shown.current !== leagueId) setData(null); // never show one league's table under another's name
     fetch(`/api/live/league/${leagueId}/?manager=${managerId}`)
-      .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "That league couldn't be loaded. Try again in a minute."); return r.json() as Promise<LeagueData>; })
+      .then(async (r) => {
+        if (!r.ok) {
+          if (r.status >= 400 && r.status < 500) setStuck(true);
+          throw new Error((await r.json().catch(() => ({}))).error ?? "That league couldn't be loaded. Try again in a minute.");
+        }
+        setStuck(false);
+        return r.json() as Promise<LeagueData>;
+      })
       .then((d) => { if (!alive) return; shown.current = leagueId; setData(d); safeSet("aero_live_league", String(leagueId)); if (tick === 0) track("Live League Loaded"); })
       .catch((e: Error) => alive && setError(e.message))
       .finally(() => alive && setLoading(false));
@@ -152,10 +160,10 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
   }, [leagueId, leagues, managerId, tick]);
 
   useEffect(() => {
-    if (gameweekOver) return;
+    if (gameweekOver || stuck) return;
     const t = window.setInterval(() => { if (document.visibilityState === "visible") setTick((n) => n + 1); }, 60_000);
     return () => window.clearInterval(t);
-  }, [gameweekOver]);
+  }, [gameweekOver, stuck]);
 
   if (leaguesError) return <p className="aero-error" role="alert">Your mini-leagues couldn't be loaded from FPL just now. Try again in a minute.</p>;
   if (leagues && leagues.length === 0) return <section className="aero-card lv-empty"><p>You aren't in any private mini-leagues. The live table works for invitational leagues, the ones you join with a code.</p></section>;
