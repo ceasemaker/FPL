@@ -3,13 +3,13 @@
  * for warnings and price timing. */
 
 .pl-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 6px; }
-.pl-head h1 { margin: 0; font-size: var(--fs-title); line-height: 1.19; font-weight: 600; letter-spacing: -0.02em; }
+.pl-head h1 { margin: 0; font-size: var(--fs-title); line-height: 1.19; letter-spacing: -0.02em; }
 .pl-head p { margin: 8px 0 0; color: var(--aero-text-dim); font-size: var(--fs-body); }
 .pl-head p b { color: var(--aero-text); }
 .pl-link { border: 0; background: none; padding: 0; color: var(--aero-text); font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--aero-text-muted); text-underline-offset: 3px; }
 .pl-link:hover { text-decoration-color: var(--aero-text); }
 .pl-page button { font-family: inherit; text-transform: none; letter-spacing: 0; }
-.pl-page button:focus-visible, .pl-page a:focus-visible, .pl-page input:focus-visible, .pl-page select:focus-visible { outline: 2px solid var(--aero-lime); outline-offset: 2px; }
+.pl-page button:focus-visible, .pl-page a:focus-visible, .pl-page input:focus-visible, .pl-page select:focus-visible { outline: 2px solid var(--aero-text); outline-offset: 2px; }
 
 .pl-import { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 10px; }
 .pl-import label { font-size: var(--fs-footnote); font-weight: 600; color: var(--aero-text-dim); }
@@ -21,7 +21,7 @@
 .pl-plans button { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .pl-plans button.empty { color: var(--aero-text-dim); }
 .pl-plans button[aria-pressed="true"] { color: var(--aero-text); }
-.pl-plans button small { font-size: var(--fs-caption); padding: 0 5px; border-radius: var(--aero-radius-chip); background: rgba(255, 255, 255, 0.12); }
+.pl-plans button small { font-size: var(--fs-caption); padding: 0 5px; border-radius: var(--aero-radius-chip); background: rgba(16, 17, 20, 0.08); }
 .pl-plans .pl-ghost {  }
 .pl-plans button:disabled { opacity: 0.4; cursor: not-allowed; }
 
@@ -41,7 +41,7 @@
 .pl-weeks button { position: relative; flex: 1 0 120px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 12px 14px; border-radius: var(--aero-radius); border: 0; background: var(--aero-surface); color: var(--aero-text-dim); cursor: pointer; text-align: left; }
 .pl-weeks button b { font-size: var(--fs-body); font-weight: 600; color: var(--aero-text); }
 .pl-weeks button small { font-size: var(--fs-footnote); line-height: 1.38; white-space: nowrap; }
-.pl-weeks button[aria-pressed="true"] { background: var(--aero-surface-raised); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.pl-weeks button[aria-pressed="true"] { background: var(--aero-surface-raised); box-shadow: inset 0 0 0 1px var(--aero-line-strong), var(--aero-shadow); }
 .pl-weeks button.bad { box-shadow: inset 0 0 0 1px rgba(255, 76, 94, 0.6); }
 
 .pl-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
@@ -58,7 +58,7 @@
 .pl-row .nm a { color: var(--aero-text); font-weight: 600; text-decoration: none; font-size: var(--fs-body); }
 .pl-row .nm a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pl-row .nm small { flex-basis: 100%; font-size: var(--fs-footnote); color: var(--aero-text-dim); font-variant-numeric: tabular-nums; }
-.pl-new { font-size: var(--fs-caption); font-weight: 600; padding: 1px 6px; border-radius: var(--aero-radius-chip); color: var(--aero-lime); background: none; border-color: transparent;}
+.pl-new { font-size: var(--fs-caption); font-weight: 600; padding: 1px 6px; border-radius: var(--aero-radius-chip); color: var(--aero-lime-text); background: none; border-color: transparent;}
 .pl-status { font-size: var(--fs-caption); font-weight: 500; padding: 1px 6px; border-radius: var(--aero-radius-chip); border: 0; background: var(--aero-tint-warn); color: var(--aero-warn); cursor: help; }
 .pl-status.s-i, .pl-status.s-s, .pl-status.s-u { background: var(--aero-tint-hard); color: var(--aero-negative-soft); }
 .pl-sell { justify-self: end; border: 0; background: var(--aero-surface-raised); color: var(--aero-text); border-radius: var(--aero-radius-pill); height: 30px; padding: 0 14px; font-size: var(--fs-footnote); font-weight: 500; cursor: pointer; }
@@ -76,7 +76,7 @@
 .pl-fx-cell i.fdr-4 { background: var(--aero-tint-warn); color: var(--aero-warn); }
 .pl-fx-cell i.fdr-5 { background: var(--aero-tint-hard); color: var(--aero-negative-soft); }
 .pl-fx-cell i.fdr-0 { background: var(--aero-surface-raised); color: var(--aero-text-dim); }
-.pl-fx-cell.on i { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.pl-fx-cell.on i { box-shadow: inset 0 0 0 1.5px var(--aero-text); }
 .pl-fx-cell em { font-style: normal; font-size: var(--fs-caption); font-weight: 600; text-align: center; color: var(--aero-europe); white-space: nowrap; overflow: hidden; }
 
 .pl-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 24px; }
@@ -159,7 +159,7 @@
 .pl-record { margin: 12px 20px 8px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--aero-text-muted); max-width: 80ch; }
 .pl-weeks button small.xp { color: var(--aero-text-dim); font-weight: 400; }
 .pl-weeks button small.bd { color: var(--aero-warn); }
-.pl-chip-tag { margin-left: 6px; font-size: var(--fs-caption); font-weight: 600; padding: 1px 6px; border-radius: var(--aero-radius-chip); background: var(--aero-lime-wash); color: var(--aero-lime); vertical-align: 2px; border-color: transparent;}
+.pl-chip-tag { margin-left: 6px; font-size: var(--fs-caption); font-weight: 600; padding: 1px 6px; border-radius: var(--aero-radius-chip); background: var(--aero-lime-wash); color: var(--aero-lime-text); vertical-align: 2px; border-color: transparent;}
 .pl-week-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
 .pl-week-head h2 { margin: 0; }
 .pl-week-head label { display: flex; align-items: center; gap: 8px; font-size: var(--fs-footnote); color: var(--aero-text-dim); }
@@ -177,7 +177,7 @@
 
 /* ---------- compare */
 .pl-pick-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 4px; }
-.pl-pick-item input[type="checkbox"] { accent-color: var(--aero-lime); width: 15px; height: 15px; }
+.pl-pick-item input[type="checkbox"] { accent-color: var(--aero-lime-text); width: 15px; height: 15px; }
 .pl-compare { margin: 8px 0 10px; padding: 12px; border-radius: var(--aero-radius-sm); border: 0; background: var(--aero-surface-raised); }
 .pl-compare-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: var(--fs-footnote); }
 .pl-compare-scroll { overflow-x: auto; }
@@ -204,7 +204,7 @@
 .pl-league-list li a { color: var(--aero-text); font-weight: 500; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-league-list li a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pl-league-list li small { color: var(--aero-text-muted); font-size: var(--fs-footnote); }
-.pl-league-list .bar { height: 4px; border-radius: var(--aero-radius-chip); background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.pl-league-list .bar { height: 4px; border-radius: var(--aero-radius-chip); background: var(--aero-fill); overflow: hidden; }
 .pl-league-list .bar i { display: block; height: 100%; background: var(--aero-text-dim); border-radius: var(--aero-radius-chip); }
 .pl-league-list b { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-body); font-weight: 500; }
 
@@ -234,7 +234,7 @@
   .pl-row > .pl-sell { grid-area: s; }
   .pl-fx-head { display: none; }
 }
-.pl-rise { font-size: var(--fs-caption); font-weight: 500; padding: 0; border: 0; color: var(--aero-lime); cursor: help; }
+.pl-rise { font-size: var(--fs-caption); font-weight: 500; padding: 0; border: 0; color: var(--aero-lime-text); cursor: help; }
 
 /* Hairlines between squad rows start at the name, not the panel edge. */
 .pl-row + .pl-row::before { content: ""; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var(--aero-line); }
@@ -244,7 +244,7 @@
 .pl-tally div:first-child { border-top: 0; }
 
 /* Selected gameweek: a thin lime line on top, the page's "you are here". */
-.pl-weeks button[aria-pressed="true"]::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; border-radius: var(--aero-radius-chip); background: var(--aero-lime); }
+.pl-weeks button[aria-pressed="true"]::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; border-radius: var(--aero-radius-chip); background: var(--aero-lime-text); }
 
 /* Facts: hairlines between the figures; the suggest action sits at the end. */
 .pl-facts > div + div { box-shadow: inset 1px 0 var(--aero-line); }
@@ -260,7 +260,7 @@
 .pl-league-table .rank { width: 48px; padding-left: 20px; text-align: left; color: var(--aero-text-dim); }
 .pl-league-table thead th.rank { padding-left: 20px; }
 .pl-league-table tbody tr + tr > * { border-top: 1px solid var(--aero-line); }
-.pl-league-table tr.me td.rank { color: var(--aero-lime); font-weight: 600; }
+.pl-league-table tr.me td.rank { color: var(--aero-lime-text); font-weight: 600; }
 .pl-league-table td.n:last-child { font-weight: 600; }
 .pl-league-table .mp-note { padding: 0 20px 10px; }
 .pl-league-lists { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -294,3 +294,4 @@
 .pl-tally .pl-best dt { color: var(--aero-text-dim); }
 .pl-tally .pl-best .pl-x { white-space: nowrap; }
 @media (max-width: 734px) { .pl-fx-head-list { display: none; } }
+.pl-fx-cell i small { display: block; font-size: 9.5px; line-height: 11px; font-weight: 500; opacity: 0.8; }

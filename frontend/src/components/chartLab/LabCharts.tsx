@@ -7,7 +7,7 @@ import { colour, series } from "../../styles/tokens";
 export const SERIES_COLORS = series;
 
 const AXIS_TEXT = colour.textMuted;
-const GRID = "rgba(255,255,255,0.07)";
+const GRID = colour.grid;
 
 export function formatValue(value: number): string {
   const magnitude = Math.abs(value);
@@ -131,23 +131,23 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
         return (
           <g>
             <line x1={X(x0)} y1={Y(originLine.slope * x0)} x2={X(xEnd)} y2={Y(originLine.slope * xEnd)}
-              stroke={colour.lime} strokeOpacity="0.55" strokeDasharray="6 5" strokeWidth={1.4} />
-            <text x={X(xEnd) - 4} y={Y(originLine.slope * xEnd) - 6} textAnchor="end" fontSize={tickFont} fill={colour.lime} fillOpacity="0.8">
+              stroke={colour.accent} strokeOpacity="0.7" strokeDasharray="6 5" strokeWidth={1.4} />
+            <text x={X(xEnd) - 4} y={Y(originLine.slope * xEnd) - 6} textAnchor="end" fontSize={tickFont} fill={colour.accent}>
               {originLine.label}
             </text>
           </g>
         );
       })() : (
         <>
-          <line x1={X(medX)} x2={X(medX)} y1={T} y2={T + ih} stroke={colour.lime} strokeOpacity="0.25" strokeDasharray="4 4" />
-          <line x1={L} x2={w - R} y1={Y(medY)} y2={Y(medY)} stroke={colour.lime} strokeOpacity="0.25" strokeDasharray="4 4" />
+          <line x1={X(medX)} x2={X(medX)} y1={T} y2={T + ih} stroke={colour.accent} strokeOpacity="0.35" strokeDasharray="4 4" />
+          <line x1={L} x2={w - R} y1={Y(medY)} y2={Y(medY)} stroke={colour.accent} strokeOpacity="0.35" strokeDasharray="4 4" />
         </>
       )}
       <text x={L + iw / 2} y={h - 8} textAnchor="middle" fontSize={titleFont} fill={colour.textDim}>{xLabel}</text>
       <text x={14} y={T + ih / 2} textAnchor="middle" fontSize={titleFont} fill={colour.textDim} transform={`rotate(-90 14 ${T + ih / 2})`}>{yLabel}</text>
       {plain.filter((p) => !labelled?.has(p.id)).map((p) => (
         <circle key={p.id} className="lab-dot" cx={X(p.x)} cy={Y(p.y)} r={radius(p, 3.6)}
-          fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.5)" strokeWidth={0.6}
+          fill="rgba(16,17,20,0.16)" stroke="rgba(16,17,20,0.35)" strokeWidth={0.6}
           onClick={() => onToggle(p.id)}>
           <title>{`${p.name} (${p.detail}) · ${xLabel}: ${formatValue(p.x)} · ${yLabel}: ${formatValue(p.y)}${p.size !== undefined ? ` · ${sizeLabel ?? "size"} ${formatValue(p.size)}` : ""} — click to highlight`}</title>
         </circle>
@@ -157,12 +157,12 @@ export function ScatterChart({ points, xLabel, yLabel, highlighted, onToggle, or
         return (
           <g key={p.id}>
             <circle className="lab-dot" cx={cx} cy={cy} r={radius(p, 5.8)}
-              fill={strong ? colour.lime : "rgba(255,255,255,0.55)"} stroke={colour.ink} strokeWidth={1.2}
+              fill={strong ? colour.lime : colour.white} stroke={colour.ink} strokeWidth={1.2}
               onClick={() => onToggle(p.id)}>
               <title>{`${p.name} (${p.detail}) · ${xLabel}: ${formatValue(p.x)} · ${yLabel}: ${formatValue(p.y)}${p.size !== undefined ? ` · ${sizeLabel ?? "size"} ${formatValue(p.size)}` : ""} — click to ${strong ? "remove" : "highlight"}`}</title>
             </circle>
-            <text x={pick.lx} y={pick.ly} textAnchor={pick.anchor} fontSize={nameFont} fontWeight="600" fill={strong ? colour.lime : colour.text}
-              stroke={colour.ink} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">{p.name}</text>
+            <text x={pick.lx} y={pick.ly} textAnchor={pick.anchor} fontSize={nameFont} fontWeight="600" fill={strong ? colour.accent : colour.text}
+              stroke={colour.white} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">{p.name}</text>
           </g>
         );
       })}
@@ -261,7 +261,7 @@ export function BarChart({ items, format = formatValue, compact = false, stacked
         const y = i * rowH + 4;
         const barY = twoLines ? y + 7 : y + 2;
         const x0 = Math.min(X(0), X(item.value)), bw = Math.max(2, Math.abs(X(item.value) - X(0)));
-        const color = item.highlighted ? colour.lime : colour.limeDeep;
+        const color = item.highlighted ? colour.lime : colour.bar;
         return (
           <g key={item.id}>
             {twoLines ? (
@@ -278,7 +278,7 @@ export function BarChart({ items, format = formatValue, compact = false, stacked
             <rect x={x0} y={barY} width={bw} height={18} rx={4} fill={color}>
               <title>{`${item.label} (${item.detail}): ${format(item.value)}`}</title>
             </rect>
-            <text x={Math.max(X(0), X(item.value)) + 6} y={barY + 13} fontSize="12" fontWeight="600" fill={item.highlighted ? colour.lime : colour.text}>
+            <text x={Math.max(X(0), X(item.value)) + 6} y={barY + 13} fontSize="12" fontWeight="600" fill={item.highlighted ? colour.accent : colour.text}>
               {format(item.value)}
             </text>
           </g>
@@ -316,7 +316,7 @@ export function ChangeChart({ items, beforeLabel, afterLabel, digits = 2, compac
       <g fontSize="11" fill={AXIS_TEXT}>
         <circle cx={legendX + 6} cy={10} r={5} fill={colour.mark} />
         <text x={legendX + 16} y={14}>{beforeLabel}</text>
-        <circle cx={legendX + 116} cy={10} r={5} fill={colour.lime} />
+        <circle cx={legendX + 116} cy={10} r={5} fill={colour.accent} />
         <text x={legendX + 126} y={14}>{afterLabel}</text>
       </g>
       {items.map((item, i) => {
@@ -331,13 +331,13 @@ export function ChangeChart({ items, beforeLabel, afterLabel, digits = 2, compac
             </text>
             <line x1={labelW} x2={labelW + trackW} y1={y} y2={y} stroke={GRID} />
             <line x1={X(item.before)} x2={X(item.after)} y1={y} y2={y} stroke={rise ? colour.limeDeep : colour.negativeDeep} strokeWidth={4} strokeLinecap="round" />
-            <circle cx={X(item.before)} cy={y} r={5.5} fill={colour.mark} stroke={colour.ink} strokeWidth={2}>
+            <circle cx={X(item.before)} cy={y} r={5.5} fill={colour.mark} stroke={colour.white} strokeWidth={2}>
               <title>{`${item.label}, ${beforeLabel}: ${fmt(item.before)}`}</title>
             </circle>
-            <circle cx={X(item.after)} cy={y} r={6} fill={colour.lime} stroke={colour.ink} strokeWidth={2}>
+            <circle cx={X(item.after)} cy={y} r={6} fill={colour.accent} stroke={colour.white} strokeWidth={2}>
               <title>{`${item.label}, ${afterLabel}: ${fmt(item.after)}`}</title>
             </circle>
-            <text x={w - valueW + 8} y={y + 4} fontSize="12" fontWeight="600" fill={rise ? colour.lime : colour.negativeSoft}>
+            <text x={w - valueW + 8} y={y + 4} fontSize="12" fontWeight="600" fill={rise ? colour.accent : colour.negativeSoft}>
               {`${delta >= 0 ? "+" : "−"}${fmt(Math.abs(delta))}`}
             </text>
           </g>

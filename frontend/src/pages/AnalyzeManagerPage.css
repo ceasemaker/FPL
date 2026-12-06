@@ -70,7 +70,7 @@
 
 .analyze-views button.active {
   background: var(--aero-segment-on);
-  color: var(--aero-text); border-color: transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  color: var(--aero-text); border-color: transparent; box-shadow: 0 1px 3px rgba(16, 17, 20, 0.12);
 }
 
 /* --------------------------------------------------------------- layout */
@@ -93,7 +93,7 @@
 
 .manager-summary-card.error {
   border-color: rgba(255, 76, 94, 0.4);
-  background: rgba(255, 76, 94, 0.08);
+  background: var(--aero-tint-hard);
   color: var(--aero-negative-soft);
 }
 
@@ -211,7 +211,7 @@
 
 .analyze-page .error-state {
   border-color: rgba(255, 76, 94, 0.4);
-  background: rgba(255, 76, 94, 0.08);
+  background: var(--aero-tint-hard);
   color: var(--aero-negative-soft);
 }
 
@@ -220,7 +220,7 @@
   height: 26px;
   margin: 0 auto 10px;
   border: 2px solid var(--aero-line-strong);
-  border-top-color: var(--aero-lime);
+  border-top-color: var(--aero-lime-text);
   border-radius: 50%;
   animation: analyze-spin 0.9s linear infinite;
 }
@@ -329,7 +329,7 @@
   color: var(--aero-text);
 }
 
-.rank-change.positive { color: var(--aero-lime); }
+.rank-change.positive { color: var(--aero-lime-text); }
 .rank-change.negative { color: var(--aero-negative); }
 .rank-change.neutral { color: var(--aero-text-muted); }
 
@@ -338,7 +338,7 @@
   padding: 2px 8px;
   border-radius: var(--aero-radius-pill);
   background: var(--aero-lime-wash);
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
   font-size: var(--fs-caption);
   font-weight: 600;
 }
@@ -430,7 +430,7 @@
 }
 
 .gw-stat-value.chip-active {
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
   font-size: var(--fs-body);
 }
 
@@ -568,7 +568,7 @@
 .triple-captain-badge {
   border-radius: var(--aero-radius-chip);
   background: var(--aero-lime-wash);
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
 }
 
 .vice-captain-badge {
@@ -628,7 +628,7 @@
 }
 .analyze-data-note { margin: 0 0 18px; }
 .analyze-data-note strong { color: var(--aero-text); }
-.manager-freshness { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--aero-line); border-radius: var(--aero-radius-sm); background: rgba(255,255,255,.025); color: var(--aero-text-dim); font-size: var(--fs-caption); }
+.manager-freshness { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--aero-line); border-radius: var(--aero-radius-sm); background: var(--aero-surface); color: var(--aero-text-dim); font-size: var(--fs-caption); }
 .manager-freshness strong { color: var(--aero-text); text-transform: none; letter-spacing: 0; }
 .gw-next-note { margin: -4px 0 14px; font-size: var(--fs-footnote); color: var(--aero-text-dim); }
 .gw-next-note a { color: var(--aero-text); font-weight: 600; text-decoration: none; }

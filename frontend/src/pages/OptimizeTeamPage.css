@@ -13,7 +13,7 @@
 .optimizer-action {
   background: var(--aero-lime);
   border: 0;
-  color: var(--aero-bg);
+  color: var(--aero-lime-ink);
   height: 36px;
   padding: 0 18px;
   border-radius: var(--aero-radius-pill);
@@ -65,7 +65,7 @@
 .optimizer-field input:focus,
 .optimizer-field select:focus {
   outline: none;
-  border-color: var(--aero-lime);
+  border-color: var(--aero-lime-text);
   background: var(--aero-surface);
   box-shadow: none;
 }
@@ -230,7 +230,7 @@
   padding: 0.75rem;
   border-radius: var(--aero-radius-sm);
   border: 2px solid;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--aero-surface);
 }
 
 .transfer-out {
@@ -355,7 +355,7 @@
   bottom: -4px;
   right: -4px;
   font-size: var(--fs-section);
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--aero-surface); box-shadow: var(--aero-shadow);
   border-radius: 50%;
   width: 28px;
   height: 28px;
@@ -469,7 +469,7 @@
   border: 0;
   border-radius: var(--aero-radius-sm);
   background: var(--aero-lime);
-  color: var(--aero-bg);
+  color: var(--aero-lime-ink);
   font-family: inherit;
   font-size: var(--fs-footnote);
   font-weight: 600;
@@ -503,13 +503,13 @@
 
 .optimizer-panel .optimizer-field input:focus-visible,
 .optimizer-panel .optimizer-field select:focus-visible {
-  outline: 2px solid var(--aero-lime);
+  outline: 2px solid var(--aero-text);
   outline-offset: 2px;
   border-color: transparent;
 }
 
 .optimizer-panel .optimizer-toggle input {
-  accent-color: var(--aero-lime);
+  accent-color: var(--aero-lime-text);
 }
 
 .optimizer-panel .optimizer-error {
@@ -527,7 +527,7 @@
 .optimizer-panel .gw-tabs button.active {
   background: var(--aero-segment-on);
   border-color: transparent;
-  color: var(--aero-text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  color: var(--aero-text); box-shadow: 0 1px 3px rgba(16, 17, 20, 0.12);
 }
 
 .optimizer-panel .chip-badge,

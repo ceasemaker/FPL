@@ -6,7 +6,7 @@
 
 .sr-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 24px; margin-bottom: 24px; }
 .sr-photo { width: 88px; height: 112px; object-fit: cover; object-position: top; border-radius: var(--aero-radius); background: var(--aero-surface); }
-.sr-head h1 { font-size: var(--fs-title); line-height: 1.19; font-weight: 600; letter-spacing: -0.02em; }
+.sr-head h1 { font-size: var(--fs-title); line-height: 1.19; letter-spacing: -0.02em; }
 .sr-sub { margin-top: 6px; color: var(--aero-text-dim); }
 .sr-tools { display: flex; align-items: center; gap: 12px; }
 

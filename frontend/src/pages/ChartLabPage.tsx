@@ -407,7 +407,7 @@ export function ChartLabPage() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.scale(scale, scale);
-    ctx.fillStyle = colour.ink;
+    ctx.fillStyle = colour.white;
     ctx.fillRect(0, 0, sw + pad * 2, sh + headH + footH + pad);
     ctx.fillStyle = colour.text;
     ctx.font = "700 19px Inter, sans-serif";
@@ -418,14 +418,14 @@ export function ChartLabPage() {
     const image = new Image();
     image.onload = () => {
       ctx.drawImage(image, pad, headH, sw, sh);
-      ctx.fillStyle = colour.lime;
+      ctx.fillStyle = colour.accent;
       ctx.font = "800 13px Inter, sans-serif";
       ctx.fillText("AEROFPL CHART LAB", pad, headH + sh + 24);
       const date = new Date().toISOString().slice(0, 10);
       ctx.fillStyle = colour.textMuted;
       ctx.font = "11px Inter, sans-serif";
       ctx.fillText(date, pad + 160, headH + sh + 24);
-      ctx.fillStyle = colour.lime;
+      ctx.fillStyle = colour.accent;
       ctx.font = "600 12px Inter, sans-serif";
       ctx.textAlign = "right";
       ctx.fillText("aerofpl.net", sw + pad, headH + sh + 24);
@@ -465,8 +465,8 @@ export function ChartLabPage() {
   if (error) {
     return (
       <main className="aero-page chart-lab-page">
-        <div className="aero-header"><div><h1>Chart Lab</h1></div></div>
-        <p className="aero-note">Could not load Chart Lab data ({error}).</p>
+        <div className="aero-header"><div><h1>Chart lab</h1></div></div>
+        <p className="aero-note">Could not load Chart lab data ({error}).</p>
       </main>
     );
   }
@@ -475,7 +475,7 @@ export function ChartLabPage() {
     <main className="aero-page chart-lab-page">
       <div className="aero-header">
         <div>
-          <h1>Chart Lab</h1>
+          <h1>Chart lab</h1>
           <p>Charts that answer one question at a time. Pick a question, or build your own from this season's stats as a ranking, a scatter or a gameweek trend.</p>
         </div>
       </div>

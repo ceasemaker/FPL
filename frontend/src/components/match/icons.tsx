@@ -39,7 +39,7 @@ export function EventIcon({ kind, size = 16 }: { kind: Kind | "assist" | "play" 
     case "sub":
       return (
         <svg {...common} fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 15V5m0 0L3 8m3-3l3 3" stroke={colour.lime} />
+          <path d="M6 15V5m0 0L3 8m3-3l3 3" stroke={colour.accent} />
           <path d="M14 5v10m0 0l-3-3m3 3l3-3" stroke={colour.negative} />
         </svg>
       );

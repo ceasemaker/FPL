@@ -39,7 +39,7 @@
   height: 42px;
   border-radius: 50%;
   object-fit: cover;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--aero-fill);
 }
 
 .predictor-card.rise {
@@ -549,7 +549,7 @@
 }
 
 .predictor-page .ownership-grid line {
-  stroke: rgba(255, 255, 255, 0.08);
+  stroke: rgba(16, 17, 20, 0.08);
 }
 
 .predictor-page .ownership-axis {
@@ -586,7 +586,7 @@
 .predictor-page .predictor-chip {
   border-color: transparent;
   background: var(--aero-lime-wash);
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
 }
 
 .predictor-page .predictor-graph-card {

@@ -5,7 +5,7 @@
 .ms-page { --ms-europe: var(--aero-europe); --ms-cup: var(--aero-cup); --ms-col: 50px; }
 .ms-page > * { max-width: 1340px; }
 .ms-page button { text-transform: none; letter-spacing: 0; font-family: inherit; }
-.ms-page ::selection { background: var(--aero-lime); color: var(--aero-bg); }
+.ms-page ::selection { background: var(--aero-lime); color: var(--aero-lime-ink); }
 
 .ms-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-top: 6px; }
 .ms-head h1 { margin: 0; font-size: var(--fs-title); letter-spacing: -0.02em; }
@@ -25,8 +25,8 @@
 .ms-seg { display: flex; gap: 2px; padding: 2px; border: 0; border-radius: var(--aero-radius-sm); background: var(--aero-fill); }
 .ms-seg button { border: 0; background: transparent; color: var(--aero-text); padding: 6px 12px; border-radius: calc(var(--aero-radius-sm) - 2px); font-size: var(--fs-footnote); font-weight: 500; cursor: pointer; white-space: nowrap; }
 .ms-seg button:hover { color: var(--aero-text); }
-.ms-seg button[aria-pressed="true"] { background: var(--aero-segment-on); color: var(--aero-text); border-color: transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
-.ms-page button:focus-visible, .ms-page a:focus-visible, .ms-page select:focus-visible { outline: 2px solid var(--aero-lime); outline-offset: 2px; }
+.ms-seg button[aria-pressed="true"] { background: var(--aero-segment-on); color: var(--aero-text); border-color: transparent; box-shadow: 0 1px 3px rgba(16, 17, 20, 0.12); }
+.ms-page button:focus-visible, .ms-page a:focus-visible, .ms-page select:focus-visible { outline: 2px solid var(--aero-text); outline-offset: 2px; }
 
 .ms-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 10px; font-size: var(--fs-caption); color: var(--aero-text-muted); }
 .ms-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -46,7 +46,7 @@
 .ms-grid thead .w { font-size: var(--fs-caption); color: var(--aero-text-muted); }
 .ms-grid thead .n { font-size: var(--fs-footnote); color: var(--aero-text-dim); font-variant-numeric: tabular-nums; }
 .ms-grid thead th.today .n { color: var(--aero-bg); background: var(--aero-text); border-radius: var(--aero-radius-chip); width: 24px; margin: 0 auto; font-weight: 600; }
-.ms-grid .weekend { background-color: rgba(255, 255, 255, 0.022); }
+.ms-grid .weekend { background-color: rgba(16, 17, 20, 0.025); }
 .ms-grid thead th.weekend { background: var(--aero-surface); }
 .ms-grid .monday { box-shadow: inset 1px 0 0 var(--aero-line); }
 .ms-grid td.today { background: rgba(165, 255, 1, 0.045); }
@@ -68,7 +68,7 @@
 .ms-cell.c-europe small, .ms-cell.c-europe em { color: var(--ms-europe); }
 .ms-cell.c-cup { background: rgba(197, 155, 255, 0.12); border-color: rgba(197, 155, 255, 0.4); }
 .ms-cell.c-cup small, .ms-cell.c-cup em { color: var(--ms-cup); }
-.ms-cell.r-W small { color: var(--aero-lime); }
+.ms-cell.r-W small { color: var(--aero-lime-text); }
 .ms-cell.r-L small { color: var(--aero-negative); }
 .ms-cell.r-D small { color: var(--aero-text-dim); }
 .ms-cell[class*=" r-"] { opacity: 0.82; }
@@ -77,7 +77,7 @@
 /* ---------- list */
 .ms-day { margin: 0 0 18px; }
 .ms-day h2 { margin: 0 0 8px; font-size: var(--fs-footnote); font-weight: 600; color: var(--aero-text-dim); letter-spacing: -0.01em; }
-.ms-day h2.today { color: var(--aero-lime); }
+.ms-day h2.today { color: var(--aero-lime-text); }
 .ms-day ul { list-style: none; margin: 0; padding: 0; border: 0; border-radius: var(--aero-radius); background: var(--aero-surface); overflow: hidden; }
 .ms-day li + li { border-top: 1px solid var(--aero-line); }
 .ms-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 92px minmax(0, 1fr) 150px; align-items: center; gap: 12px; padding: 10px 14px; color: var(--aero-text); text-decoration: none; font-size: var(--fs-footnote); }

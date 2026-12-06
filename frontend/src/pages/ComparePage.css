@@ -114,7 +114,7 @@
 
 .compare-availability.ok {
   background: var(--aero-lime-wash);
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
 }
 
 .compare-availability.warn {
@@ -184,7 +184,7 @@
 }
 
 .compare-cell.best strong {
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
   font-weight: 600;
 }
 
@@ -282,7 +282,7 @@
   background: var(--aero-line-strong);
 }
 
-.compare-form-points.great { background: var(--aero-lime-wash); color: var(--aero-lime); border-color: transparent;}
+.compare-form-points.great { background: var(--aero-lime-wash); color: var(--aero-lime-text); border-color: transparent;}
 .compare-form-points.good { background: var(--aero-fdr-2); }
 .compare-form-points.ok { background: var(--aero-fdr-3); }
 .compare-form-points.poor { background: var(--aero-surface-hover); color: var(--aero-text-dim); }

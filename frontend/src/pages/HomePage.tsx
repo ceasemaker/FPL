@@ -72,7 +72,7 @@ export function HomePage(){
 
     <div className="command-heading">
       <div>
-        <h1>FPL Command Centre</h1>
+        <h1>FPL command centre</h1>
         <p>Planning Gameweek {nextGw??"—"} · data through GW{latestCompletedGw??"—"}</p>
       </div>
     </div>
@@ -162,7 +162,7 @@ export function HomePage(){
 
     <aside className="command-rail">
       <article className="command-card snapshot-card">
-        <CardTitle title="Gameweek Pulse"/>
+        <CardTitle title="Gameweek pulse"/>
         {data?.deadline&&<Deadline gameweek={data.deadline.gameweek} time={data.deadline.time}/>}
         <div className="snapshot-grid">
           <div><strong>{latestCompletedGw??"—"}</strong><span>Latest completed GW</span></div>
@@ -172,7 +172,7 @@ export function HomePage(){
       </article>
 
       <article className="command-card signal-card">
-        <CardTitle title="Elite Signals" subtitle={eliteIsCurrent?`Top managers · GW${eliteGw}`:undefined}/>
+        <CardTitle title="Elite signals" subtitle={eliteIsCurrent?`Top managers · GW${eliteGw}`:undefined}/>
         {eliteIsCurrent
           ? (elite?.most_captained??[]).slice(0,3).map(p=>
               <div className="signal-row" key={p.athlete_id}>
@@ -184,7 +184,7 @@ export function HomePage(){
       </article>
 
       <article className="command-card movers-card">
-        <CardTitle title="Top Movers" action="View all" href="/price-monitor"/>
+        <CardTitle title="Top movers" action="View all" href="/price-monitor"/>
         {movers.map((p,i)=><MoverRow key={`${p.id}-${i}`} player={p} onClick={setModalPlayerId}/>)}
       </article>
 
@@ -245,7 +245,7 @@ function CaptainRecordCard({record}:{record:CaptainRecord}){
         <b className={v.difference!==null&&v.low!==null&&v.low>0?"positive":v.difference!==null&&v.high!==null&&v.high<0?"negative":""}>{signed(v.difference)}</b>
       </li>)}
     </ul>}
-    <Link className="captain-record-link" to="/model-lab">Full record in Model Lab</Link>
+    <Link className="captain-record-link" to="/model-lab">Full record in Model lab</Link>
   </article>;
 }
 

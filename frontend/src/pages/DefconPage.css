@@ -9,5 +9,5 @@
 .dc-rate i.top { background: var(--aero-text); }
 .dc-dots { display: inline-flex; gap: 3px; }
 .dc-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--aero-line-strong); }
-.dc-dots i.hit { background: var(--aero-text); border-color: var(--aero-lime); }
+.dc-dots i.hit { background: var(--aero-text); border-color: var(--aero-lime-text); }
 

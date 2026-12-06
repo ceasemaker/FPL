@@ -95,8 +95,8 @@ function Sparkline({
     <svg className={`sparkline ${accent}`} viewBox={`0 0 ${width} ${height}`} role="img">
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={accent === "rise" ? colour.lime : colour.negative} stopOpacity="0.55" />
-          <stop offset="100%" stopColor={accent === "rise" ? colour.lime : colour.negative} stopOpacity="0.05" />
+          <stop offset="0%" stopColor={accent === "rise" ? colour.accent : colour.negative} stopOpacity="0.55" />
+          <stop offset="100%" stopColor={accent === "rise" ? colour.accent : colour.negative} stopOpacity="0.05" />
         </linearGradient>
       </defs>
       {areaPath && <path d={areaPath} fill={`url(#${gradientId})`} />}
@@ -104,7 +104,7 @@ function Sparkline({
         <path
           d={linePath}
           fill="none"
-          stroke={accent === "rise" ? colour.lime : colour.negative}
+          stroke={accent === "rise" ? colour.accent : colour.negative}
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -148,10 +148,10 @@ function MultiLineChart({
     <div className="ownership-chart">
       <svg viewBox={`0 0 ${width} ${height}`} role="img">
         <defs>
-          {/* Graphite plot ground, matching the surrounding cards. */}
+          {/* White plot ground, matching the surrounding cards. */}
           <linearGradient id="ownership-bg" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor={colour.surface} />
-            <stop offset="100%" stopColor={colour.ink} />
+            <stop offset="100%" stopColor={colour.raised} />
           </linearGradient>
           {palette.map((color, idx) => (
             <linearGradient key={color} id={`line-${idx}`} x1="0" y1="0" x2="1" y2="0">
@@ -234,7 +234,7 @@ function MultiLineChart({
                   cy={lastPoint[1]}
                   r="4.5"
                   fill={color}
-                  stroke={colour.ink}
+                  stroke={colour.white}
                   strokeWidth="1.5"
                 />
               )}
@@ -476,7 +476,7 @@ export function PriceChangePredictorPage() {
           <div>
             <div className="predictor-name">{series.web_name}</div>
             <div className="predictor-meta">
-              {series.team || "—"} • {series.direction === "in" ? "Transfers In" : "Transfers Out"}
+              {series.team || "—"} • {series.direction === "in" ? "Transfers in" : "Transfers out"}
             </div>
             <div className={`predictor-delta ${delta >= 0 ? "positive" : "negative"}`}>
               {delta >= 0 ? "+" : ""}
@@ -495,7 +495,7 @@ export function PriceChangePredictorPage() {
     <main className="aero-page predictor-page">
       <div className="aero-header">
         <div>
-          <h1>Price Monitor</h1>
+          <h1>Price changes</h1>
           <p>
             FPL's own price-change tracker: who is close to rising or falling at the
             next price-change run, then the changes already applied this gameweek.
@@ -754,8 +754,8 @@ export function PriceChangePredictorPage() {
             <label className="predictor-search-direction">
               Direction
               <select value={searchDirection} onChange={(event) => setSearchDirection(event.target.value as "in" | "out")}>
-                <option value="in">Transfers In</option>
-                <option value="out">Transfers Out</option>
+                <option value="in">Transfers in</option>
+                <option value="out">Transfers out</option>
               </select>
             </label>
           </div>
@@ -772,7 +772,7 @@ export function PriceChangePredictorPage() {
                   <div>
                     <div className="predictor-name">{series.web_name}</div>
                     <div className="predictor-meta">
-                      {series.team || "—"} • {series.direction === "in" ? "Transfers In" : "Transfers Out"}
+                      {series.team || "—"} • {series.direction === "in" ? "Transfers in" : "Transfers out"}
                     </div>
                     <button
                       className="predictor-remove"

@@ -125,7 +125,7 @@
 }
 
 .lab-check input {
-  accent-color: var(--aero-lime);
+  accent-color: var(--aero-lime-text);
 }
 
 .lab-selection {

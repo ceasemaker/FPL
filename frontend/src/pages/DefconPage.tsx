@@ -44,7 +44,7 @@ export function DefconPage() {
   return (
     <main className="aero-page mp-page tp-page dc-page">
       <header className="tp-index-head">
-        <h1>DEFCON</h1>
+        <h1>Defensive points</h1>
         <p>Who earns FPL's defensive-contribution points most reliably. A {pos === "DEF" ? "defender" : pos === "MID" ? "midfielder" : "forward"} gets 2 points for {threshold}+ {pos === "DEF" ? "clearances, blocks, interceptions and tackles" : "clearances, blocks, interceptions, tackles and recoveries"} in a match.</p>
       </header>
       {error && <p className="mp-error" role="alert">{error}</p>}

@@ -539,7 +539,7 @@ export function DecisionDashboardPage() {
         <LabModeSwitch mode={mode} onChange={setMode} />
         <header className="decision-public-header">
           <span className="decision-kicker">All-player intelligence</span>
-          <h1>Transfer Decision Lab</h1>
+          <h1>Decision lab</h1>
           <p>Compare every FPL player across expected minutes, scoring probabilities, fixtures, value, ownership risk, and multi-gameweek projections.</p>
         </header>
         {renderPlayerWorkbench()}
@@ -575,9 +575,9 @@ export function DecisionDashboardPage() {
         <ManagerPicker value={managerDraft} onChange={setManagerDraft} onSubmit={loadManager} />
         <LabModeSwitch mode={mode} onChange={setMode} />
         <div className="decision-error">
-          <strong>We could not load Decision Lab for manager {managerId}.</strong>
+          <strong>We could not load Decision lab for manager {managerId}.</strong>
           <span>{error}</span>
-          <a href="/analyse">Open Analyse Manager</a>
+          <a href="/analyse">Open Analyse a manager</a>
         </div>
       </main>
     );
@@ -921,7 +921,7 @@ function ManagerPicker({
 /** Decision Lab has two modes: read the room, or let the solver build a squad. */
 function LabModeSwitch({ mode, onChange }: { mode: LabMode; onChange: (mode: LabMode) => void }) {
   return (
-    <nav className="lab-mode-switch" aria-label="Decision Lab mode">
+    <nav className="lab-mode-switch" aria-label="Decision lab mode">
       <button
         type="button"
         className={mode === "players" ? "active" : ""}

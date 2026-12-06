@@ -14,7 +14,7 @@
 }
 
 .ml-page :focus-visible {
-  outline: 2px solid var(--aero-lime);
+  outline: 2px solid var(--aero-text);
   outline-offset: 2px;
 }
 
@@ -82,7 +82,7 @@
 }
 
 .ml-verdict.pass h2 {
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
 }
 
 .ml-verdict.hold h2 {
@@ -177,7 +177,7 @@
   transform: translate(-50%, -50%);
 }
 
-.ml-int-row.better .ml-int-plot { color: var(--aero-lime); }
+.ml-int-row.better .ml-int-plot { color: var(--aero-lime-text); }
 .ml-int-row.worse .ml-int-plot { color: var(--aero-negative); }
 .ml-int-row.unclear .ml-int-plot { color: var(--aero-text-muted); }
 
@@ -269,7 +269,7 @@
 }
 
 .ml-table td.ml-top b {
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
 }
 
 .ml-table td.ml-na {

@@ -298,7 +298,7 @@ export function PlayersPage() {
                         }}
                       />
                       {bestValue >= 1.0 && (
-                        <div className="value-badge" title="Best Value Rating">
+                        <div className="value-badge" title="Best value rating">
                           Value {bestValue.toFixed(1)}
                         </div>
                       )}

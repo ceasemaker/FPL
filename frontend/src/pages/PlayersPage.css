@@ -47,7 +47,7 @@
 }
 
 .players-search input::placeholder { color: var(--aero-text-muted); }
-.players-search:focus-within { outline: 2px solid var(--aero-lime); outline-offset: 2px; }
+.players-search:focus-within { outline: 2px solid var(--aero-text); outline-offset: 2px; }
 
 .players-range {
   display: inline-flex;
@@ -116,7 +116,7 @@
 }
 
 .player-card.selected {
-  box-shadow: 0 0 0 2px var(--aero-lime) inset;
+  box-shadow: 0 0 0 2px var(--aero-lime-text) inset;
 }
 
 .player-checkbox {
@@ -129,7 +129,7 @@
 .player-checkbox input {
   width: 18px;
   height: 18px;
-  accent-color: var(--aero-lime);
+  accent-color: var(--aero-lime-text);
   cursor: pointer;
 }
 
@@ -269,7 +269,7 @@
   border-radius: var(--aero-radius-pill);
   border: 1px solid transparent;
   background: var(--aero-lime-wash);
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
   font-family: inherit;
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -277,7 +277,7 @@
 }
 
 .compare-tray-chip:hover {
-  border-color: var(--aero-lime);
+  border-color: var(--aero-lime-text);
 }
 
 .compare-tray-chip b {

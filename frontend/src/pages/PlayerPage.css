@@ -86,7 +86,7 @@
 .pp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .pp-act { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--aero-radius-sm); border: 1px solid var(--aero-line-strong); background: var(--aero-surface); color: var(--aero-text-dim); font: inherit; font-size: var(--fs-footnote); font-weight: 600; text-decoration: none; cursor: pointer; }
 .pp-act:hover { color: var(--aero-text); border-color: var(--aero-text-muted); }
-.pp-act.on { color: var(--aero-lime); border-color: rgba(165, 255, 1, 0.5); }
+.pp-act.on { color: var(--aero-lime-text); border-color: rgba(165, 255, 1, 0.5); }
 
 /* Full stat sheet (from the Stats Explorer) */
 .ss { display: flex; flex-direction: column; gap: 10px; }

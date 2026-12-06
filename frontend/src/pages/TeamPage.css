@@ -10,7 +10,7 @@
 .tp-form { display: flex; gap: 5px; margin-top: 10px; }
 .tp-form .chip { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 38px; height: 36px; border-radius: var(--aero-radius-sm); border: 1px solid var(--aero-line-strong); background: var(--aero-surface); color: var(--aero-text-dim); font-size: var(--fs-caption); font-weight: 600; text-decoration: none; line-height: 1.1; }
 .tp-form .chip small { font-size: var(--fs-caption); font-weight: 600; color: var(--aero-text-muted); }
-.tp-form .chip.W { border-color: rgba(165, 255, 1, 0.6); color: var(--aero-lime); }
+.tp-form .chip.W { border-color: rgba(165, 255, 1, 0.6); color: var(--aero-lime-text); }
 .tp-form .chip.L { border-color: rgba(255, 76, 94, 0.6); color: var(--aero-negative); }
 .tp-form .chip:hover { border-color: var(--aero-text); }
 .tp-season { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-caption); color: var(--aero-text-muted); align-self: start; }
@@ -22,9 +22,9 @@
 .tp-seg { display: flex; gap: 2px; padding: 2px; border: 0; border-radius: var(--aero-radius-sm); background: var(--aero-fill); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .tp-seg button { border: 0; background: transparent; color: var(--aero-text); padding: 6px 12px; border-radius: calc(var(--aero-radius-sm) - 2px); font-size: var(--fs-footnote); font-weight: 500; cursor: pointer; white-space: nowrap; }
 .tp-seg button:hover { color: var(--aero-text); }
-.tp-seg button[aria-pressed="true"] { background: var(--aero-segment-on); color: var(--aero-text); border-color: transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.tp-seg button[aria-pressed="true"] { background: var(--aero-segment-on); color: var(--aero-text); border-color: transparent; box-shadow: 0 1px 3px rgba(16, 17, 20, 0.12); }
 .tp-count { flex-basis: 100%; margin: 4px 0 0; font-size: var(--fs-footnote); color: var(--aero-text-muted); font-variant-numeric: tabular-nums; }
-.tp-page button:focus-visible, .tp-page a:focus-visible, .tp-page select:focus-visible { outline: 2px solid var(--aero-lime); outline-offset: 2px; }
+.tp-page button:focus-visible, .tp-page a:focus-visible, .tp-page select:focus-visible { outline: 2px solid var(--aero-text); outline-offset: 2px; }
 
 /* game-by-game xG: ours rises from the line, theirs hangs below it */
 .tp-xg { padding: 16px 18px 12px; }
@@ -39,7 +39,7 @@
 .tp-xg-col .dn i { background: var(--mp-away); border-radius: 0 0 var(--aero-radius-chip) var(--aero-radius-chip); opacity: 0.75; }
 .tp-xg-col small { font-size: var(--fs-caption); font-weight: 600; color: var(--aero-text-muted); text-align: center; margin-top: 3px; }
 .tp-xg-col b { font-size: var(--fs-caption); text-align: center; color: var(--aero-text-dim); }
-.tp-xg-col.r-W b { color: var(--aero-lime); }
+.tp-xg-col.r-W b { color: var(--aero-lime-text); }
 .tp-xg-col.r-L b { color: var(--aero-negative); }
 .tp-xg-key { display: flex; gap: 18px; margin-top: 10px; font-size: var(--fs-caption); color: var(--aero-text-muted); }
 .tp-xg-key span { display: inline-flex; align-items: center; gap: 6px; }
@@ -59,7 +59,7 @@
 .tp-page tbody img { width: 18px; height: 18px; }
 .tp-log .d { color: var(--aero-text-muted); }
 .tp-log .res { font-weight: 600; }
-.tp-log .res.r-W { color: var(--aero-lime); }
+.tp-log .res.r-W { color: var(--aero-lime-text); }
 .tp-log .res.r-L { color: var(--aero-negative); }
 .tp-log .res small { font-weight: 500; color: var(--aero-text-muted); }
 .tp-log .f { color: var(--aero-text-muted); font-size: var(--fs-caption); }
@@ -77,7 +77,7 @@
 .tp-squad td small { color: var(--aero-text-muted); }
 .tp-squad .mp-note { padding: 0 12px 8px; }
 .tp-table tr.me { background: var(--aero-lime-wash); }
-.tp-table tr.me th a span { color: var(--aero-lime); }
+.tp-table tr.me th a span { color: var(--aero-lime-text); }
 .tp-table .b { font-weight: 600; }
 
 /* /teams index */

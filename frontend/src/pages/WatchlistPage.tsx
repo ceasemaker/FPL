@@ -75,7 +75,7 @@ export function WatchlistPage() {
     <main className="aero-page mp-page tp-page wl-page">
       <header className="tp-index-head">
         <h1>Watchlist</h1>
-        <p>The players you're tracking. Star a player anywhere on the site to add him here: his page, the Players list, the planner, DEFCON or the Stats Explorer.</p>
+        <p>The players you're tracking. Star a player anywhere on the site to add him here: his page, the Players list, the planner, DEFCON or the Stats explorer.</p>
       </header>
 
       <div className="wl-add">
@@ -138,7 +138,7 @@ export function WatchlistPage() {
                           return (
                             <span key={g} className="wl-fx-cell" title={`GW${g}: ${cells.length ? cells.map((c) => `${c.home ? "v" : "at"} ${c.opp} (${cellNote(c, p.position)})`).join(", ") : "no game"}`}>
                               {cells.length === 0 && <i className="blank">—</i>}
-                              {cells.map((c, k) => <i key={k} className={`b-${band(c, p.position)}`}>{c.home ? c.opp : c.opp.toLowerCase()}</i>)}
+                              {cells.map((c, k) => <i key={k} className={`b-${band(c, p.position)}`}>{c.opp}<small>({c.home ? "H" : "A"})</small></i>)}
                             </span>
                           );
                         })}
@@ -151,7 +151,7 @@ export function WatchlistPage() {
               </tbody>
             </table>
           </div>
-          <p className="mp-foot">Fixture colours: {data.fixtureModel ? "clean-sheet chance for goalkeepers and defenders, projected goals for midfielders and forwards (AeroFPL fixture model)" : "FPL's difficulty rating"}. Capitals are home games. Starts: in the club's last games, every competition.</p>
+          <p className="mp-foot">Fixture colours: {data.fixtureModel ? "clean-sheet chance for goalkeepers and defenders, projected goals for midfielders and forwards (AeroFPL fixture model)" : "FPL's difficulty rating"}. (H) home, (A) away. Starts: in the club's last games, every competition.</p>
         </>
       )}
       <WatchlistSync />
