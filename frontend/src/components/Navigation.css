@@ -159,11 +159,11 @@
     background: rgba(246, 247, 249, 0.94);
     box-shadow: 0 0 40px rgba(16, 20, 28, 0.18);
     transform: translateX(-102%);
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.25s;
     visibility: hidden;
   }
 
-  .command-nav.open { transform: none; visibility: visible; }
+  .command-nav.open { transform: none; visibility: visible; transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s; }
 
   .command-scrim {
     display: block;

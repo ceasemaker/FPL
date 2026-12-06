@@ -204,7 +204,7 @@ export function FixturesPage() {
                           {fx.map((f, i) => (
                             <Link key={i} to={f.fixture_id ? `/matches/fixture/${f.fixture_id}` : "#"} className={`fx-cell b-${band(f, effectiveBasis)}${fx.length > 1 ? " dbl" : ""}`}
                               title={`${t.team_short_name} ${f.location === "H" ? "v" : "at"} ${f.opponent}: FDR ${f.difficulty ?? "–"}${f.clean_sheet != null ? `, clean sheet ${pct(f.clean_sheet)}, projected ${f.goals_for?.toFixed(2)}–${f.goals_against?.toFixed(2)}` : ""}${f.win_probability != null ? `, ${pct(f.win_probability)} win` : ""}`}>
-                              <strong>{f.opponent} <span className="fx-ha">({f.location === "H" ? "H" : "A"})</span></strong>
+                              <strong>{f.opponent ?? "–"}{f.opponent && <span className="fx-ha"> ({f.location === "H" ? "H" : "A"})</span>}</strong>
                               <small>{cellText(f, effectiveBasis)}</small>
                             </Link>
                           ))}

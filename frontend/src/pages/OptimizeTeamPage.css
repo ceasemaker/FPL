@@ -111,7 +111,7 @@
 }
 
 .summary-metrics div {
-  background: rgba(15, 23, 42, 0.7);
+  background: var(--aero-surface-raised);
   border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: var(--aero-radius);
   padding: 0.75rem 1rem;
@@ -198,7 +198,7 @@
   padding: 1.5rem;
   border-radius: var(--aero-radius-sm);
   border: 1px solid var(--aero-line);
-  background: rgba(15, 23, 42, 0.6);
+  background: var(--aero-surface-raised);
   flex-wrap: wrap;
 }
 
@@ -324,7 +324,7 @@
   padding: 0.75rem;
   border-radius: var(--aero-radius-sm);
   border: 1px solid var(--aero-line);
-  background: rgba(8, 12, 30, 0.85);
+  background: var(--aero-surface);
   transition: all 0.2s ease;
 }
 

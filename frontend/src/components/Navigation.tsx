@@ -124,7 +124,7 @@ export function Navigation() {
                 <Link
                   to={section.to}
                   className={`command-section${active ? " active" : ""}`}
-                  aria-current={active && pathname === section.to ? "page" : undefined}
+                  aria-current={active && !section.sub && pathname === section.to ? "page" : undefined}
                 >
                   <i aria-hidden="true">{section.icon}</i>
                   <span>{section.label}</span>

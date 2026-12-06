@@ -48,4 +48,4 @@
   .wl-fx-cell:nth-child(n+4) { display: none; }
   .wl-table tbody th, .wl-table tbody td { padding: 8px 6px; }
 }
-.wl-fx-cell i small { display: block; font-size: 9.5px; line-height: 11px; font-weight: 500; opacity: 0.8; }
+.wl-fx-cell i small { display: block; font-size: var(--fs-caption); line-height: 14px; font-weight: 500; opacity: 0.8; }

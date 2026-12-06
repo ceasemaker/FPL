@@ -294,4 +294,4 @@
 .pl-tally .pl-best dt { color: var(--aero-text-dim); }
 .pl-tally .pl-best .pl-x { white-space: nowrap; }
 @media (max-width: 734px) { .pl-fx-head-list { display: none; } }
-.pl-fx-cell i small { display: block; font-size: 9.5px; line-height: 11px; font-weight: 500; opacity: 0.8; }
+.pl-fx-cell i small { display: block; font-size: var(--fs-caption); line-height: 14px; font-weight: 500; opacity: 0.8; }
