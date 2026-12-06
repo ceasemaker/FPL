@@ -276,6 +276,11 @@ class LivePayloadTests(TestCase):
         self.assertEqual(([r["entry"] for r in d["rows"]], d["missing"], d["youMissing"]), ([1], 1, True))
         self.assertEqual(len(live.league_live(55, 3)["rows"]), 3)  # next refresh fills in
 
+    def test_no_team_marker_reads_as_not_found(self):
+        cache.set("live:picks:9:14:v3", live.NO_TEAM, 60)
+        with self.assertRaises(live.ManagerNotFound):
+            live.manager_picks(9, 14)
+
     @mock.patch.object(live, "FPLClient", FakeFPL)
     def test_league_must_be_one_of_yours(self):
         with self.assertRaises(live.NotInLeague):

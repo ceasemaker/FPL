@@ -226,6 +226,12 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
                 snap = _build_snapshot(gw, own)
         else:
             snap = _build_snapshot(gw, client)
+    except Exception:
+        stale = cache.get(f"{key}:stale")  # FPL slow or updating: the last copy beats an error
+        if stale is None:
+            raise
+        logger.info("live snapshot %s: FPL failed, serving the last copy", gw)
+        return stale
     finally:
         if mine:
             cache.delete(lock)
@@ -299,6 +305,8 @@ def manager_picks(entry: int, gw: int, client: FPLClient | None = None) -> dict:
     key = f"live:picks:{entry}:{gw}:v3"
     cached = cache.get(key)
     if cached is not None:
+        if cached.get("noTeam"):  # a league build found he has no team this gameweek
+            raise ManagerNotFound(f"{entry} has no picks for gameweek {gw}")
         return cached
     if client is None:
         slim = _fetch_picks(entry, gw)
@@ -547,9 +555,8 @@ def league_live(league_id: int, manager_id: int) -> dict:
             continue
         loaded.append((e, {**pk, "before": pk["before"] - offset}))
     no_team = sum(1 for k in not_found if k[0] == "picks")
-    if (any(e.get("outside") for e in entries) and not any(e.get("outside") for e, _ in loaded)
-            and ("picks", manager_id) not in not_found):
-        no_team += 1  # your own row, outside the page: reported on its own (youMissing), not as a rival
+    if not any(e["entry"] == manager_id for e, _ in loaded) and ("picks", manager_id) not in not_found:
+        no_team += 1  # your own team: reported on its own (youMissing), not as a rival
     missing = len(entries) - len(loaded) - no_team
 
     positions = _positions([p for _, pk in loaded for p in pk["picks"]])

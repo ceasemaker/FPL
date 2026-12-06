@@ -149,10 +149,10 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
     fetch(`/api/live/league/${leagueId}/?manager=${managerId}`)
       .then(async (r) => {
         if (!r.ok) {
-          if (r.status >= 400 && r.status < 500) setStuck(true);
+          if (alive && r.status >= 400 && r.status < 500) setStuck(true);
           throw new Error((await r.json().catch(() => ({}))).error ?? "That league couldn't be loaded. Try again in a minute.");
         }
-        setStuck(false);
+        if (alive) setStuck(false);
         return r.json() as Promise<LeagueData>;
       })
       .then((d) => { if (!alive) return; shown.current = leagueId; setData(d); safeSet("aero_live_league", String(leagueId)); if (tick === 0) track("Live League Loaded"); })
