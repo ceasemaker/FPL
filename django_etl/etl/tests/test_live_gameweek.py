@@ -222,6 +222,14 @@ class LivePayloadTests(TestCase):
         self.assertEqual(rows[2]["before"], 902)  # the hit counts once, in this gameweek's score
 
     @mock.patch.object(live, "FPLClient", FakeFPL)
+    def test_snapshot_is_rebuilt_once_the_minute_is_up(self):
+        first = live.live_snapshot(14)
+        cache.delete("live:gw:14:v2")  # the one-minute copy expires; the long-lived stale one stays
+        second = live.live_snapshot(14)
+        self.assertNotEqual(first["at"], second["at"])
+        self.assertIsNone(cache.get("live:gw:14:v2:building"))
+
+    @mock.patch.object(live, "FPLClient", FakeFPL)
     def test_league_that_started_late_ranks_on_its_own_points(self):
         class LateLeague(FakeFPL):
             def get_league_standings(self, league_id):

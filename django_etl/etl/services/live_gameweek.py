@@ -206,24 +206,33 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
     cached = cache.get(key)
     if cached is not None:
         return cached
-    # One request rebuilds it; others in that moment get the last copy rather than all downloading the feed.
-    if not cache.add(f"{key}:building", 1, 20):
+    # One request rebuilds it; others in that moment get the last copy rather than all downloading
+    # the feed (with no copy yet, they build too: there is nothing else to show).
+    lock = f"{key}:building"
+    if not cache.add(lock, 1, 20):
         stale = cache.get(f"{key}:stale")
         if stale is not None:
             return stale
-    if client is None:
-        with FPLClient(timeout=8) as own:
-            return live_snapshot(gw, own)
+    try:
+        if client is None:
+            with FPLClient(timeout=8) as own:
+                snap = _build_snapshot(gw, own)
+        else:
+            snap = _build_snapshot(gw, client)
+    finally:
+        cache.delete(lock)
+    cache.set(key, snap, SETTLED_TTL if snap["over"] else LIVE_TTL)
+    cache.set(f"{key}:stale", snap, 6 * 60 * 60)
+    return snap
+
+
+def _build_snapshot(gw: int, client: FPLClient) -> dict:
     fixtures = fixture_rows(client.get_fixtures(gw))
     live = client.get_event_live(gw)
     team_of = dict(Athlete.objects.values_list("id", "team_id"))
     states = player_states(live.get("elements", []), fixtures, team_of)
-    snap = {"gameweek": gw, "fixtures": fixtures, "states": states, "at": timezone.now().isoformat(),
+    return {"gameweek": gw, "fixtures": fixtures, "states": states, "at": timezone.now().isoformat(),
             "over": all(f.get("confirmed") for f in fixtures)}  # bonus settled everywhere; no games counts as over
-    cache.set(key, snap, SETTLED_TTL if snap["over"] else LIVE_TTL)
-    cache.set(f"{key}:stale", snap, 6 * 60 * 60)
-    cache.delete(f"{key}:building")
-    return snap
 
 
 def _undo_fpl_subs(raw: dict) -> list[dict]:
@@ -398,8 +407,10 @@ def manager_live(manager_id: int) -> dict:
     scored = score_team(picks["picks"], picks["chip"], snap["states"], _positions(picks["picks"]), picks["hits"])
     info = _players(ids)
     games = _games_of(snap, ids)
+    picked_as = {p["element"]: POSITIONS.get(p.get("element_type"), "MID") for p in picks["picks"]}
     for p in scored["players"]:
-        p.update(info.get(p["id"], {"name": "?", "team": "", "teamShort": "", "position": ""}))
+        # A player not yet in our database still goes in his row on the pitch.
+        p.update(info.get(p["id"], {"name": "New signing", "team": "", "teamShort": "", "position": picked_as.get(p["id"], "MID")}))
         p["games"] = games.get(p["id"], [])
     return {
         "gameweek": _gameweek_head(gw, snap), "manager": {"id": manager_id, "team": name},
