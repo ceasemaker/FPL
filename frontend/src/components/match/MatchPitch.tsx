@@ -85,7 +85,7 @@ export function MatchPitch({ data, state, slotMap, timeline }: { data: MatchData
         })}
       </div>
       {portrait && <p className="mp-edge">{data.home.short} defending this end</p>}
-      <PitchBrand variant="strip" />
+      <PitchBrand />
       <div className="mp-bench">
         {[data.home.id, data.away.id].map((team, side) => (
           <div key={team} className={side ? "away" : "home"}>

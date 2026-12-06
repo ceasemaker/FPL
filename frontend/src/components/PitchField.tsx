@@ -99,7 +99,7 @@ export function PitchField() {
   const boardTop = gy - bh - (desk ? 3 : 2);
 
   return (
-    <div className="pf" ref={ref} aria-hidden="true">
+    <div className={`pf${desk ? " pf-desk" : ""}`} ref={ref} aria-hidden="true">
       <svg className="pf-svg" viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
         <defs>
           <clipPath id={`${id}-clip`}><polygon points={edge} /></clipPath>

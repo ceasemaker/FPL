@@ -4,6 +4,8 @@
   position: absolute;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
   pointer-events: none;
   user-select: none;
 }
@@ -27,6 +29,5 @@
   white-space: nowrap;
 }
 
-@media (max-width: 599px) {
-  .pf-board { gap: 5px; font-size: 11px; box-shadow: 0 3px 0 0 #b8bdc4, 0 6px 10px rgba(0, 0, 0, 0.3); }
-}
+/* Phone-sized boards follow the pitch width, not the screen width. */
+.pf:not(.pf-desk) .pf-board { gap: 5px; font-size: 11px; box-shadow: 0 3px 0 0 #b8bdc4, 0 6px 10px rgba(0, 0, 0, 0.3); }
