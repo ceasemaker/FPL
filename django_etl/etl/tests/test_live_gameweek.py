@@ -266,6 +266,17 @@ class LivePayloadTests(TestCase):
         self.assertEqual((two["status"], two["subOut"]), ("playing", False))
 
     @mock.patch.object(live, "FPLClient", FakeFPL)
+    def test_second_cold_league_shows_what_is_cached_and_fills_in_later(self):
+        live.manager_picks(1, 14)  # team 1 is cached; the others aren't
+        live._cold_builds.acquire()  # another cold league is being built
+        try:
+            d = live.league_live(55, 3)
+        finally:
+            live._cold_builds.release()
+        self.assertEqual(([r["entry"] for r in d["rows"]], d["missing"], d["youMissing"]), ([1], 1, True))
+        self.assertEqual(len(live.league_live(55, 3)["rows"]), 3)  # next refresh fills in
+
+    @mock.patch.object(live, "FPLClient", FakeFPL)
     def test_league_must_be_one_of_yours(self):
         with self.assertRaises(live.NotInLeague):
             live.league_live(99, 3)

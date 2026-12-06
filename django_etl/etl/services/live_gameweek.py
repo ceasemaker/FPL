@@ -20,6 +20,7 @@ Only HTTP runs in the thread pool; the database is read in the request thread.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -41,6 +42,11 @@ LEAGUE_SIZE = 50         # one page of FPL's standings
 LEAGUE_DEADLINE = 8      # seconds to fetch every manager's picks; the server has two request threads.
                          # Teams not back by then are listed as missing and asked for again on the next refresh.
 MIN_IN_XI = {1: 1, 2: 3, 3: 2, 4: 1}
+# One cold league build at a time per server process: it has two request threads, and the
+# other must stay free for everyone else. A second cold build shows what's cached and fills
+# in the rest on its next refresh.
+_cold_builds = threading.BoundedSemaphore(1)
+NO_TEAM = {"noTeam": True}  # cached for members with no picks this gameweek (joined after the deadline)
 EMPTY = {"points": 0, "minutes": 0, "bonus": 0, "provisional": 0, "status": "blank"}
 
 class NoGameweek(Exception):
@@ -338,7 +344,7 @@ def _manager_info(entry: int, fresh: bool = False) -> dict:
     info = None if fresh else cache.get(key)
     if info is None:
         try:
-            with FPLClient(timeout=6) as client:
+            with FPLClient(timeout=4) as client:
                 raw = client.get_manager_info(entry)
         except requests.HTTPError as exc:
             if exc.response is not None and exc.response.status_code == 404:
@@ -446,7 +452,7 @@ def _standings(league_id: int) -> dict:
     key = f"live:standings:{league_id}:v2"
     cached = cache.get(key)
     if cached is None:
-        with FPLClient(timeout=6) as client:
+        with FPLClient(timeout=4) as client:
             raw = client.get_league_standings(str(league_id))
         cached = {"name": (raw.get("league") or {}).get("name", ""),
                   "start": (raw.get("league") or {}).get("start_event") or 1,
@@ -516,7 +522,15 @@ def league_live(league_id: int, manager_id: int) -> dict:
     got = cache.get_many(list(keys.values()))
     jobs = {k: ((_fetch_picks, (k[1], gw)) if k[0] == "picks" else (_fetch_points_before, (k[1], start)))
             for k, key in keys.items() if key not in got}
-    fresh, not_found = _fan_out(jobs, league_id)
+    if jobs and _cold_builds.acquire(blocking=False):
+        try:
+            fresh, not_found = _fan_out(jobs, league_id)
+        finally:
+            _cold_builds.release()
+    else:
+        fresh, not_found = {}, set()
+    if not_found:
+        cache.set_many({keys[k]: NO_TEAM for k in not_found if k[0] == "picks"}, PICKS_TTL)
     if fresh:
         cache.set_many({keys[k]: v for k, v in fresh.items() if k[0] == "picks"}, PICKS_TTL)
         # Points before a league began never change.
@@ -528,9 +542,13 @@ def league_live(league_id: int, manager_id: int) -> dict:
         offset = value(("before", e["entry"])) if start > 1 else 0
         if pk is None or offset is None:
             continue
+        if pk.get("noTeam"):
+            not_found.add(("picks", e["entry"]))
+            continue
         loaded.append((e, {**pk, "before": pk["before"] - offset}))
     no_team = sum(1 for k in not_found if k[0] == "picks")
-    if any(e.get("outside") for e in entries) and not any(e.get("outside") for e, _ in loaded):
+    if (any(e.get("outside") for e in entries) and not any(e.get("outside") for e, _ in loaded)
+            and ("picks", manager_id) not in not_found):
         no_team += 1  # your own row, outside the page: reported on its own (youMissing), not as a rival
     missing = len(entries) - len(loaded) - no_team
 

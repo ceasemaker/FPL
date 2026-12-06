@@ -71,7 +71,9 @@ function YourTeam({ data }: { data: LiveData }) {
   const captainName = data.players.find((p) => p.captain)?.name;
   const viceName = data.players.find((p) => p.vice)?.name;
   const viceTakesOver = data.players.some((p) => p.vice && p.multiplier > 1);
-  const viceOnBench = data.players.some((p) => p.vice && p.slot > 11 && !p.subIn && p.minutes > 0);
+  const vp = data.players.find((p) => p.vice);
+  const viceOnBench = !!vp && vp.slot > 11 && !vp.subIn && vp.minutes > 0;
+  const viceMayPlay = !!vp && vp.minutes === 0 && (vp.status === "to_play" || vp.status === "playing");
   const anyProvisional = data.players.some((p) => p.provisional > 0 && (p.multiplier > 0 || p.slot <= 11));
   return (
     <section className="aero-card mt-pitch-card">
@@ -103,7 +105,7 @@ function YourTeam({ data }: { data: LiveData }) {
         {data.subs.length > 0 && <p><b>Auto-subs:</b> {data.subs.map((s) => `${name(s.in)} on for ${name(s.out)}`).join("; ")}.</p>}
         {data.waiting.length > 0 && <p><b>Waiting:</b> {data.waiting.map((w) => w.in ? `${name(w.out)} didn't play; ${name(w.in)} comes on if he plays` : `${name(w.out)} didn't play; his sub depends on the one before`).join("; ")}.</p>}
         {!data.captainPlayed && captainName && (
-          <p><b>Captain:</b> {viceTakesOver ? `${captainName} didn't play, so the armband passes to ${viceName}.` : `${captainName} didn't play, and ${viceOnBench ? `${viceName} is on the bench` : "nor did the vice-captain"}, so nobody's points are ${data.chip === "3xc" ? "tripled" : "doubled"}.`}</p>
+          <p><b>Captain:</b> {viceTakesOver ? `${captainName} didn't play, so the armband passes to ${viceName}.` : viceMayPlay ? `${captainName} didn't play; ${viceName} takes the armband if he plays and is in the side.` : `${captainName} didn't play, and ${viceOnBench ? `${viceName} is on the bench` : "nor did the vice-captain"}, so nobody's points are ${data.chip === "3xc" ? "tripled" : "doubled"}.`}</p>
         )}
       </div>
       <p className="mt-key">
@@ -277,10 +279,10 @@ export function LivePage() {
   // While games are on, refresh every minute (only when the tab is visible).
   const over = data?.gameweek.over ?? true;
   useEffect(() => {
-    if (!managerId || over) return;
+    if (!managerId || over || tab !== "team") return; // the league tab refreshes itself
     const t = window.setInterval(() => { if (document.visibilityState === "visible") setTick((n) => n + 1); }, 60_000);
     return () => window.clearInterval(t);
-  }, [managerId, over]);
+  }, [managerId, over, tab]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
