@@ -65,7 +65,7 @@ const ManagerSummary: React.FC<ManagerSummaryProps> = ({ managerId }) => {
     return (
       <div className="manager-summary-card error">
         <div className="error-icon">⚠️</div>
-        <h3>Manager Not Found</h3>
+        <h3>Manager not found</h3>
         <p>{error || "Unable to load manager data"}</p>
       </div>
     );
@@ -77,7 +77,7 @@ const ManagerSummary: React.FC<ManagerSummaryProps> = ({ managerId }) => {
   return (
     <div className="manager-summary-card">
       <div className="manager-summary-header">
-        <h3 className="manager-summary-title">🏆 Manager Info</h3>
+        <h3 className="manager-summary-title">Manager info</h3>
         {manager.favourite_team && (
           <img
             src={`${TEAM_BADGE_BASE}${manager.favourite_team}.svg`}
@@ -101,31 +101,31 @@ const ManagerSummary: React.FC<ManagerSummaryProps> = ({ managerId }) => {
 
       <div className="manager-stats-grid">
         <div className="stat-box highlight">
-          <span className="stat-label">Overall Rank</span>
+          <span className="stat-label">Overall rank</span>
           <span className="stat-value">
             {manager.summary_overall_rank.toLocaleString()}
           </span>
         </div>
 
         <div className="stat-box highlight">
-          <span className="stat-label">Total Points</span>
+          <span className="stat-label">Total points</span>
           <span className="stat-value">{manager.summary_overall_points}</span>
         </div>
 
         <div className="stat-box">
-          <span className="stat-label">GW{manager.current_event} Rank</span>
+          <span className="stat-label">GW{manager.current_event} rank</span>
           <span className="stat-value">
             {manager.summary_event_rank?.toLocaleString() || "—"}
           </span>
         </div>
 
         <div className="stat-box">
-          <span className="stat-label">GW{manager.current_event} Points</span>
+          <span className="stat-label">GW{manager.current_event} points</span>
           <span className="stat-value">{manager.summary_event_points || 0}</span>
         </div>
 
         <div className="stat-box">
-          <span className="stat-label">Team Value</span>
+          <span className="stat-label">Team value</span>
           <span className="stat-value team-value">£{teamValue}m</span>
         </div>
 
@@ -137,10 +137,10 @@ const ManagerSummary: React.FC<ManagerSummaryProps> = ({ managerId }) => {
 
       <div className="manager-meta">
         <p className="meta-item">
-          <span className="meta-label">Joined:</span> Gameweek {manager.started_event}
+          <span className="meta-label">Joined</span> Gameweek {manager.started_event}
         </p>
         <p className="meta-item">
-          <span className="meta-label">Manager ID:</span> {manager.id}
+          <span className="meta-label">Manager ID</span> {manager.id}
         </p>
       </div>
     </div>

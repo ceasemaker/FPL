@@ -73,7 +73,7 @@ const ManagerHistory: React.FC<ManagerHistoryProps> = ({ managerId }) => {
       <div className="manager-history-container">
         <div className="error-state">
           <div className="error-icon">⚠️</div>
-          <h3>Unable to Load History</h3>
+          <h3>Could not load history</h3>
           <p>{error || "Failed to fetch manager history"}</p>
         </div>
       </div>
@@ -112,26 +112,26 @@ const ManagerHistory: React.FC<ManagerHistoryProps> = ({ managerId }) => {
   return (
     <div className="manager-history-container">
       <div className="history-header">
-        <h2 className="history-title">Season History</h2>
+        <h2 className="history-title">Season history</h2>
         <div className="history-summary-stats">
           <div className="summary-stat">
-            <span className="summary-label">Avg Points/GW:</span>
+            <span className="summary-label">Average points a gameweek</span>
             <span className="summary-value">{avgPoints}</span>
           </div>
           <div className="summary-stat">
-            <span className="summary-label">Best GW:</span>
+            <span className="summary-label">Best GW</span>
             <span className="summary-value">
               GW{bestGameweek?.event} ({bestGameweek?.points} pts)
             </span>
           </div>
           <div className="summary-stat">
-            <span className="summary-label">Worst GW:</span>
+            <span className="summary-label">Worst GW</span>
             <span className="summary-value">
               GW{worstGameweek?.event} ({worstGameweek?.points} pts)
             </span>
           </div>
           <div className="summary-stat">
-            <span className="summary-label">Transfer Cost:</span>
+            <span className="summary-label">Transfer cost</span>
             {/* Zero cost is not "-0". */}
             <span className="summary-value">
               {totalTransferCost > 0 ? `-${totalTransferCost}` : "0"} pts
@@ -147,11 +147,11 @@ const ManagerHistory: React.FC<ManagerHistoryProps> = ({ managerId }) => {
               <th>GW</th>
               <th>Points</th>
               <th>Total</th>
-              <th>Overall Rank</th>
-              <th>Rank Change</th>
+              <th>Overall rank</th>
+              <th>Rank change</th>
               <th>Transfers</th>
-              <th>Transfer Cost</th>
-              <th>Bench Pts</th>
+              <th>Transfer cost</th>
+              <th>Bench pts</th>
               <th>Chip</th>
             </tr>
           </thead>
@@ -189,13 +189,13 @@ const ManagerHistory: React.FC<ManagerHistoryProps> = ({ managerId }) => {
 
       {history.past.length > 0 && (
         <div className="past-seasons">
-          <h3 className="past-seasons-title">Previous Seasons</h3>
+          <h3 className="past-seasons-title">Previous seasons</h3>
           <table className="past-seasons-table">
             <thead>
               <tr>
                 <th>Season</th>
-                <th>Total Points</th>
-                <th>Overall Rank</th>
+                <th>Total points</th>
+                <th>Overall rank</th>
               </tr>
             </thead>
             <tbody>

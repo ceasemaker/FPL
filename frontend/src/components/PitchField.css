@@ -1,0 +1,32 @@
+/* The perspective pitch behind a squad. The parent supplies the daylight
+ * scene (see .pp-pitch); this layer draws the grass, lines, goal and boards. */
+.pf {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pf-svg { position: absolute; inset: 0; display: block; }
+
+.pf-board {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, #ffffff, #eef0f2);
+  box-shadow: 0 4px 0 0 #b8bdc4, 0 10px 16px rgba(0, 0, 0, 0.3);
+  color: #111214;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .pf-board { gap: 5px; font-size: 11px; box-shadow: 0 3px 0 0 #b8bdc4, 0 6px 10px rgba(0, 0, 0, 0.3); }
+}
