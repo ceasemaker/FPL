@@ -31,7 +31,7 @@ interface LiveData {
 }
 interface LeagueRow { entry: number; team: string; you: boolean; outside: boolean; gw: number; hits: number; chip: string | null; left: number; total: number; liveRank?: number; startRank?: number; captainName: string | null; captainPlayed: boolean }
 interface Swing { id: number; name: string; teamShort: string; position: string; eo: number; yours: number; diff: number; points: number; status: State }
-interface LeagueData { league: { id: number; name: string; more: boolean; shown: number }; gameweek: GameweekHead; rows: LeagueRow[]; missing: number; helping: Swing[]; hurting: Swing[] }
+interface LeagueData { league: { id: number; name: string; more: boolean; shown: number }; gameweek: GameweekHead; rows: LeagueRow[]; missing: number; youMissing: boolean; helping: Swing[]; hurting: Swing[] }
 
 const time = (iso: string | null) => iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
 const day = (iso: string | null) => iso ? new Date(iso).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "") : "";
@@ -102,7 +102,7 @@ function YourTeam({ data }: { data: LiveData }) {
         {data.subs.length > 0 && <p><b>Auto-subs:</b> {data.subs.map((s) => `${name(s.in)} on for ${name(s.out)}`).join("; ")}.</p>}
         {data.waiting.length > 0 && <p><b>Waiting:</b> {data.waiting.map((w) => w.in ? `${name(w.out)} didn't play; ${name(w.in)} comes on if he plays` : `${name(w.out)} didn't play; his sub depends on the one before`).join("; ")}.</p>}
         {!data.captainPlayed && captainName && (
-          <p><b>Captain:</b> {captainName} didn't play, so {viceTakesOver ? `the armband passes to ${viceName}` : "and nor did the vice-captain, so nobody's points are doubled"}.</p>
+          <p><b>Captain:</b> {viceTakesOver ? `${captainName} didn't play, so the armband passes to ${viceName}.` : `${captainName} didn't play, and nor did the vice-captain, so nobody's points are ${data.chip === "3xc" ? "tripled" : "doubled"}.`}</p>
         )}
       </div>
       <p className="mt-key">
@@ -118,6 +118,7 @@ function YourTeam({ data }: { data: LiveData }) {
 function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOver: boolean }) {
   const [leagues, setLeagues] = useState<{ id: number; name: string; rank: number | null }[] | null>(null);
   const [leaguesError, setLeaguesError] = useState(false);
+  const shown = useRef<number | null>(null);
   const [leagueId, setLeagueId] = useState<number | null>(() => { const v = safeGet("aero_live_league"); return v && /^\d+$/.test(v) ? Number(v) : null; });
   const [data, setData] = useState<LeagueData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -140,9 +141,10 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
     if (!leagueId || !leagues?.some((l) => l.id === leagueId)) return;
     let alive = true;
     setLoading(true); setError(null);
+    if (shown.current !== leagueId) setData(null); // never show one league's table under another's name
     fetch(`/api/live/league/${leagueId}/?manager=${managerId}`)
       .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "That league couldn't be loaded. Try again in a minute."); return r.json() as Promise<LeagueData>; })
-      .then((d) => { if (!alive) return; setData(d); safeSet("aero_live_league", String(leagueId)); if (tick === 0) track("Live League Loaded"); })
+      .then((d) => { if (!alive) return; shown.current = leagueId; setData(d); safeSet("aero_live_league", String(leagueId)); if (tick === 0) track("Live League Loaded"); })
       .catch((e: Error) => alive && setError(e.message))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
@@ -212,7 +214,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
               {data.missing > 0 ? ` ${data.missing} team${data.missing > 1 ? "s" : ""} couldn't be loaded from FPL and ${data.missing > 1 ? "are" : "is"} left out.` : ""}
             </p>
           </section>
-          <div className="lv-swing-grid">
+          {data.youMissing ? <p className="aero-error">Your own team couldn't be loaded from FPL just now, so there's nothing to compare the league with. It will try again in a minute.</p> : <div className="lv-swing-grid">
             <section className="aero-card lv-swing-card">
               <h2>Hurting you</h2>
               <p className="lv-dim">The league owns them more than you do. Every point they score moves your rivals up.</p>
@@ -223,7 +225,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
               <p className="lv-dim">You own them more than the league does. Every point they score moves you up.</p>
               {swingList(data.helping, "Your team is close to the league's; no big differentials.")}
             </section>
-          </div>
+          </div>}
           <p className="mt-key lv-eo-key"><b>Effective ownership</b> is the share of the league's teams counting a player after auto-subs, with a captain counted twice (so it can pass 100%).</p>
         </>
       )}
@@ -276,8 +278,10 @@ export function LivePage() {
     const id = draft.trim();
     if (!/^\d+$/.test(id)) { setError("Your manager ID is a number, like 576154."); return; }
     setParams({ manager: id }, { replace: true });
+    current.current = Number(id);
     setManagerId(Number(id));
     setTick(0);
+    if (managerId === Number(id) && tick === 0) load(Number(id), false); // same team again: the effect won't re-run, so ask directly
   };
 
   if (!data) {

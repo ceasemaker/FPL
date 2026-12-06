@@ -70,6 +70,12 @@ class BonusTests(SimpleTestCase):
         st = live.player_states([{"id": 40, "stats": {"minutes": 0}, "explain": [{"fixture": 2}]}], fixtures, {})
         self.assertEqual(st[40]["status"], "to_play")  # a new signing not yet in our database isn't benched
 
+    def test_double_gameweek_second_game_counts_even_if_the_feed_lists_only_the_first(self):
+        fixtures = [{"id": 1, "h": 1, "a": 2, "started": True, "done": True, "bonus": {}},
+                    {"id": 2, "h": 3, "a": 1, "started": False, "done": False, "bonus": {}}]
+        st = live.player_states([{"id": 50, "stats": {"minutes": 0}, "explain": [{"fixture": 1}]}], fixtures, {50: 1})
+        self.assertEqual(st[50]["status"], "to_play")
+
 
 class AutoSubTests(SimpleTestCase):
     def test_first_bench_player_who_played_comes_on(self):
@@ -134,10 +140,11 @@ class FakeFPL:
     def get_manager_picks(self, entry, gw):
         picks = squad(captain=9) if entry in (1, 3) else [dict(p, element=p["element"] + 100 if p["element"] == 4 else p["element"]) for p in squad(captain=1)]
         return {"active_chip": None, "picks": picks,
-                "entry_history": {"total_points": 900 + entry, "points": 0, "event_transfers_cost": 4 if entry == 2 else 0}}
+                # FPL's season total has the hit taken off already; its gameweek points don't.
+                "entry_history": {"total_points": 900 + entry + 10 - (4 if entry == 2 else 0), "points": 10, "event_transfers_cost": 4 if entry == 2 else 0}}
 
     def get_manager_info(self, entry):
-        return {"name": f"Team {entry}"}
+        return {"name": f"Team {entry}", "leagues": {"classic": [{"id": 55}]}}
 
     def get_league_standings(self, league_id):
         return {"league": {"name": "Friends"}, "standings": {"has_next": False, "results": [
@@ -177,3 +184,9 @@ class LivePayloadTests(TestCase):
         # Team 2 has P104 where you (entry 3) have P4: a league threat you don't own.
         self.assertIn(104, [s["id"] for s in d["hurting"]])
         self.assertNotIn("_mults", rows[1])
+        self.assertEqual(rows[2]["before"], 902)  # the hit counts once, in this gameweek's score
+
+    @mock.patch.object(live, "FPLClient", FakeFPL)
+    def test_league_must_be_one_of_yours(self):
+        with self.assertRaises(live.NotInLeague):
+            live.league_live(99, 3)

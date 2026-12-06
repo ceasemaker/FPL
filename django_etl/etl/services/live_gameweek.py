@@ -101,8 +101,10 @@ def player_states(elements: list[dict], fixtures: list[dict], team_of: dict[int,
     for e in elements:
         pid, s = e["id"], e.get("stats") or {}
         # The live feed lists each player's games (started or not); his club is the fallback.
-        listed = [by_id[x["fixture"]] for x in e.get("explain") or [] if x.get("fixture") in by_id]
-        games = listed or by_team.get(team_of.get(pid), [])
+        # The live feed lists his games; his club's fill in any it doesn't yet (a double's second game).
+        games = {f["id"]: f for f in by_team.get(team_of.get(pid), [])}
+        games.update({x["fixture"]: by_id[x["fixture"]] for x in e.get("explain") or [] if x.get("fixture") in by_id})
+        games = list(games.values())
         provisional = sum(f["bonus"].get(pid, 0) for f in games)
         if not games:
             status = "blank"
@@ -215,7 +217,7 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
 
 def manager_picks(entry: int, gw: int, client: FPLClient | None = None) -> dict:
     """The manager's picks, chip, hits and points before this gameweek (all fixed after the deadline)."""
-    key = f"live:picks:{entry}:{gw}:v1"
+    key = f"live:picks:{entry}:{gw}:v2"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -228,25 +230,36 @@ def manager_picks(entry: int, gw: int, client: FPLClient | None = None) -> dict:
     eh = raw.get("entry_history") or {}
     slim = {
         "chip": raw.get("active_chip"), "hits": eh.get("event_transfers_cost") or 0,
-        "before": (eh.get("total_points") or 0) - (eh.get("points") or 0),
-        "picks": [{k: p[k] for k in ("element", "position", "multiplier", "is_captain", "is_vice_captain")} for p in raw.get("picks", [])],
+        # FPL's season total already has this gameweek's hit taken off; its gameweek points don't.
+        "before": (eh.get("total_points") or 0) - (eh.get("points") or 0) + (eh.get("event_transfers_cost") or 0),
+        "picks": [{k: p.get(k) for k in ("element", "position", "multiplier", "is_captain", "is_vice_captain", "element_type")} for p in raw.get("picks", [])],
     }
     cache.set(key, slim, PICKS_TTL)
     return slim
 
 
-def _manager_name(entry: int) -> str:
-    key = f"live:entry-name:{entry}:v1"
-    name = cache.get(key)
-    if name is None:
+class NotInLeague(Exception):
+    """The manager isn't in that league, so we won't fetch it for him."""
+
+
+def _manager_info(entry: int) -> dict:
+    """The manager's team name and the classic leagues he's in."""
+    key = f"live:entry:{entry}:v1"
+    info = cache.get(key)
+    if info is None:
         try:
-            name = FPLClient(timeout=8).get_manager_info(entry).get("name") or ""
+            raw = FPLClient(timeout=8).get_manager_info(entry)
         except requests.HTTPError as exc:
             if exc.response is not None and exc.response.status_code == 404:
                 raise ManagerNotFound(str(exc)) from exc
             raise
-        cache.set(key, name, PICKS_TTL)
-    return name
+        info = {"name": raw.get("name") or "", "leagues": [l["id"] for l in (raw.get("leagues") or {}).get("classic", [])]}
+        cache.set(key, info, 60 * 60)
+    return info
+
+
+def _manager_name(entry: int) -> str:
+    return _manager_info(entry)["name"]
 
 
 def _players(ids) -> dict[int, dict]:
@@ -255,8 +268,13 @@ def _players(ids) -> dict[int, dict]:
             for a in Athlete.objects.filter(id__in=set(ids)).select_related("team")}
 
 
-def _positions(ids) -> dict[int, int]:
-    return dict(Athlete.objects.filter(id__in=set(ids)).values_list("id", "element_type"))
+def _positions(picks: list[dict]) -> dict[int, int]:
+    """Each pick's position, as FPL gives it with the picks (so a player not yet in our database still has one)."""
+    known = {p["element"]: p["element_type"] for p in picks if p.get("element_type")}
+    missing = {p["element"] for p in picks} - set(known)
+    if missing:
+        known.update(Athlete.objects.filter(id__in=missing).values_list("id", "element_type"))
+    return known
 
 
 def _fixtures_out(snap: dict) -> list[dict]:
@@ -325,7 +343,7 @@ def manager_live(manager_id: int) -> dict:
     name = _manager_name(manager_id)
     snap = live_snapshot(gw)
     ids = [p["element"] for p in picks["picks"]]
-    scored = score_team(picks["picks"], picks["chip"], snap["states"], _positions(ids), picks["hits"])
+    scored = score_team(picks["picks"], picks["chip"], snap["states"], _positions(picks["picks"]), picks["hits"])
     info = _players(ids)
     games = _team_of_player(snap, ids)
     eo = top100_eo(gw)
@@ -358,6 +376,9 @@ def league_live(league_id: int, manager_id: int) -> dict:
     gw = current_gameweek()
     if gw is None:
         raise NoGameweek()
+    # Only the requester's own leagues: each cold league costs FPL up to 51 requests.
+    if league_id not in _manager_info(manager_id)["leagues"]:
+        raise NotInLeague()
     standings = _standings(league_id)
     snap = live_snapshot(gw)
     entries = standings["entries"]
@@ -375,7 +396,7 @@ def league_live(league_id: int, manager_id: int) -> dict:
             logger.info("live league %s: picks for %s failed: %s", league_id, e["entry"], exc)
     missing = len(entries) - len(loaded)
 
-    positions = _positions({p["element"] for _, pk in loaded for p in pk["picks"]})
+    positions = _positions([p for _, pk in loaded for p in pk["picks"]])
     rows = []
     for e, pk in loaded:
         s = score_team(pk["picks"], pk["chip"], snap["states"], positions, pk["hits"])
@@ -397,11 +418,12 @@ def league_live(league_id: int, manager_id: int) -> dict:
     for r in ranked:
         for pid, m in r["_mults"].items():
             eo[pid] += m
+    you_loaded = any(r["you"] for r in rows)
     mine = next((r["_mults"] for r in rows if r["you"]), {})
     ids = set(eo) | set(mine) | {r["captain"] for r in rows if r["captain"]}
     info = _players(ids)
     swing = []
-    for pid in ids:
+    for pid in ids if you_loaded else ():  # without your own team there's nothing to compare
         league_eo = eo.get(pid, 0) / n * 100
         yours = mine.get(pid, 0) * 100
         diff = yours - league_eo
@@ -417,7 +439,7 @@ def league_live(league_id: int, manager_id: int) -> dict:
     rows.sort(key=lambda r: (r["outside"], r.get("liveRank") or 10**9))
     return {
         "league": {"id": league_id, "name": standings["name"], "more": standings["more"], "shown": len(ranked)},
-        "gameweek": _gameweek_head(gw, snap), "rows": rows, "missing": missing,
+        "gameweek": _gameweek_head(gw, snap), "rows": rows, "missing": missing, "youMissing": not you_loaded,
         # Players still to play first (they still decide the gameweek), then by how far you differ.
         "helping": sorted([s for s in swing if s["diff"] > 0], key=lambda s: (s["status"] in ("done", "blank"), -s["diff"]))[:8],
         "hurting": sorted([s for s in swing if s["diff"] < 0], key=lambda s: (s["status"] in ("done", "blank"), s["diff"]))[:8],

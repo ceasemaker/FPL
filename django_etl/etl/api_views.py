@@ -3693,7 +3693,7 @@ def live_manager(request, manager_id):
 @require_GET
 def live_league(request, league_id):
     """A mini-league's live table, with effective ownership inside it."""
-    from etl.services.live_gameweek import NoGameweek, league_live
+    from etl.services.live_gameweek import NoGameweek, NotInLeague, league_live
     from etl.services.planner import ManagerNotFound
 
     manager = request.GET.get("manager", "")
@@ -3701,6 +3701,8 @@ def live_league(request, league_id):
         return JsonResponse({"error": "manager must be an FPL manager ID."}, status=400)
     try:
         return JsonResponse(league_live(league_id, int(manager)))
+    except NotInLeague:
+        return JsonResponse({"error": "That manager isn't in this league."}, status=403)
     except NoGameweek:
         return JsonResponse({"error": "The first gameweek hasn't started yet. Live points begin at its deadline."}, status=404)
     except ManagerNotFound:
