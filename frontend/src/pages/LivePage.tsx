@@ -19,7 +19,7 @@ interface Game { opp: string; home: boolean; state: Exclude<State, "blank">; kic
 interface LivePlayer {
   id: number; slot: number; name: string; team: string; teamShort: string; position: SquadPlayer["position"];
   multiplier: number; points: number; counted: number; minutes: number; bonus: number; provisional: number; status: State;
-  captain: boolean; vice: boolean; subIn: boolean; subOut: boolean; games: Game[]; eoTop100: number | null;
+  captain: boolean; vice: boolean; subIn: boolean; subOut: boolean; games: Game[];
 }
 interface GameweekHead { id: number; over: boolean; updatedAt: string; games: { done: number; playing: number; toPlay: number } }
 interface Fixture { id: number; home: string; away: string; homeScore: number | null; awayScore: number | null; state: "done" | "playing" | "to_play"; minutes: number; kickoff: string | null }
@@ -27,7 +27,7 @@ interface LiveData {
   gameweek: GameweekHead; manager: { id: number; team: string };
   points: number; gross: number; hits: number; chip: string | null; chipName: string | null; benchPoints: number; playersLeft: number;
   total: number; before: number; players: LivePlayer[]; subs: { out: number; in: number }[]; waiting: { out: number; in: number | null }[];
-  captainPlayed: boolean; fixtures: Fixture[]; hasTop100: boolean;
+  captainPlayed: boolean; fixtures: Fixture[];
 }
 interface LeagueRow { entry: number; team: string; you: boolean; outside: boolean; gw: number; hits: number; chip: string | null; left: number; total: number; liveRank?: number; startRank?: number; captainName: string | null; captainPlayed: boolean }
 interface Swing { id: number; name: string; teamShort: string; position: string; eo: number; yours: number; diff: number; points: number; status: State }
@@ -179,7 +179,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
         <li key={s.id}>
           <Link to={`/players/${s.id}`}>{s.name}</Link> <span className="lv-dim">{s.teamShort}</span>
           <span className="lv-eo">League {s.eo}% · you {s.yours}%</span>
-          <span className={`lv-state ${s.status}`}>{s.status === "to_play" ? "still to play" : `${pts(s.points)}, ${s.status === "playing" ? "playing" : "done"}`}</span>
+          <span className={`lv-state ${s.status}`}>{s.status === "to_play" ? "still to play" : s.status === "blank" ? "no game" : `${pts(s.points)}, ${s.status === "playing" ? "playing" : "done"}`}</span>
         </li>
       ))}
     </ul>
@@ -214,7 +214,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
               {data.missing > 0 ? ` ${data.missing} team${data.missing > 1 ? "s" : ""} couldn't be loaded from FPL and ${data.missing > 1 ? "are" : "is"} left out.` : ""}
             </p>
           </section>
-          {data.youMissing ? <p className="aero-error">Your own team couldn't be loaded from FPL just now, so there's nothing to compare the league with. It will try again in a minute.</p> : <div className="lv-swing-grid">
+          {data.youMissing ? <p className="aero-error">Your own team couldn't be loaded from FPL just now, so there's nothing to compare the league with. {gameweekOver ? "Reload the page to try again." : "It will try again in a minute."}</p> : <div className="lv-swing-grid">
             <section className="aero-card lv-swing-card">
               <h2>Hurting you</h2>
               <p className="lv-dim">The league owns them more than you do. Every point they score moves your rivals up.</p>

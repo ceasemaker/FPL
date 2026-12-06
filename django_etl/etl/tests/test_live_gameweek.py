@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-from ..models import Athlete, GameweekSummary, Team, Top100Manager, Top100Pick
+from ..models import Athlete, GameweekSummary, Team
 from ..services import live_gameweek as live
 
 # A 3-4-3: keeper 1, defenders 2-4, midfielders 5-8, forwards 9-11; bench keeper 12, then 13 DEF, 14 MID, 15 FWD.
@@ -94,6 +94,11 @@ class AutoSubTests(SimpleTestCase):
         self.assertEqual((r["subs"], r["waiting"]), ([], [{"out": 2, "in": 13}]))
         self.assertEqual(r["playersLeft"], 1)
 
+    def test_later_subs_go_ahead_while_an_earlier_one_waits(self):
+        # 2 and 5 didn't play; 13 is still to play, 14 played: 14 comes on whatever 13 does.
+        r = live.score_team(squad(), None, states(p2=(0, "done"), p5=(0, "done"), p13=(0, "to_play")), POS)
+        self.assertEqual((r["subs"], r["waiting"], r["playersLeft"]), ([{"out": 5, "in": 14}], [{"out": 2, "in": 13}], 1))
+
     def test_bench_player_who_did_not_play_is_passed_over(self):
         r = live.score_team(squad(), None, states(p5=(0, "done"), p13=(0, "done")), POS)
         self.assertEqual(r["subs"], [{"out": 5, "in": 14}])
@@ -129,6 +134,12 @@ class FakeFPL:
     def __init__(self, timeout=10):
         pass
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return None
+
     def get_fixtures(self, gw):
         return [{"id": 1, "team_h": 1, "team_a": 2, "team_h_score": 1, "team_a_score": 0, "started": True,
                  "finished": False, "finished_provisional": False, "minutes": 70, "kickoff_time": "2026-12-06T14:00:00Z",
@@ -161,15 +172,13 @@ class LivePayloadTests(TestCase):
         away = Team.objects.create(id=2, code=8, name="Chelsea", short_name="CHE")
         for pid, pos in list(POS.items()) + [(104, 2)]:
             Athlete.objects.create(id=pid, code=1000 + pid, web_name=f"P{pid}", team=home if pid != 104 else away, element_type=pos)
-        top = Top100Manager.objects.create(entry_id=7, game_week=14, player_name="x", entry_name="x", rank=1)
-        Top100Pick.objects.create(manager=top, athlete_id=9, game_week=14, position=9, is_captain=True, multiplier=2)
 
     @mock.patch.object(live, "FPLClient", FakeFPL)
     def test_manager_live(self):
         d = live.manager_live(1)
         self.assertEqual((d["gameweek"]["id"], d["gameweek"]["games"]["playing"], d["manager"]["team"]), (14, 1, "Team 1"))
         cap = next(p for p in d["players"] if p["id"] == 9)
-        self.assertEqual((cap["points"], cap["provisional"], cap["counted"], cap["eoTop100"]), (5, 3, 10, 200.0))
+        self.assertEqual((cap["points"], cap["provisional"], cap["counted"]), (5, 3, 10))
         self.assertEqual(cap["games"][0]["opp"], "CHE")
         self.assertEqual(d["total"], 901 + d["points"])
         self.assertEqual(d["playersLeft"], 11)

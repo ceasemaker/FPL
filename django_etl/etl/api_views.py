@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import os
+import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -3663,7 +3664,7 @@ def planner_league(request, league_id):
     from etl.services.planner import ManagerNotFound, league_view
 
     manager = request.GET.get("manager", "")
-    if not manager.isdigit():
+    if not re.fullmatch(r"[0-9]{1,10}", manager):
         return JsonResponse({"error": "manager must be an FPL manager ID."}, status=400)
     try:
         return JsonResponse(league_view(league_id, int(manager)))
@@ -3697,7 +3698,7 @@ def live_league(request, league_id):
     from etl.services.planner import ManagerNotFound
 
     manager = request.GET.get("manager", "")
-    if not manager.isdigit():
+    if not re.fullmatch(r"[0-9]{1,10}", manager):
         return JsonResponse({"error": "manager must be an FPL manager ID."}, status=400)
     try:
         return JsonResponse(league_live(league_id, int(manager)))
