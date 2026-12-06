@@ -114,6 +114,7 @@ main { padding-bottom: 96px; }
 
 .bench-pos { font-size: 11.5px; color: var(--faint); margin-bottom: 4px; font-weight: 600; }
 
+.pitch-key { margin: 10px 16px 0; color: var(--muted); font-size: 13px; line-height: 1.45; max-width: 68ch; }
 .actions { display: flex; gap: 10px; padding: 16px; }
 .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 999px; font-weight: 700; font-size: 15px; }
 .btn-primary { background: var(--lime); color: var(--lime-ink); }
@@ -277,6 +278,8 @@ main { padding-bottom: 96px; }
         </div>
       </div>
 
+      <p class="pitch-key">Under each player: their next opponent, coloured by difficulty, then projected points. Projections come from our forecast, which has been about 1 point out per player per gameweek on average (tested on 84,200 player-gameweeks, 2023/24 to 2025/26).</p>
+
       <div class="actions">
         <button class="btn btn-primary"><svg class="i"><use href="#i-swap"/></svg>Make transfers</button>
         <button class="btn btn-ghost"><svg class="i"><use href="#i-list"/></svg>List view</button>
@@ -364,7 +367,7 @@ window.SQUAD={"meta": {"teamName": "Didier Drogon", "overallRank": 1788247, "poi
           <span class="plate-name">${p.name}</span>
           <span class="plate-meta num">
             <span class="fx" style="background:${f ? dVar(f[2]) : "var(--d3)"}">${f ? fxLabel(f) : "No match"}</span>
-            <span class="xp">${(p.xp[GW] || 0).toFixed(1)}</span>
+            <span class="xp" title="Projected points, GW${GW}">${(p.xp[GW] || 0).toFixed(1)}</span>
           </span>
         </span>
       </button>`;
@@ -529,7 +532,7 @@ window.SQUAD={"meta": {"teamName": "Didier Drogon", "overallRank": 1788247, "poi
         <button class="iconbtn" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
       <div class="sheet-stats num">
-        <div><b>${(p.xp[GW] || 0).toFixed(1)}</b><span>Projected GW${GW}</span></div>
+        <div><b>${(p.xp[GW] || 0).toFixed(1)}</b><span>Projected points GW${GW}</span></div>
         <div><b>${p.pts}</b><span>Points</span></div>
         <div><b>${p.form.toFixed(1)}</b><span>Form</span></div>
         <div><b>${p.own.toFixed(1)}%</b><span>Owned</span></div>
