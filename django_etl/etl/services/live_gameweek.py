@@ -530,15 +530,21 @@ def league_live(league_id: int, manager_id: int) -> dict:
     got = cache.get_many(list(keys.values()))
     jobs = {k: ((_fetch_picks, (k[1], gw)) if k[0] == "picks" else (_fetch_points_before, (k[1], start)))
             for k, key in keys.items() if key not in got}
+    skipped = 0
     if jobs and _cold_builds.acquire(blocking=False):
         try:
             fresh, not_found = _fan_out(jobs, league_id)
         finally:
             _cold_builds.release()
     else:
-        fresh, not_found = {}, set()
+        # Another cold league is being built: fetch only your own team now (one request);
+        # the rest arrive on the next refresh.
+        own = {k: v for k, v in jobs.items() if k[1] == manager_id}
+        fresh, not_found = _fan_out(own, league_id)
+        skipped = len({k[1] for k in jobs} - {manager_id})
     if not_found:
-        cache.set_many({keys[k]: NO_TEAM for k in not_found if k[0] == "picks"}, PICKS_TTL)
+        # Short: a 404 just after the deadline can be FPL still processing it.
+        cache.set_many({keys[k]: NO_TEAM for k in not_found if k[0] == "picks"}, 10 * 60)
     if fresh:
         cache.set_many({keys[k]: v for k, v in fresh.items() if k[0] == "picks"}, PICKS_TTL)
         # Points before a league began never change.
@@ -557,7 +563,7 @@ def league_live(league_id: int, manager_id: int) -> dict:
     no_team = sum(1 for k in not_found if k[0] == "picks")
     if not any(e["entry"] == manager_id for e, _ in loaded) and ("picks", manager_id) not in not_found:
         no_team += 1  # your own team: reported on its own (youMissing), not as a rival
-    missing = len(entries) - len(loaded) - no_team
+    missing = len(entries) - len(loaded) - no_team - skipped
 
     positions = _positions([p for _, pk in loaded for p in pk["picks"]])
     states = _states_for(snap, positions.keys() | {p["element"] for _, pk in loaded for p in pk["picks"]})
@@ -565,8 +571,11 @@ def league_live(league_id: int, manager_id: int) -> dict:
     for e, pk in loaded:
         s = score_team(pk["picks"], pk["chip"], states, positions, pk["hits"])
         mults = {p["id"]: p["multiplier"] for p in s["players"]}
+        captain_mult = 3 if pk["chip"] == "3xc" else 2
+        vice = next((p["element"] for p in pk["picks"] if p.get("is_vice_captain")), None)
         for w in s["waiting"]:  # for ownership, the likely replacement counts, not the starter who didn't play
-            mults[w["in"]], mults[w["out"]] = 1, 0
+            takes_armband = w["out"] == s["captain"] and w["in"] == vice
+            mults[w["in"]], mults[w["out"]] = (captain_mult if takes_armband else 1), 0
         rows.append({"entry": e["entry"], "team": e["team"], "you": e["entry"] == manager_id, "outside": bool(e.get("outside")),
                      "gw": s["points"], "hits": s["hits"], "chip": CHIPS.get(s["chip"] or "", None), "left": s["playersLeft"],
                      "before": pk["before"], "total": pk["before"] + s["points"], "captain": s["captain"],
@@ -605,7 +614,7 @@ def league_live(league_id: int, manager_id: int) -> dict:
     rows.sort(key=lambda r: (r["outside"], r.get("liveRank") or 10**9))
     return {
         "league": {"id": league_id, "name": standings["name"], "more": standings["more"], "shown": len(standings["entries"]), "start": start},
-        "gameweek": _gameweek_head(gw, snap), "rows": rows, "missing": missing, "youMissing": not you_loaded,
+        "gameweek": _gameweek_head(gw, snap), "rows": rows, "missing": missing, "pending": skipped, "youMissing": not you_loaded,
         # Players still to play first (they still decide the gameweek), then by how far you differ.
         "helping": sorted([s for s in swing if s["diff"] > 0], key=lambda s: (s["status"] in ("done", "blank"), -s["diff"]))[:8],
         "hurting": sorted([s for s in swing if s["diff"] < 0], key=lambda s: (s["status"] in ("done", "blank"), s["diff"]))[:8],

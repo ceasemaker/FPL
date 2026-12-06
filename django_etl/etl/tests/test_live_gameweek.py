@@ -273,7 +273,8 @@ class LivePayloadTests(TestCase):
             d = live.league_live(55, 3)
         finally:
             live._cold_builds.release()
-        self.assertEqual(([r["entry"] for r in d["rows"]], d["missing"], d["youMissing"]), ([1], 1, True))
+        # Your own team is still fetched (one request); team 2 waits for the next refresh.
+        self.assertEqual(([r["entry"] for r in d["rows"]], d["missing"], d["pending"], d["youMissing"]), ([1, 3], 0, 1, False))
         self.assertEqual(len(live.league_live(55, 3)["rows"]), 3)  # next refresh fills in
 
     def test_no_team_marker_reads_as_not_found(self):

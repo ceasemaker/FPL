@@ -31,7 +31,7 @@ interface LiveData {
 }
 interface LeagueRow { entry: number; team: string; you: boolean; outside: boolean; gw: number; hits: number; chip: string | null; left: number; total: number; liveRank?: number; startRank?: number; captainName: string | null; captainPlayed: boolean }
 interface Swing { id: number; name: string; teamShort: string; position: string; eo: number; yours: number; diff: number; points: number; status: State }
-interface LeagueData { league: { id: number; name: string; more: boolean; shown: number }; gameweek: GameweekHead; rows: LeagueRow[]; missing: number; youMissing: boolean; helping: Swing[]; hurting: Swing[] }
+interface LeagueData { league: { id: number; name: string; more: boolean; shown: number }; gameweek: GameweekHead; rows: LeagueRow[]; missing: number; pending: number; youMissing: boolean; helping: Swing[]; hurting: Swing[] }
 
 const time = (iso: string | null) => iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
 const day = (iso: string | null) => iso ? new Date(iso).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "") : "";
@@ -68,12 +68,14 @@ function YourTeam({ data }: { data: LiveData }) {
   const captain = data.players.find((p) => p.captain)?.id ?? -1;
   const vice = data.players.find((p) => p.vice)?.id ?? -1;
   const name = (id: number | null) => (id != null ? byId.get(id)?.name : null) ?? "";
+  const waitingIn = new Set(data.waiting.map((w) => w.in));
   const captainName = data.players.find((p) => p.captain)?.name;
   const viceName = data.players.find((p) => p.vice)?.name;
   const viceTakesOver = data.players.some((p) => p.vice && p.multiplier > 1);
   const vp = data.players.find((p) => p.vice);
   const viceOnBench = !!vp && vp.slot > 11 && !vp.subIn && vp.minutes > 0;
   const viceMayPlay = !!vp && vp.minutes === 0 && (vp.status === "to_play" || vp.status === "playing");
+  const viceIsOn = viceTakesOver && !viceMayPlay; // he has played: the armband is his
   const anyProvisional = data.players.some((p) => p.provisional > 0 && (p.multiplier > 0 || p.slot <= 11));
   return (
     <section className="aero-card mt-pitch-card">
@@ -95,7 +97,7 @@ function YourTeam({ data }: { data: LiveData }) {
           if (x.status === "playing" && x.minutes > 0) return { text: "Live", tone: "live" };
           return null;
         }}
-        muted={(p) => { const x = byId.get(p.id)!; return x.subOut || (x.slot > 11 && !x.subIn && data.chip !== "bboost"); }}
+        muted={(p) => { const x = byId.get(p.id)!; return x.subOut || (x.slot > 11 && !x.subIn && !waitingIn.has(x.id) && data.chip !== "bboost"); }}
         describe={(p) => {
           const x = byId.get(p.id)!;
           return `${x.points} point${x.points === 1 ? "" : "s"}${x.multiplier > 1 ? `, ${x.counted} with the armband` : ""}${x.provisional ? `, including ${x.provisional} provisional bonus` : ""}, ${statusText[x.status]}${x.subIn ? ", auto-subbed on" : x.subOut ? ", auto-subbed off" : ""}`;
@@ -105,7 +107,7 @@ function YourTeam({ data }: { data: LiveData }) {
         {data.subs.length > 0 && <p><b>Auto-subs:</b> {data.subs.map((s) => `${name(s.in)} on for ${name(s.out)}`).join("; ")}.</p>}
         {data.waiting.length > 0 && <p><b>Waiting:</b> {data.waiting.map((w) => w.in ? `${name(w.out)} didn't play; ${name(w.in)} comes on if he plays` : `${name(w.out)} didn't play; his sub depends on the one before`).join("; ")}.</p>}
         {!data.captainPlayed && captainName && (
-          <p><b>Captain:</b> {viceTakesOver ? `${captainName} didn't play, so the armband passes to ${viceName}.` : viceMayPlay ? `${captainName} didn't play; ${viceName} takes the armband if he plays and is in the side.` : `${captainName} didn't play, and ${viceOnBench ? `${viceName} is on the bench` : "nor did the vice-captain"}, so nobody's points are ${data.chip === "3xc" ? "tripled" : "doubled"}.`}</p>
+          <p><b>Captain:</b> {viceIsOn ? `${captainName} didn't play, so the armband passes to ${viceName}.` : viceMayPlay ? `${captainName} didn't play; ${viceName} takes the armband if he plays and is in the side.` : `${captainName} didn't play, and ${viceOnBench ? `${viceName} is on the bench` : "nor did the vice-captain"}, so nobody's points are ${data.chip === "3xc" ? "tripled" : "doubled"}.`}</p>
         )}
       </div>
       <p className="mt-key">
@@ -222,6 +224,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
             <p className="mt-key">
               <b>Live rank</b> is by total points with this gameweek's live score{data.league.more ? `, among the top ${data.league.shown} of the league` : ""}; the arrows show the change since the gameweek began.
               {" "}<b>Left</b> counts players still to play, including bench players who may come on. A struck-through captain didn't play.
+              {data.pending > 0 ? ` ${data.pending} more team${data.pending > 1 ? "s are" : " is"} still loading and will appear on the next refresh.` : ""}
               {data.missing > 0 ? ` ${data.missing} team${data.missing > 1 ? "s" : ""} couldn't be loaded from FPL and ${data.missing > 1 ? "are" : "is"} left out.` : ""}
             </p>
           </section>
@@ -279,10 +282,10 @@ export function LivePage() {
   // While games are on, refresh every minute (only when the tab is visible).
   const over = data?.gameweek.over ?? true;
   useEffect(() => {
-    if (!managerId || over || tab !== "team") return; // the league tab refreshes itself
+    if (!managerId || over) return;
     const t = window.setInterval(() => { if (document.visibilityState === "visible") setTick((n) => n + 1); }, 60_000);
     return () => window.clearInterval(t);
-  }, [managerId, over, tab]);
+  }, [managerId, over]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
