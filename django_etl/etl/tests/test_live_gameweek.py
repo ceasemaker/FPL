@@ -142,6 +142,19 @@ class AutoSubTests(SimpleTestCase):
         self.assertEqual((r["subs"], r["gross"], r["points"], r["benchPoints"]), ([], 2 * 14 + 2, 26, 0))
 
 
+class FplSubsUndoneTests(SimpleTestCase):
+    def test_picks_after_fpl_applied_its_subs_are_put_back(self):
+        # FPL brought 13 on for 2 and moved the armband: its picks now show 13 in slot 2.
+        raw = {"active_chip": None, "automatic_subs": [{"element_in": 13, "element_out": 2}],
+               "picks": [dict(p) for p in squad()]}
+        by = {p["element"]: p for p in raw["picks"]}
+        by[13]["position"], by[2]["position"] = 2, 13
+        by[13]["multiplier"], by[2]["multiplier"] = 1, 0
+        back = {p["element"]: p for p in live._undo_fpl_subs(raw)}
+        self.assertEqual((back[2]["position"], back[2]["multiplier"], back[13]["position"], back[13]["multiplier"]), (2, 1, 13, 0))
+        self.assertEqual(back[9]["multiplier"], 2)
+
+
 class FakeFPL:
     def __init__(self, timeout=10):
         pass
@@ -170,8 +183,9 @@ class FakeFPL:
         return {"name": f"Team {entry}", "leagues": {"classic": [{"id": 55, "league_type": "x"}, {"id": 314, "league_type": "s"}]}}
 
     def get_league_standings(self, league_id):
-        return {"league": {"name": "Friends"}, "standings": {"has_next": False, "results": [
-            {"entry": 1, "entry_name": "Team 1"}, {"entry": 2, "entry_name": "Team 2"}]}}
+        # Team 2 joined late: FPL lists it under new entries until the league is next scored.
+        return {"league": {"name": "Friends"}, "standings": {"has_next": False, "results": [{"entry": 1, "entry_name": "Team 1"}]},
+                "new_entries": {"results": [{"entry": 2, "entry_name": "Team 2"}]}}
 
 
 class LivePayloadTests(TestCase):

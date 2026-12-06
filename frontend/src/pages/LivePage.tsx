@@ -300,7 +300,8 @@ export function LivePage() {
   }
 
   const g = data.gameweek;
-  const statusLine = g.over ? "All games finished" : g.games.playing ? `${g.games.playing} game${g.games.playing > 1 ? "s" : ""} on now` : `${g.games.toPlay} game${g.games.toPlay > 1 ? "s" : ""} to play`;
+  const games = (n: number) => `${n} game${n === 1 ? "" : "s"}`;
+  const statusLine = g.over ? "All games finished" : g.games.playing ? `${games(g.games.playing)} on now` : g.games.toPlay ? `${games(g.games.toPlay)} to play` : "Bonus to be confirmed";
   const setTab = (v: "team" | "league") => setParams((p) => { const n = new URLSearchParams(p); n.set("manager", String(data.manager.id)); if (v === "league") n.set("view", "league"); else n.delete("view"); return n; }, { replace: true });
 
   return (
@@ -308,7 +309,7 @@ export function LivePage() {
       <header className="mt-head">
         <div>
           <p className="mt-eyebrow">Gameweek {g.id} · {g.over ? "final" : "live"}</p>
-          <h1>{data.manager.team}</h1>
+          <h1>{data.manager.team || "Your team"}</h1>
           <p className="mt-sub">
             Updated {time(g.updatedAt)}{!g.over && ", refreshes every minute"}
             {" · "}<button type="button" className="mt-link" onClick={() => { setData(null); setManagerId(null); setDraft(""); setParams({}, { replace: true }); }}>Load another team</button>
