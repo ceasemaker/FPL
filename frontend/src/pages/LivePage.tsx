@@ -147,7 +147,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
     if (!leagueId || !leagues?.some((l) => l.id === leagueId)) return;
     let alive = true;
     setLoading(true); setError(null);
-    if (shown.current !== leagueId) setData(null); // never show one league's table under another's name
+    if (shown.current !== leagueId) { setData(null); setStuck(false); } // never show one league's table under another's name
     fetch(`/api/live/league/${leagueId}/?manager=${managerId}`)
       .then(async (r) => {
         if (!r.ok) {

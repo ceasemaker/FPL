@@ -234,6 +234,7 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
         if stale is None:
             raise
         logger.info("live snapshot %s: FPL failed, serving the last copy", gw)
+        cache.set(key, stale, LIVE_TTL)  # and don't ask FPL again for a minute
         return stale
     finally:
         if mine:
@@ -529,10 +530,12 @@ def league_live(league_id: int, manager_id: int) -> dict:
     # Members FPL had no picks for (joined after the deadline) are remembered apart, so a passing
     # 404 here never blocks that manager's own live page.
     no_team_keys = {e["entry"]: f"live:noteam:{e['entry']}:{gw}:v1" for e in entries}
-    known_no_team = {entry for entry, key in no_team_keys.items() if key in cache.get_many(list(no_team_keys.values()))}
+    flagged = cache.get_many(list(no_team_keys.values()))
     if start > 1:
         keys.update({("before", e["entry"]): f"live:before:{e['entry']}:{start}:v1" for e in entries})
     got = cache.get_many(list(keys.values()))
+    # (a member whose picks have since been cached, say from his own live page, isn't "no team")
+    known_no_team = {entry for entry, key in no_team_keys.items() if key in flagged and keys[("picks", entry)] not in got}
     jobs = {k: ((_fetch_picks, (k[1], gw)) if k[0] == "picks" else (_fetch_points_before, (k[1], start)))
             for k, key in keys.items() if key not in got and k[1] not in known_no_team}
     skipped = 0
@@ -579,6 +582,8 @@ def league_live(league_id: int, manager_id: int) -> dict:
         for w in s["waiting"]:  # for ownership, the likely replacement counts, not the starter who didn't play
             takes_armband = w["in"] == vice and not s["captainPlayed"]
             mults[w["in"]], mults[w["out"]] = (captain_mult if takes_armband else 1), 0
+            if takes_armband and mults.get(s["captain"], 0) > 1:
+                mults[s["captain"]] = 1  # one armband per team
         rows.append({"entry": e["entry"], "team": e["team"], "you": e["entry"] == manager_id, "outside": bool(e.get("outside")),
                      "gw": s["points"], "hits": s["hits"], "chip": CHIPS.get(s["chip"] or "", None), "left": s["playersLeft"],
                      "before": pk["before"], "total": pk["before"] + s["points"], "captain": s["captain"],

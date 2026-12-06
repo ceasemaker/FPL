@@ -34,7 +34,7 @@ export function SquadPitch<P extends SquadPlayer>({ squad, stat, describe, detai
           {arm === "captain" && <span className="pp-arm c" title="Captain">C</span>}
           {arm === "vice-captain" && <span className="pp-arm v" title="Vice-captain">V</span>}
           {badge && <span className={`pp-tag ${badge.tone}`}>{badge.text}</span>}
-          <img className="pp-shirt" src={`${SHIRT}${p.team}${p.position === "GKP" ? "_1" : ""}-110.webp`} alt="" width={56} height={56} loading="lazy" />
+          {p.team ? <img className="pp-shirt" src={`${SHIRT}${p.team}${p.position === "GKP" ? "_1" : ""}-110.webp`} alt="" width={56} height={56} loading="lazy" /> : <span className="pp-shirt" aria-hidden="true" />}
           <span className="pp-name">{p.name}</span>
           <span className="pp-info"><span className="pp-opp">{detail ? detail(p) : p.teamShort}</span><b>{stat(p)}</b></span>
         </Link>

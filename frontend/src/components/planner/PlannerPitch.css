@@ -304,3 +304,5 @@ a.pp-card { text-decoration: none; }
 .pp-tag.off { background: var(--aero-text); color: var(--aero-bg); }
 .pp-tag.live { background: #fff; color: var(--aero-text); box-shadow: 0 1px 3px rgba(16, 17, 20, 0.18); }
 .pp-card.is-muted { opacity: 0.55; }
+
+span.pp-shirt { display: block; }
