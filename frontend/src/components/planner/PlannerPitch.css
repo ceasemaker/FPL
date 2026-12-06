@@ -99,6 +99,7 @@
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
+a.pp-card { text-decoration: none; }
 .pp-card:hover .pp-name { background: var(--aero-surface-hover); }
 .pp-card:focus-visible { outline: 2px solid var(--aero-text); outline-offset: 2px; }
 

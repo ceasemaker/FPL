@@ -44,10 +44,11 @@ const sections: Section[] = [
   { to: "/stats", label: "Stats explorer", icon: <StatsExplorerIcon /> },
   { to: "/teams", label: "Teams", icon: <TeamsIcon /> },
   {
-    to: "/planner",
+    to: "/my-team",
     label: "My team",
     icon: <PlannerIcon />,
     sub: [
+      { to: "/my-team", label: "This week" },
       { to: "/planner", label: "Transfer planner" },
       { to: "/rate-my-team", label: "Rate my team" },
       { to: "/analyse", label: "Analyse a manager" },

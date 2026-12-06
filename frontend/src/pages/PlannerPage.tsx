@@ -339,7 +339,7 @@ export function PlannerPage() {
                   </label>
                 </div>
                 {week?.chip === "wildcard" && <p className="mp-note">Wildcard: unlimited free transfers this week, and they stay.</p>}
-                {week?.chip === "freehit" && <p className="mp-note">Free Hit: unlimited free transfers for this week only. Your squad and bank go back afterwards.</p>}
+                {week?.chip === "freehit" && <p className="mp-note">Free hit: unlimited free transfers for this week only. Your squad and bank go back afterwards.</p>}
                 {week && week.transfers.length === 0 && <p className="mp-note">No transfers planned. Choose Sell on a player to plan one.</p>}
                 {week?.transfers.map((t, i) => (
                   <div key={i} className="pl-move">
@@ -784,13 +784,13 @@ function planChecks(data: PlannerData, plan: Plan, weeks: WeekSummary[], byId: M
     const ids = squadAt(data, plan, w.gw).map((h) => h.id);
     const blank = ids.filter((id) => gamesIn(data, byId.get(id)?.team ?? "", w.gw) === 0).map((id) => byId.get(id));
     const double = ids.filter((id) => gamesIn(data, byId.get(id)?.team ?? "", w.gw) > 1).map((id) => byId.get(id));
-    if (blank.length >= 3) out.push({ level: "warn", text: `GW${w.gw}: ${blank.length} of your players have no league game (${names(blank)}).${w.chip === "freehit" ? "" : " A Free Hit week?"}` });
+    if (blank.length >= 3) out.push({ level: "warn", text: `GW${w.gw}: ${blank.length} of your players have no league game (${names(blank)}).${w.chip === "freehit" ? "" : " A Free hit week?"}` });
     else if (blank.length) out.push({ level: "tip", text: `GW${w.gw}: ${names(blank)} ${blank.length === 1 ? "has" : "have"} no league game.` });
-    if (double.length >= 3 && !w.chip) out.push({ level: "tip", text: `GW${w.gw}: ${double.length} of your players play twice (${names(double)}). A Bench Boost or Triple Captain week?` });
+    if (double.length >= 3 && !w.chip) out.push({ level: "tip", text: `GW${w.gw}: ${double.length} of your players play twice (${names(double)}). A Bench boost or Triple captain week?` });
     if (w.chip === "bboost") {
       const sheet = lineupAt(data, plan, w.gw, byId);
       const weak = sheet.bench.map((id) => byId.get(id)).filter((p) => p && (p.status !== "a" || gamesIn(data, p.team, w.gw) === 0));
-      if (weak.length) out.push({ level: "warn", text: `GW${w.gw} Bench Boost: ${names(weak)} on your bench may not play.` });
+      if (weak.length) out.push({ level: "warn", text: `GW${w.gw} Bench boost: ${names(weak)} on your bench may not play.` });
     }
   }
   const next = data.nextGameweek;

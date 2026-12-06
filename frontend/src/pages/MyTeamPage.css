@@ -1,0 +1,99 @@
+/* My team: light header, a row of plain stats, tabs into the other team tools,
+ * then the perspective pitch with its provenance key. */
+
+.mt-load { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mt-load label { font-size: var(--fs-footnote); font-weight: 600; color: var(--aero-text-soft); }
+.mt-load input { width: 180px; }
+.mt-hint { margin: 12px 0 0; max-width: 560px; font-size: var(--fs-footnote); color: var(--aero-text-dim); }
+
+.mt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.mt-eyebrow { margin: 0 0 4px; font-size: var(--fs-footnote); font-weight: 600; color: var(--aero-text-dim); }
+.mt-head h1 { margin: 0; font-size: 2.75rem; line-height: 1.05; font-weight: 300; letter-spacing: -0.035em; }
+.mt-sub { margin: 8px 0 0; font-size: var(--fs-body); color: var(--aero-text-dim); }
+.mt-link { padding: 0; border: 0; background: none; color: var(--aero-text); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.mt-deadline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 10px;
+  border-radius: 18px;
+  background: var(--aero-glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--aero-shadow);
+}
+.mt-clock { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--aero-lime); color: var(--aero-lime-ink); }
+.mt-deadline span:not(.mt-clock) { display: flex; flex-direction: column; font-size: var(--fs-body); font-weight: 500; }
+.mt-deadline small { font-size: var(--fs-caption); font-weight: 400; color: var(--aero-text-dim); }
+.mt-deadline b { margin-left: 6px; font-size: 1.5rem; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+.mt-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 20px;
+  border-radius: var(--aero-radius);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow);
+}
+.mt-stats div { display: flex; flex-direction: column; gap: 2px; padding: 18px 20px; }
+.mt-stats div + div { border-left: 1px solid var(--aero-line); }
+.mt-stats small { font-size: var(--fs-footnote); color: var(--aero-text-dim); }
+.mt-stats b { font-size: 2rem; line-height: 1.15; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.mt-stats span { font-size: var(--fs-caption); color: var(--aero-text-muted); }
+
+.mt-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 20px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--aero-fill);
+}
+.mt-tabs a, .mt-tabs span {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 11px;
+  font-size: var(--fs-footnote);
+  font-weight: 500;
+  color: var(--aero-text-soft);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mt-tabs a:hover { color: var(--aero-text); background: rgba(255, 255, 255, 0.6); }
+.mt-tabs span[aria-current] { background: var(--aero-segment-on); color: var(--aero-text); font-weight: 600; box-shadow: 0 1px 3px rgba(16, 17, 20, 0.12); }
+
+.mt-pitch-card { padding: 18px 0 18px; }
+.mt-pitch-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 0 20px 12px; }
+.mt-pitch-head h2 { margin: 0; font-size: var(--fs-headline); font-weight: 600; }
+.mt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mt-chip { padding: 4px 10px; border-radius: var(--aero-radius-pill); background: var(--aero-lime-wash); color: var(--aero-lime-text); font-size: var(--fs-caption); font-weight: 600; }
+.mt-chip.none { background: var(--aero-fill); color: var(--aero-text-dim); }
+.mt-key { margin: 12px 20px 0; max-width: 760px; font-size: var(--fs-footnote); color: var(--aero-text-dim); }
+.mt-key b { color: var(--aero-text); font-weight: 600; }
+.mt-key a { color: var(--aero-text); }
+
+@media (max-width: 734px) {
+  .mt-head h1 { font-size: var(--fs-title); }
+  .mt-deadline { width: 100%; }
+  .mt-deadline b { margin-left: auto; }
+  .mt-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mt-stats div:nth-child(3) { border-left: 0; }
+  .mt-stats div:nth-child(n+3) { border-top: 1px solid var(--aero-line); }
+  .mt-stats b { font-size: 1.6rem; }
+  .mt-tabs { display: flex; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  .mt-pitch-card { padding: 14px 0; }
+  .mt-pitch-head { padding: 0 14px 10px; }
+  .mt-key { margin: 10px 14px 0; }
+}
