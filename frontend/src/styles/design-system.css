@@ -1,4 +1,4 @@
-/* AeroFPL design system — dark graphite + Spring Bud lime.
+/* AeroFPL design system: light, graphite ink + Spring Bud lime.
  *
  * Single source of truth for the tokens and primitives shared by the
  * routes. The Apple direction is set out in REDESIGN_PLAN.md. Page stylesheets should reach for these variables and
@@ -6,53 +6,61 @@
  */
 
 :root {
-  /* Apple direction (REDESIGN_PLAN.md): same graphite and lime, stricter roles. */
+  /* Light direction (6 Dec 2026, .impeccable/mocks/fan-app/my-team-light.html):
+     graphite is the ink, the page is soft grey, cards are white, glass sits on
+     what floats, and lime is a fill behind dark text, never text on white. */
 
-  /* Surfaces, darkest to lightest */
-  --aero-bg: #101011;
-  --aero-surface: #1b1b1d;
-  --aero-surface-raised: #262628;
-  --aero-surface-hover: #2e2e31;
-  /* Fill for search fields, selects and segmented controls (Apple's tertiary fill). */
-  --aero-fill: rgba(118, 118, 128, 0.24);
-  /* The selected segment in a segmented control. */
-  --aero-segment-on: #636366;
+  /* Surfaces, page to card */
+  --aero-bg: #f2f3f5;
+  --aero-surface: #ffffff;
+  --aero-surface-raised: #eef0f3;
+  --aero-surface-hover: #e4e7eb;
+  /* Fill for search fields, selects and segmented-control tracks. */
+  --aero-fill: rgba(16, 17, 20, 0.06);
+  /* The selected segment in a segmented control: a white thumb. */
+  --aero-segment-on: #ffffff;
+  /* Glass for what floats (sidebar, sheets, bars). */
+  --aero-glass: rgba(255, 255, 255, 0.62);
+  --aero-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
 
   /* Hairlines */
-  --aero-line: rgba(255, 255, 255, 0.09);
-  --aero-line-strong: rgba(255, 255, 255, 0.14);
+  --aero-line: rgba(16, 17, 20, 0.08);
+  --aero-line-strong: rgba(16, 17, 20, 0.14);
 
-  /* Spring Bud lime: the primary action, or where you are. One per screen area. */
+  /* Spring Bud lime: a fill for the primary action or where you are, always
+     with dark text on it. Use --aero-lime-text where lime must be text. */
   --aero-lime: #a5ff01;
-  --aero-lime-wash: rgba(165, 255, 1, 0.10);
+  --aero-lime-text: #3f6b00;
+  --aero-lime-wash: rgba(165, 255, 1, 0.26);
   --aero-lime-hover: #b6ff33;
+  --aero-lime-ink: #0f1400;
 
   /* Status */
-  --aero-positive: #a5ff01;
-  --aero-negative: #ff4c5e;
-  --aero-warn: #e2b75b;
-  /* Football pages: "us" light above the line, "them" grey below; competition group tints (always with a written tag). */
-  --aero-us: #e8e8e8;
-  --aero-them: #8f8f8f;
-  --aero-europe: #7aa7ff;
-  --aero-cup: #c59bff;
+  --aero-positive: #3f7a00;
+  --aero-negative: #d1293f;
+  --aero-warn: #b7791f;
+  /* Football pages: "us" dark above the line, "them" grey below; competition group tints (always with a written tag). */
+  --aero-us: #111214;
+  --aero-them: #9a9da4;
+  --aero-europe: #2f6fd6;
+  --aero-cup: #7b4fd1;
 
-  /* Status text on dark panels: softer than the fill colours above. */
-  --aero-negative-soft: #ff7a87;
-  --aero-warn-soft: #f5d06f;
+  /* Status text on white: darker than the fill colours above. */
+  --aero-negative-soft: #b8233a;
+  --aero-warn-soft: #8f5a00;
   /* Soft tints behind status text: fixture difficulty, flags, results. */
-  --aero-tint-easy: rgba(184, 233, 134, 0.12);
-  --aero-tint-easiest: rgba(184, 233, 134, 0.2);
-  --aero-tint-neutral: rgba(255, 255, 255, 0.08);
-  --aero-tint-warn: rgba(226, 183, 91, 0.16);
-  --aero-tint-hard: rgba(255, 76, 94, 0.18);
-  /* Information and the second chart series (Apple's dark-mode cyan). */
-  --aero-info: #64d2ff;
+  --aero-tint-easy: rgba(46, 160, 67, 0.14);
+  --aero-tint-easiest: rgba(46, 160, 67, 0.24);
+  --aero-tint-neutral: rgba(16, 17, 20, 0.06);
+  --aero-tint-warn: rgba(226, 160, 40, 0.18);
+  --aero-tint-hard: rgba(209, 41, 63, 0.13);
+  /* Information and the second chart series (Apple's light-mode blue). */
+  --aero-info: #0071e3;
 
-  /* Match pitch: alternating mown stripes and line colour. */
-  --aero-pitch-a: #17241a;
-  --aero-pitch-b: #1a291d;
-  --aero-pitch-line: #2b3a2d;
+  /* Pitch in daylight: alternating mown stripes and line colour. */
+  --aero-pitch-a: #25763f;
+  --aero-pitch-b: #2a8247;
+  --aero-pitch-line: rgba(255, 255, 255, 0.6);
 
   /* Paper colours for printing and saving as PDF. */
   --aero-print-paper: #ffffff;
@@ -64,20 +72,21 @@
   --aero-print-bar: #8e8e93;
   --aero-print-top: #5f9e00;
 
-  /* Text */
-  --aero-text: #f5f5f7;
-  --aero-text-soft: #d1d1d6;
-  --aero-text-dim: #a1a1a6;
-  --aero-text-muted: #86868b;
+  /* Text: every step meets AA on white. */
+  --aero-text: #111214;
+  --aero-text-soft: #2c2f35;
+  --aero-text-dim: #50545c;
+  --aero-text-muted: #6e727a;
 
   /* Shape: four radii. Chips, controls, panels, pills. */
   --aero-radius-chip: 6px;
-  --aero-radius-sm: 10px;
-  --aero-radius: 18px;
+  --aero-radius-sm: 12px;
+  --aero-radius: 20px;
   --aero-radius-pill: 980px;
-  --aero-shadow: none;
+  --aero-shadow: 0 1px 2px rgba(16, 17, 20, 0.04), 0 6px 20px rgba(16, 17, 20, 0.05);
 
-  /* Type: SF Pro on Apple devices, Inter elsewhere. Seven sizes, nothing under 12px. */
+  /* Type: SF Pro on Apple devices, Inter elsewhere. Seven sizes, nothing under 12px.
+     Large titles and big numbers are light (300); labels regular or medium. */
   --aero-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
   --fs-large-title: 3rem;     /* 48 */
   --fs-title: 2rem;           /* 32 */
@@ -90,13 +99,13 @@
   /* Spacing: 4 8 12 16 24 32 48 64 */
   --aero-gutter: 32px;
   --aero-column: 1200px;
-  --aero-nav: 220px;
+  --aero-nav: 240px;
 
-  /* Fixture difficulty ramp, easiest to hardest */
-  --aero-fdr-2: #b8e986;
-  --aero-fdr-3: #95ae67;
-  --aero-fdr-4: #e2b75b;
-  --aero-fdr-5: #ff4c5e;
+  /* Fixture difficulty ramp, easiest to hardest (text on the tints above) */
+  --aero-fdr-2: #2a7a3b;
+  --aero-fdr-3: #5d6b2f;
+  --aero-fdr-4: #9a6200;
+  --aero-fdr-5: #c0283d;
 }
 
 /* ------------------------------------------------------------------ base */
@@ -111,7 +120,7 @@ html {
   width: 100%;
   height: 100%;
   overflow-x: hidden;
-  color-scheme: dark;
+  color-scheme: light;
   background: var(--aero-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -137,7 +146,21 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: var(--aero-bg);
+}
+
+/* A faint wash of pitch green, lime and sky behind everything, so the glass
+ * on the sidebar and sheets has something to blur. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -15%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(36% 30% at 18% 4%, rgba(37, 150, 80, 0.12), transparent 70%),
+    radial-gradient(30% 24% at 92% 0%, rgba(165, 255, 1, 0.22), transparent 70%),
+    radial-gradient(42% 36% at 96% 62%, rgba(120, 150, 210, 0.14), transparent 70%);
+  filter: blur(30px);
 }
 
 a {
@@ -178,16 +201,16 @@ input[type="radio"],
 input[type="range"] {
   padding: 0;
   background: none;
-  accent-color: var(--aero-lime);
+  accent-color: var(--aero-lime-text);
 }
 
 ::placeholder {
   color: var(--aero-text-muted);
 }
 
-/* One focus style everywhere: a 2px lime outline, no glow. */
+/* One focus style everywhere: a 2px graphite outline (lime vanishes on white). */
 :focus-visible {
-  outline: 2px solid var(--aero-lime);
+  outline: 2px solid var(--aero-text);
   outline-offset: 2px;
 }
 
@@ -201,7 +224,7 @@ textarea:focus {
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--aero-lime);
+  outline: 2px solid var(--aero-text);
   outline-offset: 2px;
 }
 
@@ -243,7 +266,6 @@ th[scope="row"] {
   margin-left: var(--aero-nav);
   min-height: 100vh;
   padding: 48px max(var(--aero-gutter), calc((100% - var(--aero-nav) - var(--aero-column)) / 2)) 96px;
-  background: var(--aero-bg);
   color: var(--aero-text);
 }
 
@@ -268,10 +290,10 @@ th[scope="row"] {
 }
 
 .aero-header h1 {
-  font-size: var(--fs-title);
-  line-height: 1.19;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 2.5rem;
+  line-height: 1.1;
+  font-weight: 300;
+  letter-spacing: -0.035em;
   margin: 0;
 }
 
@@ -289,7 +311,7 @@ th[scope="row"] {
   border: 0;
   background: var(--aero-surface);
   border-radius: var(--aero-radius);
-  box-shadow: none;
+  box-shadow: var(--aero-shadow);
   padding: 20px;
 }
 
@@ -298,6 +320,7 @@ th[scope="row"] {
   position: relative;
   background: var(--aero-surface);
   border-radius: var(--aero-radius);
+  box-shadow: var(--aero-shadow);
   padding: 20px;
 }
 
@@ -305,7 +328,9 @@ th[scope="row"] {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(16, 20, 28, 0.35);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -370,7 +395,7 @@ th[scope="row"] {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 34px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a1a1a6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2350545c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   cursor: pointer;
@@ -381,7 +406,7 @@ th[scope="row"] {
 .aero-input:focus-visible,
 .aero-select:focus-visible,
 .aero-button:focus-visible {
-  outline: 2px solid var(--aero-lime);
+  outline: 2px solid var(--aero-text);
   outline-offset: 2px;
   box-shadow: none;
 }
@@ -417,8 +442,8 @@ th[scope="row"] {
 
 .aero-button.primary {
   background: var(--aero-lime);
-  color: var(--aero-bg);
-  font-weight: 500;
+  color: var(--aero-lime-ink);
+  font-weight: 600;
 }
 
 .aero-button.primary:hover:not(:disabled) {
@@ -454,7 +479,7 @@ th[scope="row"] {
 
 .aero-segmented button[aria-pressed="true"] {
   background: var(--aero-segment-on);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 3px rgba(16, 17, 20, 0.12), 0 0 0 0.5px rgba(16, 17, 20, 0.04);
 }
 
 /* ------------------------------------------------------------ small bits */
@@ -475,7 +500,7 @@ th[scope="row"] {
 
 .aero-chip.accent {
   background: var(--aero-lime-wash);
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
 }
 
 /* Fixture difficulty: a soft tint per rating, never a solid lime block. */
@@ -489,7 +514,7 @@ th[scope="row"] {
   font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--aero-text-dim);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--aero-tint-neutral);
 }
 
 .aero-fdr[data-fdr="1"] { background: var(--aero-tint-easiest); color: var(--aero-fdr-2); }
@@ -528,9 +553,9 @@ th[scope="row"] {
 }
 
 .aero-error {
-  border: 1px solid rgba(255, 76, 94, 0.4);
+  border: 1px solid rgba(209, 41, 63, 0.3);
   border-radius: var(--aero-radius-sm);
-  background: rgba(255, 76, 94, 0.08);
+  background: rgba(209, 41, 63, 0.06);
   color: var(--aero-negative-soft);
   font-size: var(--fs-body);
   padding: 12px 16px;
@@ -560,3 +585,36 @@ th[scope="row"] {
 
 /* Visually hidden, still read by screen readers (labels for icon-only columns). */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Page titles: one size and one light weight on every page, however the page
+ * names its header. `body` lifts these above each page's own h1 rule. */
+h1 { font-weight: 300; }
+
+body .aero-header h1,
+body .command-heading h1,
+body .pl-head h1,
+body .ms-head h1,
+body .sx-title h1,
+body .ml-head h1,
+body .tp-index-head h1,
+body .decision-hero h1,
+body .decision-public-header h1,
+body .sr-head h1 {
+  font-size: 2.5rem;
+  line-height: 1.1;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+}
+
+@media (max-width: 734px) {
+  body .aero-header h1,
+  body .command-heading h1,
+  body .pl-head h1,
+  body .ms-head h1,
+  body .sx-title h1,
+  body .ml-head h1,
+  body .tp-index-head h1,
+  body .decision-hero h1,
+  body .decision-public-header h1,
+  body .sr-head h1 { font-size: var(--fs-title); }
+}

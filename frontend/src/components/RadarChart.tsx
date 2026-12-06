@@ -149,7 +149,7 @@ export function RadarChart({ playerIds, height = 400, width = 400, showBreakdown
     const angleStep = (Math.PI * 2) / numAxes;
 
     // Draw background circles (scale lines)
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.1)";
+    ctx.strokeStyle = "rgba(16, 17, 20, 0.08)";
     ctx.lineWidth = 1;
     for (let scale = 20; scale <= 100; scale += 20) {
       ctx.beginPath();
@@ -158,7 +158,7 @@ export function RadarChart({ playerIds, height = 400, width = 400, showBreakdown
     }
 
     // Draw axes and labels
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+    ctx.strokeStyle = "rgba(16, 17, 20, 0.16)";
     ctx.lineWidth = 1;
     ctx.fillStyle = colour.textDim;
     ctx.font = "600 12px system-ui, -apple-system, sans-serif";
@@ -183,7 +183,7 @@ export function RadarChart({ playerIds, height = 400, width = 400, showBreakdown
 
       // Draw scale values (0, 50, 100)
       ctx.font = "500 10px system-ui";
-      ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+      ctx.fillStyle = "rgba(16, 17, 20, 0.45)";
 
       // Only show on first axis to avoid clutter
       if (i === 0) {
@@ -235,7 +235,7 @@ export function RadarChart({ playerIds, height = 400, width = 400, showBreakdown
         ctx.arc(x, y, 4, 0, Math.PI * 2);
         ctx.fillStyle = color.stroke;
         ctx.fill();
-        ctx.strokeStyle = "rgba(14, 18, 49, 0.9)";
+        ctx.strokeStyle = colour.white;
         ctx.lineWidth = 2;
         ctx.stroke();
 
@@ -243,7 +243,7 @@ export function RadarChart({ playerIds, height = 400, width = 400, showBreakdown
         if (value > 0) {
           ctx.font = "700 13px system-ui, -apple-system, sans-serif";
           ctx.fillStyle = colour.text;
-          ctx.strokeStyle = "rgba(14, 18, 49, 0.8)";
+          ctx.strokeStyle = colour.white;
           ctx.lineWidth = 3;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";

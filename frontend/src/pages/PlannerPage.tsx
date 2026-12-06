@@ -424,7 +424,7 @@ function FixtureStrip({ data, team, from, count, gw }: { data: PlannerData; team
           <span key={g} className={`pl-fx-cell${g === gw ? " on" : ""}`}
             title={`GW${g}: ${fx.length ? fx.map((f) => `${f.home ? "v" : "at"} ${f.opp} (difficulty ${f.difficulty ?? "–"})`).join(", ") : "no league game (blank)"}${before.length ? `. Before it: ${before.map((b) => `${b.competition} ${b.home ? "v" : "at"} ${b.opp}`).join(", ")}` : ""}`}>
             {fx.length === 0 && <i className="blank">—</i>}
-            {fx.map((f, k) => <i key={k} className={`fdr-${f.difficulty ?? 0}`}>{f.home ? f.opp : f.opp.toLowerCase()}</i>)}
+            {fx.map((f, k) => <i key={k} className={`fdr-${f.difficulty ?? 0}`}>{f.opp}<small>({f.home ? "H" : "A"})</small></i>)}
             {before.length > 0 && <em>{before.map((b) => b.competition).join("+")}</em>}
           </span>
         );

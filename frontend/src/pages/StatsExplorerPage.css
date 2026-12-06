@@ -13,7 +13,7 @@
   gap: 14px;
   padding-bottom: 96px;
   font-variant-numeric: tabular-nums;
-  caret-color: var(--aero-lime);
+  caret-color: var(--aero-text);
 }
 
 .sx-page ::selection {
@@ -22,7 +22,7 @@
 }
 
 .sx-page :focus-visible {
-  outline: 2px solid var(--aero-lime);
+  outline: 2px solid var(--aero-text);
   outline-offset: 2px;
 }
 
@@ -99,7 +99,7 @@
 .sx-tabs button.active {
   background: var(--aero-surface-hover);
   color: var(--aero-text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 2px rgba(16, 17, 20, 0.14);
 }
 
 /* --------------------------------------------------------------- buttons */
@@ -312,7 +312,7 @@
 .sx-positions button.active {
   background: var(--aero-segment-on);
   color: var(--aero-text);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); border-color: transparent;
+  box-shadow: 0 1px 3px rgba(16, 17, 20, 0.12); border-color: transparent;
 }
 
 .sx-window {
@@ -421,7 +421,7 @@
 .sx-seg button.active {
   background: var(--aero-segment-on);
   color: var(--aero-text);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); border-color: transparent;
+  box-shadow: 0 1px 3px rgba(16, 17, 20, 0.12); border-color: transparent;
 }
 
 .sx-seg button:disabled {
@@ -460,7 +460,7 @@
 .sx-player input {
   width: 16px;
   height: 16px;
-  accent-color: var(--aero-lime);
+  accent-color: var(--aero-lime-text);
 }
 
 .sx-search {
@@ -808,7 +808,7 @@ th[aria-sort="descending"] .sx-sort {
 }
 
 .sx-star.on {
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
 }
 
 .sx-name {
@@ -912,7 +912,7 @@ th[aria-sort="descending"] .sx-sort {
 
 .sx-table tbody td.sx-cell.top {
   background-image: linear-gradient(var(--sx-top), var(--sx-top));
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
   font-weight: 600;
 }
 
@@ -1109,7 +1109,7 @@ th[aria-sort="descending"] .sx-sort {
 }
 
 .sx-sheet::backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(16, 20, 28, 0.35);
 }
 
 .sx-sheet[open] {

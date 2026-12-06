@@ -1,7 +1,7 @@
 /* Rate my team: one big honest number, then the reasons. */
 .rt-hero { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; padding: 18px 20px; margin: 18px 0 4px; }
 .rt-score { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
-.rt-score b { font-size: var(--fs-large-title); font-weight: 600; letter-spacing: -0.02em; line-height: 1; color: var(--aero-lime); font-variant-numeric: tabular-nums; }
+.rt-score b { font-size: var(--fs-large-title); font-weight: 600; letter-spacing: -0.02em; line-height: 1; color: var(--aero-lime-text); font-variant-numeric: tabular-nums; }
 .rt-score span { font-size: var(--fs-footnote); color: var(--aero-text-dim); }
 .rt-meter { display: block; height: 6px; border-radius: var(--aero-radius-chip); background: var(--aero-line); overflow: hidden; margin-top: 6px; }
 .rt-meter i { display: block; height: 100%; background: var(--aero-text); border-radius: var(--aero-radius-chip); }

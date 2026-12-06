@@ -139,7 +139,7 @@ export function MatchesPage() {
         </div>
         <nav className="ms-switch" aria-label="Matches views">
           <span aria-current="page">Calendar</span>
-          <Link to="/fixtures">Fixture planner</Link>
+          <Link to="/fixtures">Fixture runs</Link>
         </nav>
       </header>
 

@@ -124,7 +124,7 @@ export function ModelLabPage() {
   return (
     <main className="aero-page ml-page">
       <header className="ml-head">
-        <h1>Model Lab</h1>
+        <h1>Model lab</h1>
         <p>How the AeroFPL points forecast is tested before its picks are shown, and how those picks do each week.</p>
       </header>
 

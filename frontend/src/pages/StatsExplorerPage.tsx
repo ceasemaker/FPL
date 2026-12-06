@@ -93,7 +93,7 @@ export function StatsExplorerPage() {
     loadExplorer(SEASON)  // shared with the Player page's stat sheet
       .then((payload) => {
         if (!alive) return;
-        if (!payload) { setError("The Stats Explorer couldn't be loaded. Try again in a minute."); return; }
+        if (!payload) { setError("The Stats explorer couldn't be loaded. Try again in a minute."); return; }
         setData(payload);
         // "Compare in Stats Explorer" on a Player page arrives with ?compare=<id>.
         const pick = Number(new URLSearchParams(window.location.search).get("compare"));
@@ -263,7 +263,7 @@ export function StatsExplorerPage() {
     <main className="aero-page sx-page">
       <header className="sx-head">
         <div className="sx-title">
-          <h1>Stats Explorer</h1>
+          <h1>Stats explorer</h1>
           <p>
             {data
               ? `${data.seasonLabel} season to gameweek ${data.latestGameweek} · ${state.tab === "players" && state.scope === "all" ? "Premier League and Champions League" : "Premier League"} matches, with FPL prices and ownership`
@@ -407,8 +407,8 @@ export function StatsExplorerPage() {
           <div className="sx-tray-actions">
             <button className="sx-btn" onClick={() => setSelected([])}>Clear</button>
             <button className="sx-btn" onClick={sendToChartLab} disabled={chartable.length < 2}
-              title={chartable.length < 2 ? "Chart Lab doesn't have this lens's stats yet" : `Scatter ${chartable[0]?.label} against ${chartable[1]?.label}`}>
-              <ChartIcon /> <span>Chart Lab</span>
+              title={chartable.length < 2 ? "Chart lab doesn't have this lens's stats yet" : `Scatter ${chartable[0]?.label} against ${chartable[1]?.label}`}>
+              <ChartIcon /> <span>Chart lab</span>
             </button>
             <button className="aero-button primary" disabled={selected.length < 2}
               onClick={() => navigate(`/compare?ids=${selected.join(",")}`)}>

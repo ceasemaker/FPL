@@ -134,10 +134,10 @@ export function FixturesPage() {
     <main className="aero-page fx-page ms-page">
       <header className="ms-head">
         <div>
-          <h1>Fixture planner</h1>
+          <h1>Fixture runs</h1>
           <p>Every club's league fixtures: clean-sheet chances, projected goals and difficulty, the best and worst runs, and rotation pairs.</p>
         </div>
-        <nav className="ms-switch" aria-label="Matches views"><Link to="/matches">Calendar</Link><span aria-current="page">Fixture planner</span></nav>
+        <nav className="ms-switch" aria-label="Matches views"><Link to="/matches">Calendar</Link><span aria-current="page">Fixture runs</span></nav>
       </header>
 
       <div className="ms-tools">
@@ -204,7 +204,7 @@ export function FixturesPage() {
                           {fx.map((f, i) => (
                             <Link key={i} to={f.fixture_id ? `/matches/fixture/${f.fixture_id}` : "#"} className={`fx-cell b-${band(f, effectiveBasis)}${fx.length > 1 ? " dbl" : ""}`}
                               title={`${t.team_short_name} ${f.location === "H" ? "v" : "at"} ${f.opponent}: FDR ${f.difficulty ?? "–"}${f.clean_sheet != null ? `, clean sheet ${pct(f.clean_sheet)}, projected ${f.goals_for?.toFixed(2)}–${f.goals_against?.toFixed(2)}` : ""}${f.win_probability != null ? `, ${pct(f.win_probability)} win` : ""}`}>
-                              <strong>{f.location === "H" ? f.opponent : f.opponent?.toLowerCase()}</strong>
+                              <strong>{f.opponent ?? "–"}{f.opponent && <span className="fx-ha"> ({f.location === "H" ? "H" : "A"})</span>}</strong>
                               <small>{cellText(f, effectiveBasis)}</small>
                             </Link>
                           ))}
@@ -235,7 +235,7 @@ function Legend({ basis }: { basis: Basis }) {
     <div className="fx-legend">
       <span>{basis === "cs" ? "Chance of a clean sheet" : basis === "goals" ? "Projected goals scored" : basis === "odds" ? "Win chance (bookmakers)" : "FPL difficulty"}:</span>
       {labels.map((l, i) => <span key={l}><i className={`fx-swatch b-${i + 1}`} />{l}</span>)}
-      <span>Capitals: home · lower case: away</span>
+      <span>(H) home · (A) away</span>
     </div>
   );
 }

@@ -203,7 +203,7 @@ export function PlayerPage() {
         </section>
       </div>
 
-      <div className="mp-sec-title"><div><h2>Full stat sheet</h2><p>Every season stat, the same numbers as the Stats Explorer: Premier League, Champions League and both together.</p></div></div>
+      <div className="mp-sec-title"><div><h2>Full stat sheet</h2><p>Every season stat, the same numbers as the Stats explorer: Premier League, Champions League and both together.</p></div></div>
       <StatSheet playerId={data.id} />
 
       {data.heatmaps.length > 0 && heatGw != null && (
@@ -250,7 +250,7 @@ function PlayerActions({ id }: { id: number }) {
   return (
     <div className="pp-actions">
       <button type="button" className={`pp-act${watched ? " on" : ""}`} aria-pressed={watched} onClick={toggle}><StarIcon filled={watched} size={15} />{watched ? "Watching" : "Watch"}</button>
-      <Link className="pp-act" to={`/stats?compare=${id}`}><CompareIcon size={15} />Compare in Stats Explorer</Link>
+      <Link className="pp-act" to={`/stats?compare=${id}`}><CompareIcon size={15} />Compare in Stats explorer</Link>
       <Link className="pp-act" to={`/players/${id}/report`}>Season report</Link>
     </div>
   );

@@ -114,7 +114,7 @@
 
 .compare-availability.ok {
   background: var(--aero-lime-wash);
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
 }
 
 .compare-availability.warn {
@@ -184,7 +184,7 @@
 }
 
 .compare-cell.best strong {
-  color: var(--aero-lime);
+  color: var(--aero-lime-text);
   font-weight: 600;
 }
 
@@ -255,7 +255,7 @@
   gap: 8px;
   padding: 6px 0;
   font-size: var(--fs-caption);
-  border-bottom: 1px solid rgba(46, 47, 48, 0.6);
+  border-bottom: 1px solid var(--aero-line);
 }
 
 .compare-form-gw {
@@ -282,7 +282,7 @@
   background: var(--aero-line-strong);
 }
 
-.compare-form-points.great { background: var(--aero-lime-wash); color: var(--aero-lime); border-color: transparent;}
+.compare-form-points.great { background: var(--aero-lime-wash); color: var(--aero-lime-text); border-color: transparent;}
 .compare-form-points.good { background: var(--aero-fdr-2); }
 .compare-form-points.ok { background: var(--aero-fdr-3); }
 .compare-form-points.poor { background: var(--aero-surface-hover); color: var(--aero-text-dim); }
@@ -366,7 +366,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 9px 0;
-  border-bottom: 1px solid rgba(46, 47, 48, 0.6);
+  border-bottom: 1px solid var(--aero-line);
 }
 
 .compare-euro-match b {

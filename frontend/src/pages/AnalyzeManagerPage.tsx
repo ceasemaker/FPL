@@ -59,7 +59,7 @@ export function AnalyzeManagerPage() {
     <main className="aero-page analyze-page">
       <div className="aero-header">
         <div>
-          <h1>Analyse Manager</h1>
+          <h1>Analyse a manager</h1>
           <p>
             Look up any FPL manager to review their season history, squad and
             gameweek performance.
