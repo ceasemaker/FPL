@@ -230,11 +230,11 @@ def live_snapshot(gw: int, client: FPLClient | None = None) -> dict:
                 snap = _build_snapshot(gw, own)
         else:
             snap = _build_snapshot(gw, client)
-    except Exception:
-        stale = cache.get(f"{key}:stale")  # FPL slow or updating: the last copy beats an error
+    except (requests.RequestException, ValueError):  # FPL slow, down or mid-update; our bugs still raise
+        stale = cache.get(f"{key}:stale")  # the last copy beats an error
         if stale is None:
             raise
-        logger.info("live snapshot %s: FPL failed, serving the last copy", gw)
+        logger.warning("live snapshot %s: FPL failed, serving the last copy", gw, exc_info=True)
         cache.set(key, stale, LIVE_TTL)  # and don't ask FPL again for a minute
         return stale
     finally:
@@ -252,7 +252,8 @@ def _build_snapshot(gw: int, client: FPLClient) -> dict:
     states = player_states(live.get("elements", []), fixtures, team_of)
     return {"gameweek": gw, "fixtures": fixtures, "states": states, "at": timezone.now().isoformat(),
             # Over once FPL has confirmed every game's bonus and the live feed has caught up with it.
-            "over": all(f.get("confirmed") for f in fixtures) and not any(st["provisional"] for st in states.values())}
+            # (an empty fixture list is more likely FPL mid-update than a gameweek with no games)
+            "over": bool(fixtures) and all(f.get("confirmed") for f in fixtures) and not any(st["provisional"] for st in states.values())}
 
 
 def _undo_fpl_subs(raw: dict) -> list[dict]:

@@ -146,7 +146,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
     if (!leagueId || !leagues?.some((l) => l.id === leagueId)) return;
     let alive = true;
     setLoading(true); setError(null);
-    if (shown.current !== leagueId) { setData(null); setStuck(false); } // never show one league's table under another's name
+    if (shown.current !== leagueId) setData(null); // never show one league's table under another's name
     fetch(`/api/live/league/${leagueId}/?manager=${managerId}`)
       .then(async (r) => {
         if (!r.ok) {
@@ -161,6 +161,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
   }, [leagueId, leagues, managerId, tick]);
+  useEffect(() => setStuck(false), [leagueId]); // a refusal for one league says nothing about the next
 
   useEffect(() => {
     if (gameweekOver || stuck) return;
@@ -224,7 +225,7 @@ function MiniLeague({ managerId, gameweekOver }: { managerId: number; gameweekOv
               <b>Live rank</b> is by total points with this gameweek's live score{data.league.more ? `, among the top ${data.league.shown} of the league` : ""}; the arrows show the change since the gameweek began.
               {" "}<b>Left</b> counts players still to play, including bench players who may come on. A struck-through captain didn't play.
               {data.pending > 0 ? ` ${data.pending} more team${data.pending > 1 ? "s are" : " is"} still loading${gameweekOver ? "; reload the page to see them" : " and will appear on the next refresh"}.` : ""}
-              {data.missing > 0 ? ` ${data.missing} team${data.missing > 1 ? "s" : ""} couldn't be loaded from FPL and ${data.missing > 1 ? "are" : "is"} left out.` : ""}
+              {data.missing > 0 ? ` ${data.missing} team${data.missing > 1 ? "s" : ""} couldn't be loaded from FPL and ${data.missing > 1 ? "are" : "is"} left out${gameweekOver ? "; reload the page to try again" : " until the next refresh"}.` : ""}
             </p>
           </section>
           {data.youMissing ? <p className="aero-error">Your own team couldn't be loaded from FPL just now, so there's nothing to compare the league with. {gameweekOver ? "Reload the page to try again." : "It will try again in a minute."}</p> : <div className="lv-swing-grid">
