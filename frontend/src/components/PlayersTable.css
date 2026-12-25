@@ -68,6 +68,46 @@
     background-color: var(--aero-lime-wash);
 }
 
+.pt-sort,
+.pc-name-btn {
+    appearance: none;
+    border: 0;
+    background: none;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+/* The button fills the heading cell, so the whole cell is the target. */
+.players-table th:has(.pt-sort) {
+    padding: 0;
+}
+
+.pt-sort {
+    display: block;
+    width: 100%;
+    padding: 14px 12px 10px;
+    white-space: nowrap;
+}
+
+.players-table th:first-child .pt-sort {
+    padding-left: 20px;
+}
+
+.players-table th:last-child .pt-sort {
+    padding-right: 20px;
+}
+
+.pt-sort:focus-visible,
+.pc-name-btn:focus-visible {
+    outline: 2px solid var(--aero-lime-text);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
 .sort-icon {
     display: inline-block;
     margin-left: 4px;

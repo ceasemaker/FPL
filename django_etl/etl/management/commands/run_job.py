@@ -24,6 +24,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         from etl import tasks
+        from etl.services.pipeline_health import report
 
         if options["list"] or not options["name"]:
             self.stdout.write("\n".join(sorted(tasks.JOBS)))
@@ -35,5 +36,8 @@ class Command(BaseCommand):
         os.environ[tasks.IN_JOB_ENV] = "1"
         result = work()
         self.stdout.write("RESULT_JSON " + json.dumps(result, default=str)[:4000])
-        if isinstance(result, dict) and result.get("status") == "error":
-            raise CommandError(f"{options['name']} failed")
+        # The daily pipeline returns one result per step, so a top-level status is
+        # not enough: any failed step makes the job exit non-zero.
+        failed = report(options["name"], result)
+        if failed:
+            raise CommandError(f"{options['name']} failed: {', '.join(failed)}")

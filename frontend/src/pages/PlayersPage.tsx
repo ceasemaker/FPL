@@ -1,8 +1,9 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePlayers, type Player } from "../hooks/usePlayers";
 import { PlayerModal } from "../components/PlayerModal";
 import { PlayerNotes, PlayersTable } from "../components/PlayersTable";
+import { matchesPlayerSearch, nextVisibleCount, PAGE_SIZE, readSearchParam, withSearchParam } from "../components/players/playerSearch";
 import { availability, AVAILABILITY_FILTERS, type AvailabilityFilter, matchesAvailability, splitNews } from "../components/availability";
 import "./PlayersPage.css";
 
@@ -33,7 +34,30 @@ function calculateBestValue(player: Player): number {
 export function PlayersPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState(() => searchParams.get("search") || "");
+  // Search text lives in the address (?q=) so a searched view can be shared
+  // and survives a reload. The box keeps its own copy so typing is instant;
+  // the address is updated shortly after the last keystroke.
+  const urlSearch = readSearchParam(searchParams);
+  const [search, setSearch] = useState(urlSearch);
+  const writtenSearch = useRef(urlSearch);
+  const searchTimer = useRef<number>();
+  useEffect(() => {
+    // The address changed without us typing (back button, a link): follow it.
+    if (urlSearch !== writtenSearch.current) {
+      window.clearTimeout(searchTimer.current);
+      writtenSearch.current = urlSearch;
+      setSearch(urlSearch);
+    }
+  }, [urlSearch]);
+  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
+  const changeSearch = (text: string) => {
+    setSearch(text);
+    window.clearTimeout(searchTimer.current);
+    searchTimer.current = window.setTimeout(() => {
+      writtenSearch.current = text.trim() ? text : "";
+      setSearchParams((prev) => withSearchParam(prev, text), { replace: true });
+    }, 250);
+  };
   const [compareMode, setCompareMode] = useState(false);
   const [selectedPlayers, setSelectedPlayers] = useState<Set<number>>(new Set());
   const [modalPlayerId, setModalPlayerId] = useState<number | null>(null);
@@ -51,13 +75,15 @@ export function PlayersPage() {
   const statusParam = searchParams.get("status") as AvailabilityFilter | null;
   const availabilityFilter: AvailabilityFilter = AVAILABILITY_FILTERS.some(([k]) => k === statusParam) ? statusParam! : "all";
   const setAvailability = (f: AvailabilityFilter) => {
-    const next = new URLSearchParams(searchParams);
-    if (f === "all") next.delete("status"); else next.set("status", f);
-    setSearchParams(next, { replace: true });
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (f === "all") next.delete("status"); else next.set("status", f);
+      return next;
+    }, { replace: true });
   };
   const injuryView = !["all", "fit"].includes(availabilityFilter);
 
-  const { data, isLoading, error } = usePlayers(search);
+  const { data, isLoading, error, retry } = usePlayers();
 
   const togglePlayerSelection = (playerId: number) => {
     setSelectedPlayers((prev) => {
@@ -96,6 +122,8 @@ export function PlayersPage() {
     if (!data?.players) return [];
 
     const list = data.players.filter(player => {
+      if (!matchesPlayerSearch(player, search)) return false;
+
       // Team Filter
       if (teamFilter !== "all" && player.team !== teamFilter) return false;
 
@@ -117,7 +145,31 @@ export function PlayersPage() {
     });
     // Looking at injuries: the ones that hit the most managers first.
     return injuryView ? [...list].sort((a, b) => (b.selected_by_percent ?? 0) - (a.selected_by_percent ?? 0)) : list;
-  }, [data?.players, teamFilter, positionFilter, maxFdr, availabilityFilter, minBestValue, injuryView]);
+  }, [data?.players, search, teamFilter, positionFilter, maxFdr, availabilityFilter, minBestValue, injuryView]);
+
+  // Draw the first page of cards or rows, then more on demand: hundreds of
+  // photos and badges at once made the page slow to open.
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  useEffect(() => setVisibleCount(PAGE_SIZE), [search, teamFilter, positionFilter, maxFdr, availabilityFilter, minBestValue, viewMode]);
+  const hiddenCount = Math.max(0, filteredPlayers.length - visibleCount);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = moreRef.current;
+    if (!node || hiddenCount === 0 || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setVisibleCount((n) => nextVisibleCount(n, filteredPlayers.length));
+    }, { rootMargin: "400px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hiddenCount, filteredPlayers.length, visibleCount]);
+
+  const filtersActive = teamFilter !== "all" || positionFilter !== "all" || maxFdr < 5 || minBestValue > 0 || availabilityFilter !== "all";
+  const clearFilters = () => {
+    setTeamFilter("all"); setPositionFilter("all"); setMaxFdr(5); setMinBestValue(0);
+    window.clearTimeout(searchTimer.current);
+    setSearch(""); writtenSearch.current = "";
+    setSearchParams((prev) => { const next = withSearchParam(prev, ""); next.delete("status"); return next; }, { replace: true });
+  };
 
   const injurySummary = useMemo(() => {
     if (!injuryView || !filteredPlayers.length) return null;
@@ -129,13 +181,17 @@ export function PlayersPage() {
     return `${big} of these ${filteredPlayers.length} are owned by 5% or more of managers. The most owned is ${top.web_name} (${top.team}, ${(top.selected_by_percent ?? 0).toFixed(1)}%): ${state}${detail ? `, ${detail.charAt(0).toLowerCase()}${detail.slice(1)}` : ""}.`;
   }, [filteredPlayers, injuryView]);
 
-  if (error) {
+  // Failed with nothing on screen: say so and offer another go.
+  if (error && !data) {
     return (
       <main className="aero-page players-page">
         <div className="aero-header">
           <div><h1>Players</h1></div>
         </div>
-        <p className="aero-error">{error}</p>
+        <p className="aero-error" role="alert">{error}</p>
+        <button type="button" className="aero-button primary" onClick={retry} disabled={isLoading}>
+          {isLoading ? "Trying again…" : "Try again"}
+        </button>
       </main>
     );
   }
@@ -170,7 +226,7 @@ export function PlayersPage() {
               placeholder="Search players"
               aria-label="Search players"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => changeSearch(e.target.value)}
             />
           </label>
 
@@ -229,8 +285,22 @@ export function PlayersPage() {
         </div>
       </section>
 
-      {isLoading ? (
-        <p className="aero-loading">Loading players…</p>
+      {!data ? (
+        <p className="aero-loading" role="status">Loading players…</p>
+      ) : data.players.length === 0 ? (
+        // The feed came back empty: that is our data, not the user's filters.
+        <div className="players-none" role="status">
+          <p className="aero-empty">No player data is available right now. Try again in a minute.</p>
+          <button type="button" className="aero-button" onClick={retry} disabled={isLoading}>Try again</button>
+        </div>
+      ) : filteredPlayers.length === 0 ? (
+        <div className="players-none" role="status">
+          <p className="aero-empty">
+            {search.trim() ? `No players match "${search.trim()}"${filtersActive ? " with these filters" : ""}.` : "No players match these filters."}
+            {" "}Search looks at first name, last name, shirt name and club code (for example ARS).
+          </p>
+          <button type="button" className="aero-button" onClick={clearFilters}>Clear search and filters</button>
+        </div>
       ) : (
         <>
           <div className="results-bar">
@@ -264,7 +334,7 @@ export function PlayersPage() {
 
           {viewMode === "grid" ? (
             <div className="players-grid">
-              {filteredPlayers.map((player) => {
+              {filteredPlayers.slice(0, visibleCount).map((player) => {
                 const isSelected = selectedPlayers.has(player.id);
                 const bestValue = calculateBestValue(player);
 
@@ -273,12 +343,21 @@ export function PlayersPage() {
                     key={player.id}
                     className={`player-card ${compareMode ? "compare-mode" : ""} ${isSelected ? "selected" : ""
                       }`}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={compareMode ? isSelected : undefined}
                     onClick={() => handlePlayerClick(player)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                      e.preventDefault();
+                      handlePlayerClick(player);
+                    }}
                   >
                     {compareMode && (
-                      <div className="player-checkbox">
+                      <div className="player-checkbox" aria-hidden="true">
                         <input
                           type="checkbox"
+                          tabIndex={-1}
                           checked={isSelected}
                           onChange={() => togglePlayerSelection(player.id)}
                           onClick={(e) => e.stopPropagation()}
@@ -289,6 +368,10 @@ export function PlayersPage() {
                       <img
                         src={player.image_url || `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${player.team_code}-220.webp`}
                         alt={player.web_name}
+                        loading="lazy"
+                        decoding="async"
+                        width={110}
+                        height={140}
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
                           if (target.src !== `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${player.team_code}-220.webp`) {
@@ -317,6 +400,10 @@ export function PlayersPage() {
                                 src={getTeamBadgeUrl(player.team_code)!}
                                 alt={player.team}
                                 className="team-badge-small"
+                                loading="lazy"
+                                decoding="async"
+                                width={14}
+                                height={14}
                               />
                             )}
                             <span className="player-team">{player.team}</span>
@@ -357,11 +444,21 @@ export function PlayersPage() {
               key={injuryView ? "injuries" : "everyone"}
               defaultSort={injuryView ? { field: "selected_by_percent", direction: "desc" } : undefined}
               players={filteredPlayers}
+              limit={visibleCount}
               onPlayerClick={handlePlayerClick}
               selectedPlayers={selectedPlayers}
               compareMode={compareMode}
               onToggleSelection={togglePlayerSelection}
             />
+          )}
+
+          {hiddenCount > 0 && (
+            <div className="players-more" ref={moreRef}>
+              <span>Showing {visibleCount} of {filteredPlayers.length}.</span>
+              <button type="button" className="aero-button" onClick={() => setVisibleCount((n) => nextVisibleCount(n, filteredPlayers.length))}>
+                Show more
+              </button>
+            </div>
           )}
         </>
       )}
