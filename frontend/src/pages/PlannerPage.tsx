@@ -10,6 +10,7 @@ import { PlannerPitch } from "../components/planner/PlannerPitch";
 import { PriceChangeBadge } from "../components/priceChange/PriceChange";
 import { WatchStar } from "../components/WatchStar";
 import { direction, usePriceChanges, type PriceChangeData } from "../hooks/usePriceChanges";
+import { apiErrorMessage } from "../utils/apiError";
 import { mergeRemoteWatchlist, readWatchlist, SYNC_KEY } from "../hooks/useWatchlist";
 import "./MatchPage.css";
 import "./TeamPage.css";
@@ -81,7 +82,7 @@ export function PlannerPage() {
     setLoading(true); setError(null);
     fetch(`/api/planner/${managerId}/`)
       .then(async (r) => {
-        if (!r.ok) throw new Error(r.status === 404 ? "We couldn't find that FPL manager ID. It's the number in your team's points page address." : "Something went wrong loading your team. Try again in a minute.");
+        if (!r.ok) throw new Error(r.status === 404 ? "We couldn't find that FPL manager ID. It's the number in your team's points page address." : await apiErrorMessage(r, "Something went wrong loading your team. Try again in a minute."));
         return r.json() as Promise<PlannerData>;
       })
       .then((d) => {
@@ -654,7 +655,7 @@ function MiniLeagues({ managerId }: { managerId: number }) {
   };
   const open = () => {
     setState("busy");
-    fetch(`/api/planner/${managerId}/leagues/`).then((r) => r.json()).then((d) => { setLeagues(d.leagues ?? []); setState("idle"); if (d.leagues?.[0]) pick(d.leagues[0].id); })
+    fetch(`/api/planner/${managerId}/leagues/`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setLeagues(d.leagues ?? []); setState("idle"); if (d.leagues?.[0]) pick(d.leagues[0].id); })
       .catch(() => setState("error"));
   };
   return (

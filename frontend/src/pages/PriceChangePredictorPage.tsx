@@ -63,6 +63,8 @@ interface PlayerSearchResult {
 }
 
 const formatCost = (cost: number) => `£${(cost / 10).toFixed(1)}m`;
+// The history API answers for up to 50 hand-picked players (PRICE_HISTORY_MAX_PLAYERS).
+const MAX_TRACKED_PLAYERS = 50;
 
 function Sparkline({
   series,
@@ -443,7 +445,7 @@ export function PriceChangePredictorPage() {
     const alreadyAdded = trackedPlayers.some(
       (tracked) => tracked.id === player.id && tracked.direction === searchDirection
     );
-    if (alreadyAdded) return;
+    if (alreadyAdded || trackedPlayers.length >= MAX_TRACKED_PLAYERS) return;
     setTrackedPlayers((prev) => [
       ...prev,
       { id: player.id, web_name: player.web_name, team: player.team, direction: searchDirection },
@@ -457,7 +459,7 @@ export function PriceChangePredictorPage() {
     const alreadyAdded = pulseTrackedPlayers.some(
       (tracked) => tracked.id === player.id && tracked.direction === direction
     );
-    if (alreadyAdded) return;
+    if (alreadyAdded || pulseTrackedPlayers.length >= MAX_TRACKED_PLAYERS) return;
     setPulseTrackedPlayers((prev) => [
       ...prev,
       { id: player.id, web_name: player.web_name, team: player.team, direction },
