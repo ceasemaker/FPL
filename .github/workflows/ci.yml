@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push to a pull request replaces the older run. Runs on main are
+  # never cancelled, so every merged commit keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Keep in step with NODE_VERSION in render.yaml (what production builds with).
@@ -42,6 +44,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Production build
         run: npm run build
+      # Reuses the node_modules installed above. That is safe while the unit
+      # tests import no native addon; if one is added, run `npm ci` again here.
       - name: Switch to Node ${{ env.NODE_TEST_VERSION }} for the unit tests
         uses: actions/setup-node@v7
         with:
@@ -56,6 +60,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # test_spa_serving needs the built app in frontend/dist, as in production.
+      # Built here as well as in the frontend job on purpose: the two jobs stay
+      # independent, so a frontend failure never hides the backend result.
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_BUILD_VERSION }}
