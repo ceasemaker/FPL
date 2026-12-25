@@ -42,16 +42,26 @@ function load(): Promise<PriceChangeData | null> {
   return promise;
 }
 
-export function usePriceChanges(): PriceChangeData | null {
-  const [data, setData] = useState<PriceChangeData | null>(null);
+// The tracker with its load state, for screens that must tell "still loading"
+// from "failed". A failed refresh keeps the figures already on screen.
+export function usePriceChangesLoad(): { data: PriceChangeData | null; failed: boolean; retry: () => void } {
+  const [state, setState] = useState<{ data: PriceChangeData | null; failed: boolean }>({ data: null, failed: false });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    const run = () => load().then((d) => { if (alive) setData(d); });
+    const run = () => load().then((d) => {
+      if (!alive) return;
+      setState((old) => (d ? { data: d, failed: false } : { data: old.data, failed: true }));
+    });
     run();
     const timer = window.setInterval(() => { shared = null; run(); }, REFRESH_MS);
     return () => { alive = false; window.clearInterval(timer); };
-  }, []);
-  return data;
+  }, [attempt]);
+  return { ...state, retry: () => { shared = null; setState((old) => ({ ...old, failed: false })); setAttempt((n) => n + 1); } };
+}
+
+export function usePriceChanges(): PriceChangeData | null {
+  return usePriceChangesLoad().data;
 }
 
 export function usePriceChange(id: number | null | undefined): PriceChange | null {
