@@ -24,6 +24,8 @@ from django.utils import timezone
 import secrets
 from datetime import timedelta
 
+import requests
+
 from ..models import (
     Athlete, Fixture, ForecastPrediction, GameweekSummary, MatchLineupPlayer, ModelEvaluation, PlannerSync, PlMatch, Team,
 )
@@ -39,6 +41,24 @@ SHORT_COMPS = {2: "EFL", 1: "FAC", 5: "UCL", 6: "UEL", 1125: "UECL", 38: "CS", 1
 
 class ManagerNotFound(Exception):
     pass
+
+
+class FPLUnavailable(Exception):
+    """FPL timed out, refused the call or answered with something unreadable."""
+
+
+def _fpl(call, *args):
+    """One call to FPL about a manager. Only FPL's own 404 means the manager
+    doesn't exist; a timeout, a 5xx or the "game is updating" 503 means FPL is
+    unavailable, which the page must not report as a wrong ID."""
+    try:
+        return call(*args)
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 404:
+            raise ManagerNotFound(str(exc)) from exc
+        raise FPLUnavailable(str(exc)) from exc
+    except (requests.RequestException, ValueError) as exc:  # ValueError: a body that isn't JSON
+        raise FPLUnavailable(str(exc)) from exc
 
 
 def selling_price(purchase: int, now: int) -> int:
@@ -138,16 +158,13 @@ def manager_squad(manager_id: int, client: FPLClient | None = None) -> dict:
     client = client or FPLClient()
     next_gw, _ = _gameweeks()
     current = max(1, next_gw - 1)
-    try:
-        info = client.get_manager_info(manager_id)
-        picks = client.get_manager_picks(manager_id, current)
-    except Exception as exc:  # 404 for an unknown manager, network errors
-        raise ManagerNotFound(str(exc)) from exc
+    info = _fpl(client.get_manager_info, manager_id)
+    picks = _fpl(client.get_manager_picks, manager_id, current)
     if picks.get("active_chip") == "freehit" and current > 1:
         # The Free Hit squad reverts: plan from the squad before it.
-        picks = {**client.get_manager_picks(manager_id, current - 1), "entry_history": picks.get("entry_history", {})}
-    history = client.get_manager_history(manager_id)
-    transfers = client.get_manager_transfers(manager_id)
+        picks = {**_fpl(client.get_manager_picks, manager_id, current - 1), "entry_history": picks.get("entry_history", {})}
+    history = _fpl(client.get_manager_history, manager_id)
+    transfers = _fpl(client.get_manager_transfers, manager_id)
 
     bought = {}
     for t in sorted(transfers, key=lambda t: t.get("time") or ""):
@@ -281,10 +298,7 @@ def _price_forecast():
 def manager_leagues(manager_id: int, client: FPLClient | None = None) -> list[dict]:
     """The manager's invitational classic leagues (not the big public ones)."""
     client = client or FPLClient()
-    try:
-        info = client.get_manager_info(manager_id)
-    except Exception as exc:
-        raise ManagerNotFound(str(exc)) from exc
+    info = _fpl(client.get_manager_info, manager_id)
     # Closest races first: the leagues where the manager ranks highest.
     rows = [{"id": l["id"], "name": l["name"], "rank": l.get("entry_rank")}
             for l in info.get("leagues", {}).get("classic", []) if l.get("league_type") == "x"]
