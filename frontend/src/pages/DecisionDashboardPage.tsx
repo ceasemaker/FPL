@@ -1,5 +1,5 @@
-import { track } from "@amplitude/unified";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { track } from "../lib/analytics";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SquadOptimizer } from "./OptimizeTeamPage";
 import { holdSentence, managersSentence, trendCaption } from "../components/decisionLab/replaySummary";
@@ -314,6 +314,7 @@ export function DecisionDashboardPage() {
   const [catalogueAttempt, setCatalogueAttempt] = useState(0);
   const [analysisRetryable, setAnalysisRetryable] = useState(false);
 
+  const loadRequested = useRef(false);
   const loadManager = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextManagerId = managerDraft.trim();
@@ -324,14 +325,16 @@ export function DecisionDashboardPage() {
     }
     safeSet("fpl_manager_id", nextManagerId);
     safeSet("optimizer_manager_id", nextManagerId);
+    loadRequested.current = mode === "decisions" && nextManagerId !== managerId; // only an explicit new load is counted
     setManagerId(nextManagerId);
-    track("Manager Team Loaded");
     const params = new URLSearchParams(searchParams);
     params.set("manager_id", nextManagerId);
     setSearchParams(params, { replace: true });
   };
 
   useEffect(() => {
+    const counted = loadRequested.current; // this run answers the submit, if there was one
+    loadRequested.current = false;
     if (mode !== "decisions" || !managerId) return;
     const controller = new AbortController();
     setError(null);
@@ -339,11 +342,12 @@ export function DecisionDashboardPage() {
     fetchJson<DashboardPayload>(`/api/decision-dashboard/?manager_id=${encodeURIComponent(managerId)}&risk_profile=${profile}`, {
       signal: controller.signal,
     }, { what: "The decision dashboard", notFound: "The decision model hasn't been built yet, so there is nothing to show here." })
-      .then(setData)
+      .then((payload) => { setData(payload); if (counted) track("Manager Team Loaded", { risk_profile: profile }); })
       .catch((requestError) => {
         if (isAbort(requestError)) return;
         setError(errorMessage(requestError, "The decision dashboard"));
         setRetryable(canRetry(requestError));
+        if (counted) track("Manager Team Load Failed", { risk_profile: profile });
       });
     return () => controller.abort();
   }, [managerId, profile, mode, attempt]);

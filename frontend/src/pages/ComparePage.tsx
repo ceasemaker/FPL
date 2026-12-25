@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { track } from "../lib/analytics";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RadarChart } from "../components/RadarChart";
 import { PlayerGameLog } from "../components/PlayerGameLog";
@@ -284,6 +285,7 @@ export function ComparePage() {
       .then((playersData) => {
         if (!alive) return;
         setPlayers(playersData);
+        track("Compare Opened", { player_count: playersData.length });
         setProfilePlayerId((current) => (playersData.some((p) => p.id === current) ? current : playersData[0]?.id ?? null));
       })
       .catch((err) => {
@@ -333,7 +335,7 @@ export function ComparePage() {
         <ComparePicker
           key={idsKey}
           initialIds={playerIds}
-          onCompare={(ids) => setSearchParams({ ids: ids.join(",") })}
+          onCompare={(ids) => { track("Compare Selection Made", { player_count: ids.length, source: "picker" }); setSearchParams({ ids: ids.join(",") }); }}
         />
       </main>
     );

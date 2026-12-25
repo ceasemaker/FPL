@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { track } from "../lib/analytics";
 import { Link, useNavigate } from "react-router-dom";
 import { useLandingData } from "../hooks/useLandingData";
 import { useBestValuePlayers, useTop100Template } from "../hooks/useTop100Data";
@@ -71,7 +72,7 @@ export function HomePage(){
 
   return <main className="command-page">
     <header className="command-toolbar">
-      <form className="command-search" onSubmit={(event)=>{event.preventDefault();if(search.trim())navigate(`/players?search=${encodeURIComponent(search.trim())}`)}}><span>⌕</span><input aria-label="Search players" placeholder="Search players…" value={search} onChange={event=>setSearch(event.target.value)}/></form>
+      <form className="command-search" onSubmit={(event)=>{event.preventDefault();if(search.trim()){track("Player Search Used",{query_length:search.trim().length,page:"home"});navigate(`/players?search=${encodeURIComponent(search.trim())}`)}}}><span>⌕</span><input aria-label="Search players" placeholder="Search players…" value={search} onChange={event=>setSearch(event.target.value)}/></form>
       <Link className="gameweek-select" to="/fixtures"><span>□</span> Next: Gameweek {nextGw??"—"}<span>›</span></Link>
     </header>
 

@@ -269,6 +269,20 @@ th[scope="row"] {
   color: var(--aero-text);
 }
 
+/* Placeholder while a route's script loads (App.tsx). */
+.route-skeleton > div {
+  border-radius: var(--aero-radius);
+  background: var(--aero-surface-raised);
+}
+.route-skeleton-title {
+  width: min(320px, 70%);
+  height: 44px;
+}
+.route-skeleton-body {
+  height: 360px;
+  margin-top: 28px;
+}
+
 /* Older routes use .page instead of .aero-page; same column. */
 .page {
   display: flex;

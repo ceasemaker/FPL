@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { track } from "../lib/analytics";
 
 interface ManagerData {
   id: number;
@@ -43,10 +44,12 @@ const ManagerSummary: React.FC<ManagerSummaryProps> = ({ managerId }) => {
       .then((data: ManagerData) => {
         setManager(data);
         setLoading(false);
+        track("Manager Analysed");
       })
       .catch((err) => {
         setError(err.message);
         setLoading(false);
+        track("Manager Analysis Failed");
       });
   }, [managerId]);
 

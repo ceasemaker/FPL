@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
+import { track } from "../lib/analytics";
 import { useEffect, useMemo, useState } from "react";
 import { usePriceChanges } from "../hooks/usePriceChanges";
 import { errorMessage, fetchJson, isAbort } from "../lib/fetchJson";
@@ -83,6 +84,7 @@ export function FixturesPage() {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) { if (v == null) next.delete(k); else next.set(k, v); }
     setParams(next, { replace: true });
+    if (Object.entries(patch).some(([k, v]) => params.get(k) !== v)) track("Fixtures Filter Changed", { filter: Object.keys(patch).join(",") });
   };
 
   useEffect(() => {
@@ -178,6 +180,7 @@ export function FixturesPage() {
             <label className="fx-label">Order
               <select className="aero-select" value={partner != null ? `p${partner}` : String(sort)} onChange={(e) => {
                 const v = e.target.value;
+                track("Fixtures Filter Changed", { filter: v.startsWith("p") ? "rotation_partner" : "order" });
                 if (v.startsWith("p")) { setPartner(Number(v.slice(1))); return; }
                 setPartner(null); setSort(v === "best" || v === "worst" || v === "az" ? v : Number(v));
               }}>
@@ -285,7 +288,7 @@ function Runs({ data, basis }: { data: FixtureMatrix; basis: Basis }) {
     <>
       <div className="ms-tools fx-window">
         <label className="fx-label">Run length
-          <select className="aero-select" value={length} onChange={(e) => setLength(Number(e.target.value))}>{[3, 4, 5, 6, 8].map((n) => <option key={n} value={n}>{n} gameweeks</option>)}</select>
+          <select className="aero-select" value={length} onChange={(e) => { setLength(Number(e.target.value)); track("Fixtures Filter Changed", { filter: "run_length" }); }}>{[3, 4, 5, 6, 8].map((n) => <option key={n} value={n}>{n} gameweeks</option>)}</select>
         </label>
         <p className="fx-note">GW{data.start_gameweek}–GW{data.end_gameweek}. The best run is when to own a club; the worst is when to be out. Measured in expected {unit} over the run.</p>
       </div>
@@ -333,13 +336,13 @@ function Rotation({ data, basis }: { data: FixtureMatrix; basis: Basis }) {
     <>
       <div className="ms-tools fx-window">
         <div className="ms-seg" role="group" aria-label="Position">
-          {(["GKP", "DEF", "MID", "FWD"] as const).map((p) => <button key={p} type="button" aria-pressed={position === p} onClick={() => setPosition(p)}>{p === "GKP" ? "Goalkeepers" : p === "DEF" ? "Defenders" : p === "MID" ? "Midfielders" : "Forwards"}</button>)}
+          {(["GKP", "DEF", "MID", "FWD"] as const).map((p) => <button key={p} type="button" aria-pressed={position === p} onClick={() => { setPosition(p); if (p !== position) track("Fixtures Filter Changed", { filter: "rotation_position" }); }}>{p === "GKP" ? "Goalkeepers" : p === "DEF" ? "Defenders" : p === "MID" ? "Midfielders" : "Forwards"}</button>)}
         </div>
         <label className="fx-label">Over
-          <select className="aero-select" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>{[4, 6, 8, 10].map((n) => <option key={n} value={n}>{n} gameweeks</option>)}</select>
+          <select className="aero-select" value={weeks} onChange={(e) => { setWeeks(Number(e.target.value)); track("Fixtures Filter Changed", { filter: "rotation_weeks" }); }}>{[4, 6, 8, 10].map((n) => <option key={n} value={n}>{n} gameweeks</option>)}</select>
         </label>
         <label className="fx-label">Leave out
-          <select className="aero-select" value={without ?? ""} onChange={(e) => setWithout(e.target.value ? Number(e.target.value) : null)}>
+          <select className="aero-select" value={without ?? ""} onChange={(e) => { setWithout(e.target.value ? Number(e.target.value) : null); track("Fixtures Filter Changed", { filter: "rotation_without" }); }}>
             <option value="">No club</option>
             {data.teams.slice().sort((a, b) => a.team_name.localeCompare(b.team_name)).map((t) => <option key={t.team_id} value={t.team_id}>{t.team_name}</option>)}
           </select>

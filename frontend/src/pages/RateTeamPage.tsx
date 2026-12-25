@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { track } from "@amplitude/unified";
+import { track } from "../lib/analytics";
 import { apiErrorMessage } from "../utils/apiError";
 import "./MatchPage.css";
 import "./TeamPage.css";
