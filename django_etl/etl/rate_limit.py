@@ -23,12 +23,11 @@ from django.http import JsonResponse
 
 logger = logging.getLogger(__name__)
 
-# Where the visitor's address is. Every hostname of this service (the custom
-# domains and the onrender.com one) is served through Cloudflare, Render's
-# edge, which overwrites CF-Connecting-IP with the address it saw: a visitor
-# cannot choose it. X-Forwarded-For is deliberately NOT read, because its first
-# entry is whatever the caller typed. Without the header (local runs, tests)
-# the socket address is used.
+# Where the visitor's address is. The site's DNS points straight at Render, and
+# Render's own edge is Cloudflare, which overwrites CF-Connecting-IP with the
+# address it saw: a visitor cannot choose it. X-Forwarded-For is deliberately
+# NOT read (its first entry is whatever the caller typed), and neither is
+# True-Client-IP (not established that the edge always overwrites it).
 IP_HEADERS = ("HTTP_CF_CONNECTING_IP",)
 
 
@@ -46,12 +45,40 @@ def _clean_ip(value: str | None) -> str | None:
     return str(ip)
 
 
-def client_ip(request) -> str:
+def _is_proxy_address(value: str | None) -> bool:
+    """True for a socket address that cannot be a visitor: private, loopback,
+    link-local or unreadable. Behind Render that is always the proxy."""
+    try:
+        ip = ipaddress.ip_address((value or "").strip())
+    except ValueError:
+        return True
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return not ip.is_global
+
+
+_warned_unidentified = False
+
+
+def client_ip(request) -> str | None:
+    """The visitor's address, or None when there is no trustworthy one.
+
+    None means: no CF-Connecting-IP, and the socket address is the proxy's.
+    Counting then would put every visitor in one bucket and lock real people
+    out together, so callers must not limit at all in that case.
+    """
+    global _warned_unidentified
     for header in IP_HEADERS:
         ip = _clean_ip(request.META.get(header, "").split(",")[0])
         if ip:
             return ip
-    return _clean_ip(request.META.get("REMOTE_ADDR")) or "unknown"
+    remote = request.META.get("REMOTE_ADDR")
+    if not _is_proxy_address(remote):
+        return _clean_ip(remote)
+    if not _warned_unidentified:  # once per process
+        _warned_unidentified = True
+        logger.warning("Rate limiter off: no CF-Connecting-IP header and the socket address is a proxy's, so visitors cannot be told apart")
+    return None
 
 
 _last_warning = 0.0
@@ -72,35 +99,60 @@ def too_many_requests(message: str, retry_after: int) -> JsonResponse:
     return response
 
 
+def _limit_headers(limit: int, remaining: int, scope: str) -> dict[str, str]:
+    """What the limiter did, for checking it in production. No address is revealed."""
+    return {"X-RateLimit-Limit": str(limit), "X-RateLimit-Remaining": str(max(0, remaining)), "X-RateLimit-Scope": scope}
+
+
+def _with_headers(response, headers: dict[str, str]):
+    if "X-RateLimit-Scope" not in response:  # an inner, stricter limit has already spoken
+        for name, value in headers.items():
+            response[name] = value
+    return response
+
+
+def _count(request, scope: str, limit: int, window: int, message: str | None) -> tuple[JsonResponse | None, dict[str, str]]:
+    """``(429 response or None, headers describing the allowance)``."""
+    ip = client_ip(request)
+    if ip is None:  # visitors cannot be told apart: limit nobody rather than everybody
+        return None, _limit_headers(limit, limit, "unidentified")
+    now = time.time()
+    key = f"rl:{scope}:{ip}:{int(now // window)}"
+    try:
+        cache.add(key, 0, window + 5)
+        count = cache.incr(key)
+    except Exception as exc:  # cache down, or the key expired between the two calls
+        _warn_cache_down("Rate limiter skipped", exc)
+        return None, {}
+    headers = _limit_headers(limit, limit - count, "visitor")
+    if count <= limit:
+        return None, headers
+    refused = too_many_requests(
+        message or "Too many requests from your network. Try again in a moment.",
+        window - int(now % window),
+    )
+    return _with_headers(refused, headers), headers
+
+
 def check_rate_limit(request, scope: str, limit: int, window: int, message: str | None = None) -> JsonResponse | None:
     """Count this request against the visitor's allowance for ``scope``.
 
     Returns a 429 response once more than ``limit`` requests arrived in the
     current ``window`` (seconds), otherwise None.
     """
-    now = time.time()
-    key = f"rl:{scope}:{client_ip(request)}:{int(now // window)}"
-    try:
-        cache.add(key, 0, window + 5)
-        count = cache.incr(key)
-    except Exception as exc:  # cache down, or the key expired between the two calls
-        _warn_cache_down("Rate limiter skipped", exc)
-        return None
-    if count <= limit:
-        return None
-    return too_many_requests(
-        message or "Too many requests from your network. Try again in a moment.",
-        window - int(now % window),
-    )
+    return _count(request, scope, limit, window, message)[0]
 
 
 def rate_limit(scope: str, limit: int, window: int = 60, message: str | None = None):
     """Decorator: at most ``limit`` requests per ``window`` seconds per visitor IP.
-    Views sharing a ``scope`` share one allowance."""
+    Views sharing a ``scope`` share one allowance. Every response carries
+    X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Scope (``visitor``,
+    or ``unidentified`` when the limit is off because visitors cannot be told apart)."""
     def decorator(view):
         @wraps(view)
         def wrapped(request, *args, **kwargs):
-            return check_rate_limit(request, scope, limit, window, message) or view(request, *args, **kwargs)
+            refused, headers = _count(request, scope, limit, window, message)
+            return refused or _with_headers(view(request, *args, **kwargs), headers)
         return wrapped
     return decorator
 
