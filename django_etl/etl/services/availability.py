@@ -9,6 +9,10 @@ Cached pages that show a flag put ``availability_version()`` in their cache key.
 ``mark_availability_changed`` moves it, so those pages rebuild on their next
 request instead of serving the morning's news until their own timeout. Nothing
 here calls ``cache.clear()``: the cache shares its Redis with the Celery queue.
+
+Deliberately not versioned: the dream team (a finished gameweek's best eleven;
+its prices are decoration and it is rebuilt daily) and the DEFCON and chart-lab
+tables (price only, 10 to 30 minute timeouts).
 """
 from __future__ import annotations
 
@@ -53,10 +57,18 @@ def availability_fields(element: dict) -> dict:
     """The availability columns for one bootstrap element.
 
     Only keys FPL actually sent are returned: a missing key must never blank a
-    flag the daily run stored. A null for a NOT NULL column is skipped too.
+    flag the daily run stored. A null for a NOT NULL column is skipped too, and
+    so is a value FPL sent that could not be read (a malformed timestamp).
     """
-    out = {name: convert(element[name]) for name, convert in _CONVERTERS.items() if name in element}
-    return {name: value for name, value in out.items() if value is not None or name not in _REQUIRED}
+    out = {}
+    for name, convert in _CONVERTERS.items():
+        if name not in element:
+            continue
+        value = convert(element[name])
+        if value is None and (name in _REQUIRED or element[name] not in (None, "")):
+            continue
+        out[name] = value
+    return out
 
 
 def changed_fields(athlete, new: dict) -> list[str]:

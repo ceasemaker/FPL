@@ -20,6 +20,7 @@ from __future__ import annotations
 import logging
 
 from django.core.cache import cache
+from django.db import transaction
 from django.utils.dateparse import parse_datetime
 
 from ..models import Athlete
@@ -109,10 +110,11 @@ def refresh_price_changes(client=None) -> dict:
                 setattr(athlete, name, new_flags[name])
             flags_changed.append(athlete)
             newsworthy = newsworthy or is_newsworthy(moved)
-    if changed:
-        Athlete.objects.bulk_update(changed, FIELDS, batch_size=200)
-    if flags_changed:
-        Athlete.objects.bulk_update(flags_changed, AVAILABILITY_FIELDS, batch_size=200)
+    with transaction.atomic():
+        if changed:
+            Athlete.objects.bulk_update(changed, FIELDS, batch_size=200)
+        if flags_changed:
+            Athlete.objects.bulk_update(flags_changed, AVAILABILITY_FIELDS, batch_size=200)
     if newsworthy:
         mark_availability_changed()
     meta = store_meta(bootstrap)

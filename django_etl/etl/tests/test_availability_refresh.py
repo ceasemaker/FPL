@@ -65,12 +65,13 @@ class AvailabilityRefreshTests(TestCase):
         self.assertEqual((rice.status, rice.news, rice.chance_of_playing_next_round), ("a", "", None))
 
     def test_price_and_ownership_follow_the_feed(self):
-        refresh_price_changes(client_for(with_element(2, now_cost=81, cost_change_event=1, cost_change_start=1,
+        refresh_price_changes(client_for(with_element(2, now_cost=81, cost_change_event=1, cost_change_start=-2,
+                                                      cost_change_event_fall=-1, cost_change_start_fall=2,
                                                       selected_by_percent="20.1")))
 
         rice = Athlete.objects.get(id=2)
-        self.assertEqual((rice.now_cost, rice.cost_change_event, rice.cost_change_start, rice.selected_by_percent),
-                         (81, 1, 1, Decimal("20.10")))
+        self.assertEqual((rice.now_cost, rice.cost_change_event, rice.cost_change_start, rice.cost_change_event_fall,
+                          rice.cost_change_start_fall, rice.selected_by_percent), (81, 1, -2, -1, 2, Decimal("20.10")))
 
     def test_small_ownership_drift_alone_does_not_write_the_row(self):
         # Ownership moves a little for hundreds of players every pass; rewriting them
@@ -112,11 +113,15 @@ class AvailabilityRefreshTests(TestCase):
 
     def test_a_field_missing_from_the_feed_never_blanks_the_stored_flag(self):
         refresh_price_changes(client_for(with_element(1, **INJURY)))
-        bare = {**BOOTSTRAP, "elements": [{"id": 1, **TRACKER, "now_cost": None}]}
+        Athlete.objects.filter(id=1).update(cost_change_start_fall=3)
+        bare = {**BOOTSTRAP, "elements": [{"id": 1, **TRACKER, "now_cost": None, "cost_change_start_fall": None,
+                                           "news_added": "not a date"}]}
 
         self.assertEqual(refresh_price_changes(client_for(bare))["availabilityUpdated"], 0)
         saka = Athlete.objects.get(id=1)
-        self.assertEqual((saka.status, saka.news, saka.chance_of_playing_next_round, saka.now_cost), ("d", INJURY["news"], 25, 80))
+        self.assertEqual((saka.status, saka.news, saka.chance_of_playing_next_round, saka.now_cost, saka.cost_change_start_fall),
+                         ("d", INJURY["news"], 25, 80, 3))
+        self.assertEqual(saka.news_added.isoformat(), "2026-12-25T11:30:00+00:00")
 
     def test_the_pass_stores_what_the_daily_run_would_store(self):
         # Same converters as etl_runner._sync_athletes: after the daily run, a pass
@@ -125,6 +130,17 @@ class AvailabilityRefreshTests(TestCase):
         _sync_athletes(elements)
 
         self.assertEqual(refresh_price_changes(client_for({**BOOTSTRAP, "elements": elements}))["availabilityUpdated"], 0)
+
+    def test_the_daily_run_also_rebuilds_cached_pages(self):
+        # After the daily run the rows already match the feed, so the 15-minute
+        # pass would never notice; the daily run has to move the version itself.
+        before = availability_version()
+        elements = [{**e, **INJURY, "first_name": "A", "second_name": e["web_name"]} for e in BOOTSTRAP["elements"]]
+
+        with self.captureOnCommitCallbacks(execute=True):
+            _sync_athletes(elements)
+
+        self.assertNotEqual(availability_version(), before)
 
     def test_players_list_shows_the_news_after_the_pass(self):
         def row():

@@ -111,7 +111,7 @@ def _player_image(photo: str | None) -> str | None:
 
 
 def _price_change_predictor_cache_key(limit: int) -> str:
-    return f"price_predictor:limit={limit}:v2"
+    return f"price_predictor:limit={limit}:v2:a{availability_version()}"
 
 
 def _price_predictor_history_cache_key(
@@ -1975,6 +1975,8 @@ def optimize_team(request):
     # the same question within half an hour gets the same answer from the cache.
     cache_key = "optimize-team:" + ":".join(str(v) for v in (
         start_gw, manager_id or "-", horizon, free_transfers, budget, risk_profile, allow_wildcard, include_unavailable,
+        # a player ruled out since the last solve must not be recommended
+        f"a{availability_version()}",
     ))
     cached_payload = cache.get(cache_key)
     if cached_payload is not None:
