@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./OptimizeTeamPage.css";
+import { safeGet, safeSet } from "../lib/safeStorage";
 
 interface SolverPlayer {
   id: number;
@@ -80,13 +81,13 @@ export function SquadOptimizer({ defaultManagerId = "" }: { defaultManagerId?: s
 
   // Load from localStorage
   useEffect(() => {
-    const storedBudget = localStorage.getItem(BUDGET_STORAGE_KEY);
-    const storedHorizon = localStorage.getItem(HORIZON_STORAGE_KEY);
-    const storedInclude = localStorage.getItem(INCLUDE_UNAVAILABLE_KEY);
-    const storedManager = localStorage.getItem(MANAGER_ID_KEY);
-    const storedUseManager = localStorage.getItem(USE_MANAGER_KEY);
-    const storedFreeTransfers = localStorage.getItem(FREE_TRANSFERS_KEY);
-    const storedRiskProfile = localStorage.getItem(RISK_PROFILE_KEY);
+    const storedBudget = safeGet(BUDGET_STORAGE_KEY);
+    const storedHorizon = safeGet(HORIZON_STORAGE_KEY);
+    const storedInclude = safeGet(INCLUDE_UNAVAILABLE_KEY);
+    const storedManager = safeGet(MANAGER_ID_KEY);
+    const storedUseManager = safeGet(USE_MANAGER_KEY);
+    const storedFreeTransfers = safeGet(FREE_TRANSFERS_KEY);
+    const storedRiskProfile = safeGet(RISK_PROFILE_KEY);
 
     if (storedBudget) setBudget(storedBudget);
     if (storedHorizon) setHorizon(storedHorizon);
@@ -106,31 +107,31 @@ export function SquadOptimizer({ defaultManagerId = "" }: { defaultManagerId?: s
 
   // Save to localStorage
   useEffect(() => {
-    localStorage.setItem(BUDGET_STORAGE_KEY, budget);
+    safeSet(BUDGET_STORAGE_KEY, budget);
   }, [budget]);
 
   useEffect(() => {
-    localStorage.setItem(HORIZON_STORAGE_KEY, horizon);
+    safeSet(HORIZON_STORAGE_KEY, horizon);
   }, [horizon]);
 
   useEffect(() => {
-    localStorage.setItem(INCLUDE_UNAVAILABLE_KEY, String(includeUnavailable));
+    safeSet(INCLUDE_UNAVAILABLE_KEY, String(includeUnavailable));
   }, [includeUnavailable]);
 
   useEffect(() => {
-    localStorage.setItem(MANAGER_ID_KEY, managerId);
+    safeSet(MANAGER_ID_KEY, managerId);
   }, [managerId]);
 
   useEffect(() => {
-    localStorage.setItem(USE_MANAGER_KEY, String(useManagerSquad));
+    safeSet(USE_MANAGER_KEY, String(useManagerSquad));
   }, [useManagerSquad]);
 
   useEffect(() => {
-    localStorage.setItem(FREE_TRANSFERS_KEY, freeTransfers);
+    safeSet(FREE_TRANSFERS_KEY, freeTransfers);
   }, [freeTransfers]);
 
   useEffect(() => {
-    localStorage.setItem(RISK_PROFILE_KEY, riskProfile);
+    safeSet(RISK_PROFILE_KEY, riskProfile);
   }, [riskProfile]);
 
   const handleSolve = async () => {

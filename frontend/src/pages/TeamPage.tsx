@@ -6,6 +6,7 @@ import { Crest } from "../components/match/icons";
 import { ZonesPanel } from "../components/match/MatchSections";
 import { availability, SET_PIECE_LABEL } from "../components/availability";
 import { WatchStar } from "../components/WatchStar";
+import { canRetry, errorMessage, fetchJson } from "../lib/fetchJson";
 import "./MatchPage.css";
 import "./TeamPage.css";
 
@@ -42,6 +43,8 @@ export function TeamPage() {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<TeamData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryable, setRetryable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const season = params.get("season");
   const group = (params.get("comp") ?? "all") as Group;
   const venue = params.get("venue") ?? "all";
@@ -55,12 +58,11 @@ export function TeamPage() {
   useEffect(() => {
     let alive = true;
     setError(null);
-    fetch(`/api/teams/${teamId}/${season ? `?season=${season}` : ""}`)
-      .then((r) => { if (!r.ok) throw new Error(r.status === 404 ? "We don't have this club." : "Something went wrong loading this club. Try again in a minute."); return r.json() as Promise<TeamData>; })
+    fetchJson<TeamData>(`/api/teams/${teamId}/${season ? `?season=${season}` : ""}`, undefined, { what: "This club", notFound: "We don't have this club." })
       .then((d) => { if (alive) setData(d); })
-      .catch((e: Error) => { if (alive) setError(e.message); });
+      .catch((e) => { if (alive) { setError(errorMessage(e, "This club")); setRetryable(canRetry(e)); } });
     return () => { alive = false; };
-  }, [teamId, season]);
+  }, [teamId, season, attempt]);
 
   useEffect(() => { if (data) document.title = teamTitle(data.team.name); }, [data]);
 
@@ -79,7 +81,7 @@ export function TeamPage() {
   }, [data, group, venue, lastN]);
   const withStats = played.filter((m) => m.for && m.against);
 
-  if (error) return <main className="aero-page mp-page tp-page"><p className="mp-crumbs"><Link to="/teams">Teams</Link></p><p className="mp-error" role="alert">{error} <Link to="/teams">Back to Teams</Link></p></main>;
+  if (error) return <main className="aero-page mp-page tp-page"><p className="mp-crumbs"><Link to="/teams">Teams</Link></p><p className="mp-error" role="alert">{error} {retryable && <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>} <Link to="/teams">Back to Teams</Link></p></main>;
   if (!data) return <main className="aero-page mp-page tp-page" aria-busy="true"><div className="mp-skeleton" /><div className="mp-skeleton tall" /></main>;
 
   const me = data.table.find((r) => r.team === data.team.id);
@@ -345,11 +347,27 @@ function MiniTable({ rows, team, season }: { rows: TableRow[]; team: string; sea
 // /teams: the clubs, in league order.
 export function TeamsPage() {
   const [data, setData] = useState<{ season: number; clubs: { id: string; name: string; short: string; pos?: number; p?: number; w?: number; d?: number; l?: number; gd?: number; pts?: number }[] } | null>(null);
-  useEffect(() => { fetch("/api/teams/").then((r) => r.json()).then(setData).catch(() => setData({ season: 0, clubs: [] })); }, []);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setError(null);
+    fetchJson<NonNullable<typeof data>>("/api/teams/", undefined, { what: "The clubs" })
+      .then((d) => {
+        if (!alive) return;
+        // An answer without a list of clubs is a failure, not an empty league.
+        if (!Array.isArray(d?.clubs)) setError("The clubs couldn't be loaded just now. Try again in a minute.");
+        else setData(d);
+      })
+      .catch((e) => { if (alive) setError(errorMessage(e, "The clubs")); });
+    return () => { alive = false; };
+  }, [attempt]);
   return (
     <main className="aero-page mp-page tp-page">
       <header className="tp-index-head"><h1>Teams</h1><p>Every Premier League club: their season in every competition, the squad and the shot zones.</p></header>
-      {!data ? <div className="mp-skeleton" aria-busy="true" /> : (
+      {error ? <p className="mp-error" role="alert">{error} <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p>
+        : !data ? <div className="mp-skeleton" aria-busy="true" />
+        : data.clubs.length === 0 ? <p className="aero-note">No clubs have been loaded for this season yet.</p> : (
         <div className="tp-index">
           {data.clubs.map((c) => (
             <Link key={c.id} to={`/teams/${c.id}`} className="tp-club">
