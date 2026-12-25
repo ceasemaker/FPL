@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { direction, usePriceChanges, type PriceChange } from "../../hooks/usePriceChanges";
+import { direction, usePriceChangesLoad, type PriceChange } from "../../hooks/usePriceChanges";
 import { Countdown, TrendArrow } from "./PriceChange";
 import "./PriceChange.css";
 
@@ -10,7 +10,7 @@ const PAGE = 30;
 // FPL's own price-change tracker as a sortable list: who is close to rising
 // or falling at the next price-change run, by FPL's own numbers.
 export function PriceTracker({ onOpen }: { onOpen?: (id: number) => void }) {
-  const data = usePriceChanges();
+  const { data, failed, retry } = usePriceChangesLoad();
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(PAGE);
   const rows = useMemo(() => (data?.players ?? []).filter((p) => filter === "all" || direction(p) === filter), [data, filter]);
@@ -33,7 +33,8 @@ export function PriceTracker({ onOpen }: { onOpen?: (id: number) => void }) {
           <button key={key} role="tab" aria-selected={filter === key} className={filter === key ? "active" : ""} onClick={() => { setFilter(key); setLimit(PAGE); }}>{text}</button>
         ))}
       </div>
-      {!data ? <p className="pc-note">Loading FPL's price tracker…</p> : rows.length === 0 ? <p className="pc-note">Nobody in this group right now.</p> : (
+      {failed && <p className="pc-note" role="alert">FPL's price tracker couldn't be loaded{data ? ", so these figures may be out of date" : ""}. <button type="button" className="aero-button" onClick={retry}>Try again</button></p>}
+      {!data ? (failed ? null : <p className="pc-note">Loading FPL's price tracker…</p>) : rows.length === 0 ? <p className="pc-note">Nobody in this group right now.</p> : (
         <div className="pc-table-wrap">
           <table className="pc-table">
             <thead>

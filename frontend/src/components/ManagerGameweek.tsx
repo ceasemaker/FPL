@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PitchField } from "./PitchField";
 import PlayerGameweekModal from "./PlayerGameweekModal";
+import { canRetry, errorMessage, fetchJson, isAbort } from "../lib/fetchJson";
+import { pointsView, type PointsStatus } from "../lib/loadState";
 
 interface Player {
   element: number;
@@ -59,6 +61,11 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
   const [playerPoints, setPlayerPoints] = useState<Map<number, number>>(new Map());
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryable, setRetryable] = useState(false);
+  const [pointsStatus, setPointsStatus] = useState<PointsStatus>("loading");
+  // Bumped by the "Try again" buttons: one for the team, one for its points.
+  const [attempt, setAttempt] = useState(0);
+  const [pointsAttempt, setPointsAttempt] = useState(0);
   const [currentGameweek, setCurrentGameweek] = useState<number>(1);
   // FPL publishes a manager's picks only once a gameweek's deadline has passed,
   // so the selector stops at the latest started gameweek.
@@ -70,8 +77,10 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
 
   // Fetch bootstrap-static data for player info
   useEffect(() => {
-    fetch("/api/fpl/bootstrap-static/")
-      .then((res) => res.json())
+    if (latestStarted !== null) return;  // already loaded: a retry is for the picks only
+    const controller = new AbortController();
+    if (attempt > 0) { setLoading(true); setError(null); }
+    fetchJson<any>("/api/fpl/bootstrap-static/", { signal: controller.signal }, { what: "The FPL player list" })
       .then((data) => {
         const playerMap = new Map<number, PlayerData>();
         data.elements.forEach((player: PlayerData) => {
@@ -90,8 +99,16 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
           onGameweekChange(latest);
         }
       })
-      .catch((err) => console.error("Failed to load player data:", err));
-  }, []);
+      .catch((err) => {
+        if (isAbort(err)) return;
+        // Without this list the picks are never requested, so say so instead
+        // of leaving the spinner running.
+        setError(errorMessage(err, "The FPL player list"));
+        setRetryable(canRetry(err));
+        setLoading(false);
+      });
+    return () => controller.abort();
+  }, [attempt]);
 
   // Fetch picks for selected gameweek
   useEffect(() => {
@@ -101,42 +118,46 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
     setLoading(true);
     setError(null);
 
-    fetch(`/api/fpl/entry/${managerId}/event/${selectedGameweek}/picks/`)
-      .then((res) => {
-        if (res.status === 404) {
-          throw new Error(`This manager has no team for gameweek ${selectedGameweek}. They may have joined the game after it.`);
-        }
-        if (!res.ok) {
-          throw new Error("FPL didn't answer just now. Try again in a minute.");
-        }
-        return res.json();
-      })
-      .then((data: Pick) => {
+    const controller = new AbortController();
+    fetchJson<Pick>(`/api/fpl/entry/${managerId}/event/${selectedGameweek}/picks/`, { signal: controller.signal }, {
+      what: "This team",
+      notFound: `This manager has no team for gameweek ${selectedGameweek}. They may have joined the game after it.`,
+    })
+      .then((data) => {
         setPicks(data);
         setLoadedAt(new Date());
         setLoading(false);
       })
       .catch((err) => {
-        setError(err.message);
+        if (isAbort(err)) return;
+        setPicks(null);
+        setError(errorMessage(err, "This team"));
+        setRetryable(canRetry(err));
         setLoading(false);
       });
-  }, [managerId, selectedGameweek, latestStarted]);
+    return () => controller.abort();
+  }, [managerId, selectedGameweek, latestStarted, attempt]);
 
   // Fetch live gameweek data for player points
   useEffect(() => {
     if (!selectedGameweek) return;
 
-    fetch(`/api/fpl/event/${selectedGameweek}/live/`)
-      .then((res) => res.json())
+    const controller = new AbortController();
+    // Clear the last gameweek's points so they are never shown against this one.
+    setPointsStatus("loading");
+    setPlayerPoints(new Map());
+    fetchJson<any>(`/api/fpl/event/${selectedGameweek}/live/`, { signal: controller.signal }, { what: "Player points" })
       .then((data) => {
         const pointsMap = new Map<number, number>();
         data.elements.forEach((element: any) => {
           pointsMap.set(element.id, element.stats.total_points);
         });
         setPlayerPoints(pointsMap);
+        setPointsStatus("ready");
       })
-      .catch((err) => console.error("Failed to load live data:", err));
-  }, [selectedGameweek]);
+      .catch((err) => { if (!isAbort(err)) setPointsStatus("failed"); });
+    return () => controller.abort();
+  }, [selectedGameweek, pointsAttempt]);
 
   const getPositionLabel = (elementType: number): string => {
     switch (elementType) {
@@ -165,8 +186,9 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
     const isCaptain = pick.is_captain;
     const isViceCaptain = pick.is_vice_captain;
     const multiplier = pick.multiplier;
-    const basePoints = playerPoints.get(pick.element) || 0;
-    const totalPoints = basePoints * multiplier;
+    const points = pointsView(pointsStatus, playerPoints.get(pick.element), multiplier);
+    const basePoints = points.kind === "points" ? points.base : 0;
+    const totalPoints = points.kind === "points" ? points.total : 0;
 
     return (
       <div
@@ -205,6 +227,9 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
               className="team-badge-mini"
             />
           </div>
+          {points.kind === "unavailable" && (
+            <div className="player-card-points"><span className="multiplier-text">Points unavailable</span></div>
+          )}
           {basePoints > 0 && (
             <div className="player-card-points">
               {multiplier > 1 ? (
@@ -290,7 +315,10 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
         <div className="error-state">
           <div className="error-icon">⚠️</div>
           <h3>This team couldn't be loaded</h3>
-          <p>{error || "Failed to fetch gameweek team"}</p>
+          <p>{error || "This team couldn't be loaded just now. Try again in a minute."}</p>
+          {(retryable || !error) && (
+            <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          )}
         </div>
       </div>
     );
@@ -315,6 +343,13 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
         <span>{selectedIsFinished ? "Final recorded squad and points" : "Live points may change until matches finish"}</span>
         <span>Loaded {loadedAt?.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) ?? "—"}</span>
       </div>
+
+      {pointsStatus === "failed" && (
+        <p className="gw-next-note" role="alert">
+          Player points for GW{selectedGameweek} couldn't be loaded, so they are shown as unavailable rather than 0.{" "}
+          <button type="button" className="aero-button" onClick={() => setPointsAttempt((n) => n + 1)}>Try again</button>
+        </p>
+      )}
 
       {/* Gameweek Stats */}
       <div className="gameweek-stats-bar">
