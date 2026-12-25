@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { track } from "@amplitude/unified";
+import { apiErrorMessage } from "../utils/apiError";
 import "./MatchPage.css";
 import "./TeamPage.css";
 import "./PlannerPage.css";
@@ -38,7 +39,7 @@ export function RateTeamPage() {
     let alive = true;
     setLoading(true); setError(null); setData(null);
     fetch(`/api/rate-my-team/${id}/`)
-      .then(async (r) => { if (!r.ok) throw new Error(r.status === 404 ? "We couldn't find that FPL manager ID." : "Something went wrong rating your team. Try again in a minute."); return r.json(); })
+      .then(async (r) => { if (!r.ok) throw new Error(r.status === 404 ? "We couldn't find that FPL manager ID." : await apiErrorMessage(r, "Something went wrong rating your team. Try again in a minute.")); return r.json(); })
       .then((d) => { if (alive) { setData(d); track("Team Rated"); try { localStorage.setItem("fpl_manager_id", String(id)); } catch { /* ignore */ } } })
       .catch((e: Error) => { if (alive) setError(e.message); })
       .finally(() => { if (alive) setLoading(false); });
