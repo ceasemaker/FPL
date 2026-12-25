@@ -51,6 +51,24 @@ export function scrubProps(props?: EventProps): CleanProps | undefined {
   return Object.keys(clean).length ? clean : undefined;
 }
 
+// Autocapture records the address of each page, and some addresses hold a
+// manager id (`?manager_id=`, `?manager=`) or what was typed (`?search=`).
+// Those values are blanked before the event leaves the browser; the page path
+// and the other options in the address are kept.
+const PRIVATE_PARAMS = /([?&](?:manager_id|manager|entry|league|search|code)=)[^&#\s]*/gi;
+
+export function scrubUrlText(text: string): string {
+  return text.replace(PRIVATE_PARAMS, "$1removed");
+}
+
+/** Blanks private address values in every text property of an autocaptured event. Changes `props` in place. */
+export function scrubUrlProps(props: Record<string, unknown> | undefined): void {
+  if (!props) return;
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value === "string" && value.includes("=")) props[key] = scrubUrlText(value);
+  }
+}
+
 export type Send = (name: string, props: CleanProps | undefined, time: number) => void;
 
 // Events fired before the SDK has loaded wait here, then go out in order with

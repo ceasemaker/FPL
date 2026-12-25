@@ -5,7 +5,7 @@
 // the page starts, so it does not weigh down the main one; events fired before
 // it arrives are queued (see analyticsCore.ts). Crawlers and builds without a
 // key never download it at all.
-import { createDebouncer, createEventQueue, isBot, type EventProps } from "./analyticsCore.ts";
+import { createDebouncer, createEventQueue, isBot, scrubUrlProps, type EventProps } from "./analyticsCore.ts";
 
 const queue = createEventQueue();
 
@@ -32,6 +32,16 @@ export function initAnalytics(): void {
   } else {
     import("@amplitude/analytics-browser")
       .then((amplitude) => {
+        // Registered before init: the SDK holds its first page view until
+        // plugins added here are in place.
+        amplitude.add({
+          name: "aerofpl-private-url-values",
+          type: "enrichment",
+          execute: async (event) => {
+            scrubUrlProps(event.event_properties as Record<string, unknown> | undefined);
+            return event;
+          },
+        });
         amplitude.init(amplitudeKey, { serverZone: "US", autocapture: true });
         queue.attach((name, props, time) => { amplitude.track(name, props, { time }); });
       })

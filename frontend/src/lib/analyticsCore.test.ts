@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import { createDebouncer, createEventQueue, isBlockedKey, isBot, scrubProps, type CleanProps } from "./analyticsCore.ts";
+import { createDebouncer, createEventQueue, isBlockedKey, isBot, scrubProps, scrubUrlProps, scrubUrlText, type CleanProps } from "./analyticsCore.ts";
 
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
@@ -48,6 +48,26 @@ test("values that are not short plain values are dropped", () => {
   assert.deepEqual(clean, { ok: "scatter" });
   assert.equal(scrubProps({ manager_id: 1 }), undefined, "nothing left means no properties at all");
   assert.equal(scrubProps(undefined), undefined);
+});
+
+test("manager ids and typed searches are blanked in page addresses, the rest is kept", () => {
+  assert.equal(scrubUrlText("https://aerofpl.net/decision-lab?mode=decisions&manager_id=123456"), "https://aerofpl.net/decision-lab?mode=decisions&manager_id=removed");
+  assert.equal(scrubUrlText("https://aerofpl.net/analyse?manager=987654#top"), "https://aerofpl.net/analyse?manager=removed#top");
+  assert.equal(scrubUrlText("?search=mo%20salah&status=flagged"), "?search=removed&status=flagged");
+  assert.equal(scrubUrlText("https://aerofpl.net/compare?ids=311,402"), "https://aerofpl.net/compare?ids=311,402", "player ids are public footballers, not people using the site");
+  assert.equal(scrubUrlText("https://aerofpl.net/fixtures?view=runs&basis=model"), "https://aerofpl.net/fixtures?view=runs&basis=model");
+  const props: Record<string, unknown> = {
+    "[Amplitude] Page Location": "https://aerofpl.net/players?search=haaland",
+    "[Amplitude] Page Path": "/players",
+    "[Amplitude] Page Counter": 3,
+  };
+  scrubUrlProps(props);
+  assert.deepEqual(props, {
+    "[Amplitude] Page Location": "https://aerofpl.net/players?search=removed",
+    "[Amplitude] Page Path": "/players",
+    "[Amplitude] Page Counter": 3,
+  });
+  assert.doesNotThrow(() => scrubUrlProps(undefined));
 });
 
 test("events fired before the SDK loads are held, then sent in order with their own time", () => {

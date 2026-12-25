@@ -327,13 +327,13 @@ function Rotation({ data, basis }: { data: FixtureMatrix; basis: Basis }) {
     <>
       <div className="ms-tools fx-window">
         <div className="ms-seg" role="group" aria-label="Position">
-          {(["GKP", "DEF", "MID", "FWD"] as const).map((p) => <button key={p} type="button" aria-pressed={position === p} onClick={() => { setPosition(p); track("Fixtures Filter Changed", { filter: "rotation_position" }); }}>{p === "GKP" ? "Goalkeepers" : p === "DEF" ? "Defenders" : p === "MID" ? "Midfielders" : "Forwards"}</button>)}
+          {(["GKP", "DEF", "MID", "FWD"] as const).map((p) => <button key={p} type="button" aria-pressed={position === p} onClick={() => { setPosition(p); if (p !== position) track("Fixtures Filter Changed", { filter: "rotation_position" }); }}>{p === "GKP" ? "Goalkeepers" : p === "DEF" ? "Defenders" : p === "MID" ? "Midfielders" : "Forwards"}</button>)}
         </div>
         <label className="fx-label">Over
           <select className="aero-select" value={weeks} onChange={(e) => { setWeeks(Number(e.target.value)); track("Fixtures Filter Changed", { filter: "rotation_weeks" }); }}>{[4, 6, 8, 10].map((n) => <option key={n} value={n}>{n} gameweeks</option>)}</select>
         </label>
         <label className="fx-label">Leave out
-          <select className="aero-select" value={without ?? ""} onChange={(e) => setWithout(e.target.value ? Number(e.target.value) : null)}>
+          <select className="aero-select" value={without ?? ""} onChange={(e) => { setWithout(e.target.value ? Number(e.target.value) : null); track("Fixtures Filter Changed", { filter: "rotation_without" }); }}>
             <option value="">No club</option>
             {data.teams.slice().sort((a, b) => a.team_name.localeCompare(b.team_name)).map((t) => <option key={t.team_id} value={t.team_id}>{t.team_name}</option>)}
           </select>

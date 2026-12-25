@@ -326,6 +326,8 @@ export function DecisionDashboardPage() {
   };
 
   useEffect(() => {
+    const counted = loadRequested.current; // this run answers the submit, if there was one
+    loadRequested.current = false;
     if (mode !== "decisions" || !managerId) return;
     const controller = new AbortController();
     setError(null);
@@ -338,9 +340,9 @@ export function DecisionDashboardPage() {
         if (!response.ok) throw new Error(body.error || "Could not load the decision dashboard.");
         return body as DashboardPayload;
       })
-      .then((payload) => { setData(payload); if (loadRequested.current) { loadRequested.current = false; track("Manager Team Loaded", { risk_profile: profile }); } })
+      .then((payload) => { setData(payload); if (counted) track("Manager Team Loaded", { risk_profile: profile }); })
       .catch((requestError) => {
-        if (requestError.name !== "AbortError") { setError(requestError.message); if (loadRequested.current) { loadRequested.current = false; track("Manager Team Load Failed", { risk_profile: profile }); } }
+        if (requestError.name !== "AbortError") { setError(requestError.message); if (counted) track("Manager Team Load Failed", { risk_profile: profile }); }
       });
     return () => controller.abort();
   }, [managerId, profile, mode]);
