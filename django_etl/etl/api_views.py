@@ -20,6 +20,9 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
 
+from .rate_limit import (
+    OPTIMISER_BUSY, acquire_optimiser, check_rate_limit, one_optimiser_at_a_time, rate_limit, too_many_requests,
+)
 from .models import Athlete, AthletePrediction, AthleteStat, Fixture, FixtureOdds, PriceSnapshot, RawEndpointSnapshot, Team, SofasportHeatmap
 from .services.fixture_market import remove_vig
 from .services import chart_lab, set_pieces
@@ -41,6 +44,14 @@ PLAYER_IMAGE_BASE = "https://resources.premierleague.com/premierleague25/photos/
 CACHE_TIMEOUT_24H = 86400  # 24 hours - perfect for daily data refresh at 3 AM
 CACHE_TIMEOUT_1H = 3600  # 1 hour for more dynamic data
 CACHE_TIMEOUT_30M = 1800
+
+# Per-visitor limits for the endpoints that call FPL or do heavy work on the
+# request thread (see etl/rate_limit.py). All far above normal use of the site.
+planner_limit = rate_limit("planner", 30, 60)  # planner, mini-leagues, Rate My Team: up to 21 FPL calls each
+SYNC_CODES_PER_DAY = 20  # new sync codes per visitor per day; each is a database row of up to 64 KB
+
+# The optimiser's budget, in tenths of £m: every FPL squad sits well inside this.
+OPTIMISER_MIN_BUDGET, OPTIMISER_MAX_BUDGET = 500, 1500
 
 
 @dataclass
@@ -1176,6 +1187,7 @@ def fixtures_ticker(request):
 
 
 @require_GET
+@rate_limit("image-proxy", 120, 60)
 def image_proxy(request):
     """Proxy image requests to avoid client-side CORS issues."""
     url = request.GET.get("url")
@@ -1918,6 +1930,8 @@ def player_analysis_report(request):
 
 
 @require_GET
+@rate_limit("optimise", 10, 60)
+@one_optimiser_at_a_time
 def optimize_team(request):
     """
     Multi-GW squad optimization using MILP solver (FPLSolver).
@@ -1941,9 +1955,13 @@ def optimize_team(request):
 
     # Parse parameters
     try:
-        budget = int(request.GET.get("budget", 1000))
+        budget = float(request.GET.get("budget", 1000))
+        budget = round(budget) if math.isfinite(budget) else 1000
     except (TypeError, ValueError):
         budget = 1000
+    # Whole tenths of £m inside a real squad's range. It is part of the cache
+    # key, so an open-ended number here meant an open-ended number of solves.
+    budget = max(OPTIMISER_MIN_BUDGET, min(budget, OPTIMISER_MAX_BUDGET))
     try:
         horizon = max(1, min(int(request.GET.get("horizon", 1)), 5))
     except (TypeError, ValueError):
@@ -1955,8 +1973,9 @@ def optimize_team(request):
 
     include_unavailable = request.GET.get("include_unavailable", "false").lower() in ("1", "true", "yes")
     manager_id = request.GET.get("manager_id")
-    if manager_id and not manager_id.isdigit():
+    if manager_id and not (manager_id.isascii() and manager_id.isdigit() and len(manager_id) <= 10):
         return JsonResponse({"error": "manager_id must be numeric."}, status=400)
+    manager_id = str(int(manager_id)) if manager_id else manager_id  # "007" and "7" are one manager, one cache entry
     risk_profile = request.GET.get("risk_profile", "balanced").lower()
     if risk_profile not in {"protect", "balanced", "chase"}:
         return JsonResponse({"error": "risk_profile must be protect, balanced, or chase."}, status=400)
@@ -1976,6 +1995,11 @@ def optimize_team(request):
     if cached_payload is not None:
         return JsonResponse(cached_payload)
 
+    # One solve at a time: two together would not fit in the server's memory.
+    # Released by @one_optimiser_at_a_time however this view ends.
+    if not acquire_optimiser(request):
+        return too_many_requests(OPTIMISER_BUSY, 15)
+
     # Fetch manager squad if manager_id provided
     manager_player_ids: list[int] | None = None
     manager_bank = 0
@@ -1990,8 +2014,10 @@ def optimize_team(request):
                 f"https://fantasy.premierleague.com/api/entry/{manager_id}/event/{event_id}/picks/",
                 timeout=10,
             )
+            if picks.status_code == 404:
+                return JsonResponse({"error": "Manager not found."}, status=404)
             if picks.status_code != 200:
-                return JsonResponse({"error": "Manager not found."}, status=picks.status_code)
+                return JsonResponse({"error": "FPL is busy right now, try again shortly."}, status=503)
             picks_data = picks.json()
             manager_player_ids = [p.get("element") for p in picks_data.get("picks", []) if p.get("element")]
             if not manager_player_ids:
@@ -2007,8 +2033,8 @@ def optimize_team(request):
                     player_id = transfer.get("element_in")
                     if player_id in manager_player_ids:
                         manager_purchase_prices[player_id] = int(transfer.get("element_in_cost", 0) or 0)
-        except requests.RequestException as exc:
-            return JsonResponse({"error": str(exc)}, status=500)
+        except (requests.RequestException, ValueError):  # ValueError: a body that isn't JSON
+            return JsonResponse({"error": "FPL is busy right now, try again shortly."}, status=503)
 
     # Build predictions_df: element, event, predicted_points, name, position.
     # Prefer the points forecast (etl.forecast), which trains on four seasons
@@ -2932,6 +2958,7 @@ def best_value_players(request):
 
 
 @require_GET
+@rate_limit("top100-chart", 60, 60)  # with ?entry_id= it reads that manager's history from FPL
 def top100_points_chart(request):
     """
     Get points history for chart comparing:
@@ -3636,6 +3663,7 @@ def player_page(request, player_id):
 
 
 @require_GET
+@planner_limit
 def planner(request, manager_id):
     """Transfer planner: the manager's squad, bank, free transfers, chips, fixtures and players."""
     from etl.services.planner import ManagerNotFound, build_payload as build_planner_payload
@@ -3647,6 +3675,7 @@ def planner(request, manager_id):
 
 
 @require_GET
+@planner_limit
 def planner_leagues(request, manager_id):
     """The manager's invitational mini-leagues."""
     from etl.services.planner import ManagerNotFound, manager_leagues
@@ -3658,6 +3687,7 @@ def planner_leagues(request, manager_id):
 
 
 @require_GET
+@planner_limit
 def planner_league(request, league_id):
     """A mini-league: the top managers' squads and captains against yours."""
     from etl.services.planner import ManagerNotFound, league_view
@@ -3674,6 +3704,7 @@ def planner_league(request, league_id):
 
 
 @csrf_exempt
+@rate_limit("planner-sync", 120, 60)  # reads and saves; a save can follow every edit to a plan
 def planner_sync(request, code=None):
     """Plans and the watchlist under a sync code. POST creates a code, GET reads,
     PUT replaces whichever of the two it is sent (so saving one never wipes the other).
@@ -3698,6 +3729,12 @@ def planner_sync(request, code=None):
         manager = body.get("managerId")
         watch = clean_watchlist(body["watchlist"]) if "watchlist" in body else None
         if request.method == "POST" and code is None:
+            refused = check_rate_limit(
+                request, "planner-sync-create", SYNC_CODES_PER_DAY, 24 * 60 * 60,
+                "Too many new sync codes from your network today. Use a code you already have, or try again tomorrow.",
+            )
+            if refused:
+                return refused
             row = PlannerSync.objects.create(code=new_sync_code(), manager_id=manager if isinstance(manager, int) else None,
                                              data=body.get("plans") or {}, watchlist=watch)
             return JsonResponse({"code": row.code, "updatedAt": row.updated_at.isoformat()}, status=201)
@@ -3730,6 +3767,7 @@ def defcon(request):
 
 
 @require_GET
+@planner_limit
 def rate_my_team(request, manager_id):
     """A squad's projected points over the next gameweeks against the top 100 managers'."""
     from etl.services.planner import ManagerNotFound
