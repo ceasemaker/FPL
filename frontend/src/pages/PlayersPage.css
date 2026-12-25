@@ -111,6 +111,28 @@
   background: var(--aero-surface-raised);
 }
 
+.player-card:focus-visible {
+  outline: 2px solid var(--aero-lime-text);
+  outline-offset: 2px;
+}
+
+.players-none,
+.players-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 0;
+  color: var(--aero-text-muted);
+  font-size: var(--fs-footnote);
+}
+
+.players-none {
+  flex-direction: column;
+  text-align: center;
+}
+
 .player-card.compare-mode {
   cursor: copy;
 }

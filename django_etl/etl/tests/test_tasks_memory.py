@@ -151,11 +151,21 @@ class JobCommandTests(SimpleTestCase):
         # "--sync" was once appended to the whole chain and landed on backtest_fixture_model,
         # failing the pre-deadline job every three hours.
         for chain in (tasks.FORECAST_COMMAND, tasks.DEADLINE_COMMAND):
-            for step in chain.split(";"):
+            for step in chain.split("&&"):
                 _, _, name, *args = shlex.split(step)
                 with self.subTest(step=step.strip()):
                     load_command_class("etl", name).create_parser("manage.py", name).parse_args(args)
-        self.assertIn("run_forecast --sync;", tasks.DEADLINE_COMMAND)
+        self.assertIn("run_forecast --sync &&", tasks.DEADLINE_COMMAND)
+
+    def test_forecast_jobs_stop_at_the_first_failed_step(self):
+        # With ";" the job carried on after a failure and exited with the last step's code.
+        for chain in (tasks.FORECAST_COMMAND, tasks.DEADLINE_COMMAND):
+            self.assertNotIn(";", chain)
+            # Swap each manage.py call for a shell stand-in: run_forecast fails, the rest would pass.
+            script = chain.replace("python manage.py run_forecast", "false", 1).replace("python manage.py", "echo ran")
+            out = subprocess.run(["sh", "-c", script], capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(out.returncode, 0)
+            self.assertEqual(out.stdout, "", "nothing runs, and nothing is stamped, after the failure")
 
 
 class StartupMemoryTests(SimpleTestCase):
