@@ -68,6 +68,21 @@ test("manager ids and typed searches are blanked in page addresses, the rest is 
     "[Amplitude] Page Counter": 3,
   });
   assert.doesNotThrow(() => scrubUrlProps(undefined));
+  assert.equal(scrubUrlText("https://aerofpl.net/players?q=mo%20salah&status=flagged"), "https://aerofpl.net/players?q=removed&status=flagged", "the Players search lives in ?q=");
+});
+
+test("addresses nested inside profile updates ($set, $setOnce) are cleaned too", () => {
+  const profile = {
+    $set: { referrer: "https://aerofpl.net/analyse?manager=987654", referring_domain: "aerofpl.net" },
+    $setOnce: { initial_referrer: "https://aerofpl.net/players?q=haaland", initial_utm_source: "EMPTY" },
+    $unset: { utm_campaign: "-" },
+  };
+  scrubUrlProps(profile);
+  assert.deepEqual(profile, {
+    $set: { referrer: "https://aerofpl.net/analyse?manager=removed", referring_domain: "aerofpl.net" },
+    $setOnce: { initial_referrer: "https://aerofpl.net/players?q=removed", initial_utm_source: "EMPTY" },
+    $unset: { utm_campaign: "-" },
+  });
 });
 
 test("events fired before the SDK loads are held, then sent in order with their own time", () => {

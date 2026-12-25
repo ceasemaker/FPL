@@ -52,21 +52,70 @@ export function scrubProps(props?: EventProps): CleanProps | undefined {
 }
 
 // Autocapture records the address of each page, and some addresses hold a
-// manager id (`?manager_id=`, `?manager=`) or what was typed (`?search=`).
+// manager id (`?manager_id=`, `?manager=`) or what was typed (`?q=`, `?search=`).
 // Those values are blanked before the event leaves the browser; the page path
 // and the other options in the address are kept.
-const PRIVATE_PARAMS = /([?&](?:manager_id|manager|entry|league|search|code)=)[^&#\s]*/gi;
+const PRIVATE_PARAMS = /([?&](?:manager_id|manager|entry|league|search|query|q|code)=)[^&#\s]*/gi;
 
 export function scrubUrlText(text: string): string {
   return text.replace(PRIVATE_PARAMS, "$1removed");
 }
 
-/** Blanks private address values in every text property of an autocaptured event. Changes `props` in place. */
-export function scrubUrlProps(props: Record<string, unknown> | undefined): void {
-  if (!props) return;
-  for (const [key, value] of Object.entries(props)) {
-    if (typeof value === "string" && value.includes("=")) props[key] = scrubUrlText(value);
+/**
+ * Blanks private address values in every text value of an event's properties,
+ * however deeply nested. Changes `props` in place. Nesting matters: the SDK
+ * stores the referring page as a USER property inside `$set` / `$setOnce`
+ * (`referrer`, `initial_referrer`), and after a reload the referring page is
+ * our own address.
+ */
+export function scrubUrlProps(props: unknown, depth = 0): void {
+  if (!props || typeof props !== "object" || depth > 4) return;
+  const bag = props as Record<string, unknown>;
+  for (const [key, value] of Object.entries(bag)) {
+    if (typeof value === "string") { if (value.includes("=")) bag[key] = scrubUrlText(value); }
+    else scrubUrlProps(value, depth + 1);
   }
+}
+
+interface SdkEvent { event_properties?: unknown; user_properties?: unknown }
+
+/**
+ * The SDK plugin that applies `scrubUrlProps` to every event before it is sent.
+ *
+ * It is a "destination" plugin, not an "enrichment" one, and that matters. The
+ * SDK's own enrichment plugins add addresses to events late (the referring
+ * page, the previous page), and enrichment plugins run in the order they were
+ * added, so an enrichment scrubber added early runs too soon and one added
+ * late misses the first events. Destinations run after every enrichment. The
+ * SDK hands each destination the same property objects, in the order the
+ * destinations were added, so scrubbing in place here, added before the SDK's
+ * own sender, cleans the event that sender then stores and uploads.
+ */
+export function privateUrlPlugin() {
+  return {
+    name: "aerofpl-private-url-values",
+    type: "destination" as const,
+    // Not async: the scrub must finish before the SDK's sender is called.
+    execute<E extends SdkEvent>(event: E): Promise<{ event: E; code: number; message: string }> {
+      scrubUrlProps(event.event_properties);
+      scrubUrlProps(event.user_properties);
+      return Promise.resolve({ event, code: 200, message: "Private address values removed" });
+    },
+  };
+}
+
+export const SDK_OPTIONS = { serverZone: "US", autocapture: true } as const;
+
+/**
+ * Starts the Amplitude SDK. The plugin is added first so it is registered
+ * ahead of the SDK's own sender, whatever the timing of the SDK's start-up, and
+ * so covers the first events too (the first page view, the session start, the
+ * referrer). analyticsSdk.test.ts and analyticsSdkProfile.test.ts run the real
+ * SDK and read what it uploads; if an SDK upgrade changes this, they fail.
+ */
+export function startSdk<R>(sdk: { add: (plugin: ReturnType<typeof privateUrlPlugin>) => unknown; init: (apiKey: string, options: typeof SDK_OPTIONS) => R }, apiKey: string): R {
+  sdk.add(privateUrlPlugin());
+  return sdk.init(apiKey, SDK_OPTIONS);
 }
 
 export type Send = (name: string, props: CleanProps | undefined, time: number) => void;

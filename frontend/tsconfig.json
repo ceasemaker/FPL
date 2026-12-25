@@ -21,6 +21,6 @@
   },
   "include": ["src"],
   // Unit tests run under Node (`npm test`), not in the browser bundle.
-  "exclude": ["src/**/*.test.ts"],
+  "exclude": ["src/**/*.test.ts", "src/lib/sdkHarness.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
