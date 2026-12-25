@@ -26,6 +26,7 @@ const ModelLabPage = lazy(() => import("./pages/ModelLabPage").then((m) => ({ de
 const DecisionDashboardPage = lazy(() => import("./pages/DecisionDashboardPage").then((m) => ({ default: m.DecisionDashboardPage })));
 
 import { Navigation } from "./components/Navigation";
+import { RouteErrorBoundary } from "./components/AppErrorBoundary";
 import { useRouteTitle } from "./seo";
 
 
@@ -34,6 +35,8 @@ export default function App() {
   return (
     <>
       <Navigation />
+      {/* A crash on one page shows a message here; the menu above keeps working. */}
+      <RouteErrorBoundary>
       <Suspense fallback={<div className="page">Loading...</div>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -68,6 +71,7 @@ export default function App() {
 
         </Routes>
       </Suspense>
+      </RouteErrorBoundary>
     </>
   );
 }
