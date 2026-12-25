@@ -20,6 +20,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
 
+from .query_params import float_param, int_param, strict_int_param
 from .models import Athlete, AthletePrediction, AthleteStat, Fixture, FixtureOdds, PriceSnapshot, RawEndpointSnapshot, Team, SofasportHeatmap
 from .services.fixture_market import remove_vig
 from .services import chart_lab, set_pieces
@@ -47,6 +48,14 @@ PLAYER_IMAGE_BASE = "https://resources.premierleague.com/premierleague25/photos/
 CACHE_TIMEOUT_24H = 86400  # 24 hours - perfect for daily data refresh at 3 AM
 CACHE_TIMEOUT_1H = 3600  # 1 hour for more dynamic data
 CACHE_TIMEOUT_30M = 1800
+
+# /api/players/: which answers are worth keeping in Redis (the default page and
+# the whole list the Players page loads), and how long a search may be.
+PLAYERS_CACHED_PAGE_SIZES = frozenset({50, 100, 1000})
+PLAYERS_SEARCH_MAX_LENGTH = 60
+RECENT_MATCHES_MAX = 20
+PRICE_HISTORY_MAX_PLAYERS = 50  # the price page stops adding players at the same number
+MAX_FPL_ENTRY_ID = 2_000_000_000
 
 
 @dataclass
@@ -231,6 +240,8 @@ def _build_price_predictor_history_payload(
             player_ids = [int(pid) for pid in player_ids_param.split(",") if pid.strip()]
         except ValueError as exc:
             raise ValueError("Invalid player_ids parameter.") from exc
+        if len(player_ids) > PRICE_HISTORY_MAX_PLAYERS:
+            raise ValueError(f"Select up to {PRICE_HISTORY_MAX_PLAYERS} players.")
         directions = [
             direction if direction in ("in", "out") else "in"
             for direction in directions_param.split(",")
@@ -1046,20 +1057,14 @@ def _model_cells(cell, home: bool) -> dict:
 @require_GET
 def fixtures_ticker(request):
     """Return official FDR and available market-implied fixture difficulty."""
-    try:
-        horizon = max(1, min(int(request.GET.get("horizon", 5)), 38))  # up to the rest of the season (fixture runs)
-    except (TypeError, ValueError):
-        horizon = 5
+    horizon = int_param(request, "horizon", 5, 1, 38)  # up to the rest of the season (fixture runs)
 
     current_gw = (
         AthleteStat.objects.aggregate(max_gw=Max("game_week"))["max_gw"] or 1
     )
     start_gw = current_gw + 1
     # ?start= steps the window through the season (never before the next gameweek).
-    try:
-        start_gw = max(start_gw, min(int(request.GET.get("start", start_gw)), 38))
-    except (TypeError, ValueError):
-        pass
+    start_gw = int_param(request, "start", start_gw, start_gw, 38)
     end_gw = min(38, start_gw + horizon - 1)
 
     from etl.services.fixture_model import projections as fixture_projections
@@ -1215,10 +1220,7 @@ def image_proxy(request):
 @require_GET
 def price_change_predictor(request):
     """Return heuristic price rise/fall signals based on transfer momentum."""
-    try:
-        limit = max(10, min(int(request.GET.get("limit", 20)), 50))
-    except (TypeError, ValueError):
-        limit = 20
+    limit = int_param(request, "limit", 20, 10, 50)
     cache_key = _price_change_predictor_cache_key(limit)
     cached_response = cache.get(cache_key)
     if cached_response:
@@ -1232,14 +1234,8 @@ def price_change_predictor(request):
 @require_GET
 def price_predictor_history(request):
     """Return transfer momentum history for selected players."""
-    try:
-        limit = max(5, min(int(request.GET.get("limit", 30)), 90))
-    except (TypeError, ValueError):
-        limit = 30
-    try:
-        top = max(3, min(int(request.GET.get("top", 5)), 10))
-    except (TypeError, ValueError):
-        top = 5
+    limit = int_param(request, "limit", 30, 5, 90)
+    top = int_param(request, "top", 5, 3, 10)
     metric = request.GET.get("metric", "transfers")
     if metric not in ("transfers", "ownership"):
         return JsonResponse({"error": "Invalid metric parameter."}, status=400)
@@ -1247,16 +1243,20 @@ def price_predictor_history(request):
     player_ids_param = request.GET.get("player_ids", "")
     directions_param = request.GET.get("directions", "")
     direction_filter = request.GET.get("direction")
+    if direction_filter not in ("in", "out"):
+        direction_filter = None  # anything else already meant "both"
 
-    cache_key = _price_predictor_history_cache_key(
+    # A hand-picked player list is free text, so it is answered fresh each time:
+    # caching it would let anyone fill Redis with one key per spelling.
+    cache_key = None if player_ids_param else _price_predictor_history_cache_key(
         limit,
         top,
         metric,
         direction_filter,
-        player_ids_param,
-        directions_param,
+        "",
+        "",
     )
-    cached_response = cache.get(cache_key)
+    cached_response = cache.get(cache_key) if cache_key else None
     if cached_response:
         return JsonResponse(cached_response)
 
@@ -1274,7 +1274,8 @@ def price_predictor_history(request):
     except LookupError as exc:
         return JsonResponse({"error": str(exc)}, status=404)
 
-    cache.set(cache_key, payload, CACHE_TIMEOUT_30M)
+    if cache_key:
+        cache.set(cache_key, payload, CACHE_TIMEOUT_30M)
     return JsonResponse(payload)
 
 
@@ -1282,20 +1283,18 @@ def price_predictor_history(request):
 @require_GET
 def players_list(request):
     """Return all players with key stats for player grid view."""
-    search = request.GET.get("search", "").strip()
-    team_filter = request.GET.get("team", "").strip()
-    page = int(request.GET.get("page", "1"))
-    page_size = int(request.GET.get("page_size", "50"))  # Default 50 players per page
-    
-    # Validate pagination params
-    page = max(1, page)
-    page_size = min(max(10, page_size), 1000)  # Between 10 and 1000
-    
-    # Build cache key based on filters
-    cache_key = f"players_list:search={search}:team={team_filter}:page={page}:size={page_size}:v5"
-    
-    # Try to get from cache first
-    cached_response = cache.get(cache_key)
+    search = request.GET.get("search", "").strip()[:PLAYERS_SEARCH_MAX_LENGTH]
+    team_filter = request.GET.get("team", "").strip().upper()[:10]
+    page = int_param(request, "page", 1, 1, 100_000)
+    page_size = int_param(request, "page_size", 50, 10, 1000)  # the Players page asks for 1000
+
+    # Only the shapes the site itself asks for are cached, so the set of keys
+    # stays small: no free-text search, and one of a few page sizes. Anything
+    # else is answered straight from the database.
+    cacheable = not search and page_size in PLAYERS_CACHED_PAGE_SIZES
+    cache_key = f"players_list:team={team_filter}:page={page}:size={page_size}:v6"
+
+    cached_response = cache.get(cache_key) if cacheable else None
     if cached_response:
         return JsonResponse(cached_response)
     
@@ -1450,8 +1449,10 @@ def players_list(request):
         "has_previous": page > 1,
     }
     
-    # Cache for 24 hours (data refreshes daily at 3 AM)
-    cache.set(cache_key, response_data, CACHE_TIMEOUT_24H)
+    # Cache for 24 hours (data refreshes daily at 3 AM). Empty pages (an unknown
+    # club, a page past the end) are not kept: there is no end to those.
+    if cacheable and players_data:
+        cache.set(cache_key, response_data, CACHE_TIMEOUT_24H)
     
     return JsonResponse(response_data)
 
@@ -2641,12 +2642,11 @@ def compare_players_radar(request):
         player_ids = [int(pid.strip()) for pid in player_ids_str.split(',')]
     except ValueError:
         return JsonResponse({"error": "Invalid player_ids format"}, status=400)
-    
-    cache_key = f"compare_radar_{'_'.join(map(str, sorted(player_ids)))}"
-    cached_data = cache.get(cache_key)
-    if cached_data:
-        return JsonResponse(cached_data)
-    
+    if len(player_ids) > 10:
+        return JsonResponse({"error": "Compare up to 10 players at a time."}, status=400)
+
+    # Not cached: there is no end to the combinations of ids a caller can send,
+    # and the answer is a couple of indexed lookups per player.
     try:
         players_data = []
         
@@ -2681,12 +2681,7 @@ def compare_players_radar(request):
                     "year_shift": attrs.year_shift
                 })
         
-        response_data = {"players": players_data}
-        
-        # Cache for 24 hours
-        cache.set(cache_key, response_data, CACHE_TIMEOUT_24H)
-        
-        return JsonResponse(response_data)
+        return JsonResponse({"players": players_data})
         
     except Exception:
         return _server_error("compare_players_radar")
@@ -2733,7 +2728,9 @@ def top100_template(request):
     """
     from .models import Top100Summary
     
-    gameweek = request.GET.get("gameweek")
+    gameweek, error = strict_int_param(request, "gameweek", 1, 38)
+    if error:
+        return error
     
     cache_key = f"top100_template_{gameweek or 'latest'}"
     cached = cache.get(cache_key)
@@ -2742,7 +2739,7 @@ def top100_template(request):
     
     try:
         if gameweek:
-            summary = Top100Summary.objects.filter(game_week=int(gameweek)).first()
+            summary = Top100Summary.objects.filter(game_week=gameweek).first()
         else:
             summary = Top100Summary.objects.order_by("-game_week").first()
         
@@ -2967,28 +2964,39 @@ def top100_points_chart(request):
     """
     from .services.top100_etl import get_template_team_points_history, get_user_team_points_history
     
-    start_gw = int(request.GET.get("start_gw", 1))
-    end_gw = request.GET.get("end_gw")
-    entry_id = request.GET.get("entry_id")
-    
-    if end_gw:
-        end_gw = int(end_gw)
-    
-    cache_key = f"top100_chart_{start_gw}_{end_gw}_{entry_id or 'none'}"
-    cached = cache.get(cache_key)
-    if cached:
-        return JsonResponse(cached)
-    
+    start_gw, error = strict_int_param(request, "start_gw", 1, 38, default=1)
+    if error:
+        return error
+    end_gw, error = strict_int_param(request, "end_gw", 1, 38)
+    if error:
+        return error
+    entry_id, error = strict_int_param(request, "entry_id", 1, MAX_FPL_ENTRY_ID, message="entry_id must be an FPL manager ID.")
+    if error:
+        return error
+
+    # The top-100 series is cached for an hour (at most 38 x 38 windows). A
+    # manager's own line is kept ten minutes, and only when FPL knows the
+    # manager: an hour-long entry for every number anyone sent had no limit.
+    cache_key = f"top100_chart_{start_gw}_{end_gw}:v2"
+
     try:
         # Get template team history
-        chart_data = get_template_team_points_history(start_gw, end_gw)
-        
+        chart_data = cache.get(cache_key)
+        if chart_data is None:
+            chart_data = get_template_team_points_history(start_gw, end_gw)
+            cache.set(cache_key, chart_data, CACHE_TIMEOUT_1H)
+
         user_info = None
         
         # Add user data if entry_id provided
         if entry_id:
-            entry_id = int(entry_id)
-            user_history = get_user_team_points_history(entry_id, start_gw, end_gw)
+            user_key = f"top100_chart_user:{entry_id}:v1"
+            season_history = cache.get(user_key)
+            if season_history is None:
+                season_history = get_user_team_points_history(entry_id)
+                if season_history:
+                    cache.set(user_key, season_history, 10 * 60)
+            user_history = [h for h in season_history if h["game_week"] >= start_gw and (not end_gw or h["game_week"] <= end_gw)]
             
             # Merge user data into chart_data
             user_points_map = {h["game_week"]: h for h in user_history}
@@ -3017,13 +3025,7 @@ def top100_points_chart(request):
             for item in chart_data:
                 item["user_points"] = None
         
-        response_data = {
-            "chart_data": chart_data,
-            "user_info": user_info,
-        }
-        
-        cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
-        return JsonResponse(response_data)
+        return JsonResponse({"chart_data": chart_data, "user_info": user_info})
         
     except Exception:
         return _server_error("top100_points_chart")
@@ -3056,7 +3058,9 @@ def top100_transfers(request):
     """
     from .models import Top100Summary
     
-    gameweek = request.GET.get("gameweek")
+    gameweek, error = strict_int_param(request, "gameweek", 1, 38)
+    if error:
+        return error
     
     cache_key = f"top100_transfers_{gameweek or 'latest'}"
     cached = cache.get(cache_key)
@@ -3065,7 +3069,7 @@ def top100_transfers(request):
     
     try:
         if gameweek:
-            summary = Top100Summary.objects.filter(game_week=int(gameweek)).first()
+            summary = Top100Summary.objects.filter(game_week=gameweek).first()
         else:
             summary = Top100Summary.objects.order_by("-game_week").first()
         
@@ -3132,30 +3136,44 @@ def top100_differentials(request):
     """
     from .models import Top100Summary
     
-    gameweek = request.GET.get("gameweek")
-    max_ownership = float(request.GET.get("max_ownership", 15))
-    
-    cache_key = f"top100_differentials_{gameweek or 'latest'}_{max_ownership}"
-    cached = cache.get(cache_key)
-    if cached:
-        return JsonResponse(cached)
-    
+    gameweek, error = strict_int_param(request, "gameweek", 1, 38)
+    if error:
+        return error
+    max_ownership = float_param(request, "max_ownership", 15.0, 0.0, 100.0)
+
+    # One cached list per gameweek, filtered per request: keying the cache on
+    # the ownership figure itself allowed a new key for every decimal sent.
+    cache_key = f"top100_differentials_{gameweek or 'latest'}:v2"
+
+    def respond(cached):
+        picks = [d for d in cached["differentials"] if d["ownership_percentage"] <= max_ownership]
+        return JsonResponse({
+            "game_week": cached["game_week"],
+            "max_ownership": max_ownership,
+            "differentials": picks[:15],  # Top 15 differentials
+        })
+
     try:
+        cached = cache.get(cache_key)
+        if cached:
+            return respond(cached)
+
         if gameweek:
-            summary = Top100Summary.objects.filter(game_week=int(gameweek)).first()
+            summary = Top100Summary.objects.filter(game_week=gameweek).first()
         else:
             summary = Top100Summary.objects.order_by("-game_week").first()
         
         if not summary:
             return JsonResponse({"error": "No Top 100 data available"}, status=404)
         
-        # Find players with low ownership but still selected
+        # Every selected player with his ownership; the cut-off is applied in respond().
         differentials = []
-        for item in summary.template_squad or []:
+        squad = summary.template_squad or []
+        athletes = Athlete.objects.select_related("team").in_bulk([item.get("athlete_id") for item in squad if item.get("athlete_id")])
+        for item in squad:
             ownership = item.get("percentage", 0)
-            if ownership <= max_ownership and ownership > 0:
-                athlete_id = item.get("athlete_id")
-                athlete = Athlete.objects.select_related("team").filter(id=athlete_id).first()
+            if ownership > 0:
+                athlete = athletes.get(item.get("athlete_id"))
                 if athlete:
                     differentials.append({
                         "athlete_id": athlete.id,
@@ -3176,14 +3194,9 @@ def top100_differentials(request):
         # Sort by total points descending
         differentials.sort(key=lambda x: x["total_points"], reverse=True)
         
-        response_data = {
-            "game_week": summary.game_week,
-            "max_ownership": max_ownership,
-            "differentials": differentials[:15],  # Top 15 differentials
-        }
-        
+        response_data = {"game_week": summary.game_week, "differentials": differentials}
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
-        return JsonResponse(response_data)
+        return respond(response_data)
         
     except Exception:
         return _server_error("top100_differentials")
@@ -3229,17 +3242,22 @@ def player_recent_matches(request, player_id: int):
     """
     from .models import Athlete, SofasportLineup, SofasportFixture
     
-    cache_key = f"player_recent_matches_{player_id}"
+    # The newest RECENT_MATCHES_MAX games are cached once per player and cut to
+    # the limit asked for (the cache used to keep whichever limit came first).
+    limit = int_param(request, "limit", 10, 1, RECENT_MATCHES_MAX)
+    cache_key = f"player_recent_matches_{player_id}:v2"
     exclude_pl = request.GET.get("exclude_pl", "false").lower() == "true"
     if exclude_pl:
         cache_key += "_no_pl"
-    
+
+    def respond(cached):
+        matches = cached["matches"][:limit]
+        return JsonResponse({**cached, "matches": matches, "total_count": len(matches)})
+
     cached_data = cache.get(cache_key)
     if cached_data:
-        return JsonResponse(cached_data)
-    
-    limit = int(request.GET.get("limit", 10))
-    
+        return respond(cached_data)
+
     try:
         # Get the athlete
         try:
@@ -3262,7 +3280,7 @@ def player_recent_matches(request, player_id: int):
         if exclude_pl:
             lineups_query = lineups_query.exclude(fixture__competition='PL')
         
-        lineups = lineups_query[:limit]
+        lineups = lineups_query[:RECENT_MATCHES_MAX]
         
         # Competition display names
         competition_names = {
@@ -3339,7 +3357,7 @@ def player_recent_matches(request, player_id: int):
         
         # Cache for 1 hour
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
-        return JsonResponse(response_data)
+        return respond(response_data)
         
     except Exception:
         return _server_error("player_recent_matches")
@@ -3384,15 +3402,19 @@ def upcoming_fixtures_with_odds(request):
     from .models import SofasportFixture, FixtureOdds
     from datetime import timedelta
     
-    cache_key = f"upcoming_fixtures_odds_{request.GET.urlencode()}"
+    # Parse query params. The cache key is built from the cleaned values, never
+    # from the raw query string (which let any extra parameter make a new key).
+    days = int_param(request, "days", 7, 1, 60)
+    known = {code for code, _ in SofasportFixture.COMPETITION_CHOICES}
+    competitions_param = request.GET.get("competitions", "all").upper()
+    if competitions_param != "ALL":
+        competitions_param = ",".join(sorted({c.strip() for c in competitions_param.split(",")} & known))
+
+    cache_key = f"upcoming_fixtures_odds:{days}:{competitions_param}:v2"
     cached_data = cache.get(cache_key)
     if cached_data:
         return JsonResponse(cached_data)
-    
-    # Parse query params
-    days = int(request.GET.get("days", 7))
-    competitions_param = request.GET.get("competitions", "all").upper()
-    
+
     # Get upcoming fixtures
     now = timezone.now()
     cutoff = now + timedelta(days=days)
@@ -3498,18 +3520,13 @@ def usage_chart(request):
     competition = request.GET.get("competition", "premier-league")
     if competition not in COMPETITIONS:
         return JsonResponse({"error": f"competition must be one of {sorted(COMPETITIONS)}"}, status=400)
-    try:
-        season = int(request.GET.get("season", "2025"))
-    except ValueError:
-        return JsonResponse({"error": "season must be a year, e.g. 2025"}, status=400)
-    return JsonResponse(build_usage_payload(season, competition))
+    season, error = _season_param(request, 2025)
+    return error or JsonResponse(build_usage_payload(season, competition))
 
 
 def _season_param(request, default: int):
-    try:
-        return int(request.GET.get("season", str(default))), None
-    except ValueError:
-        return None, JsonResponse({"error": "season must be a year, e.g. 2025"}, status=400)
+    # A real year only: every season asked for becomes a cache entry downstream.
+    return strict_int_param(request, "season", 2000, 2100, default=default, message=f"season must be a year, e.g. {default}")
 
 
 @require_GET
@@ -3593,14 +3610,16 @@ def match_calendar(request):
     """Every competition's matches for the Premier League clubs, over a window of days."""
     from datetime import date, timedelta
 
-    from etl.services.match_calendar import build_calendar
+    from etl.services.match_calendar import MAX_DAYS as MAX_CALENDAR_DAYS, build_calendar
 
     try:
         start = date.fromisoformat(request.GET["start"]) if request.GET.get("start") else timezone.localdate() - timedelta(days=7)
-        days = int(request.GET.get("days", "35"))
     except ValueError:
-        return JsonResponse({"error": "start must be YYYY-MM-DD and days a number"}, status=400)
-    return JsonResponse(build_calendar(start, days))
+        return JsonResponse({"error": "start must be a date, YYYY-MM-DD"}, status=400)
+    # Each start date is its own cache entry, so only dates near the data we hold.
+    if not 2015 <= start.year <= timezone.localdate().year + 2:
+        return JsonResponse({"error": "start is outside the seasons we hold"}, status=400)
+    return JsonResponse(build_calendar(start, int_param(request, "days", 35, 1, MAX_CALENDAR_DAYS)))
 
 
 @require_GET
@@ -3608,8 +3627,10 @@ def team_page(request, team_id):
     """One club's season for the Team page: every match with team stats, table, squad."""
     from etl.services.team_page import build_payload as build_team_payload
 
-    season = request.GET.get("season")
-    payload = build_team_payload(team_id, int(season) if season and season.isdigit() else None)
+    season, error = strict_int_param(request, "season", 2000, 2100, message="season must be a year, e.g. 2025")
+    if error:
+        return error
+    payload = build_team_payload(team_id, season)
     if payload is None:
         return JsonResponse({"error": "team not found"}, status=404)
     return JsonResponse(payload)
@@ -3639,32 +3660,43 @@ def player_page(request, player_id):
     return JsonResponse(payload)
 
 
+def _fpl_busy():
+    """FPL itself is slow or down: not the visitor's fault, and worth a retry."""
+    response = JsonResponse({"error": "FPL is busy right now, try again shortly."}, status=503)
+    response["Retry-After"] = "30"
+    return response
+
+
 @require_GET
 def planner(request, manager_id):
     """Transfer planner: the manager's squad, bank, free transfers, chips, fixtures and players."""
-    from etl.services.planner import ManagerNotFound, build_payload as build_planner_payload
+    from etl.services.planner import FPLUnavailable, ManagerNotFound, build_payload as build_planner_payload
 
     try:
         return JsonResponse(build_planner_payload(manager_id))
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find that FPL manager ID."}, status=404)
+    except FPLUnavailable:
+        return _fpl_busy()
 
 
 @require_GET
 def planner_leagues(request, manager_id):
     """The manager's invitational mini-leagues."""
-    from etl.services.planner import ManagerNotFound, manager_leagues
+    from etl.services.planner import FPLUnavailable, ManagerNotFound, manager_leagues
 
     try:
         return JsonResponse({"leagues": manager_leagues(manager_id)})
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find that FPL manager ID."}, status=404)
+    except FPLUnavailable:
+        return _fpl_busy()
 
 
 @require_GET
 def planner_league(request, league_id):
     """A mini-league: the top managers' squads and captains against yours."""
-    from etl.services.planner import ManagerNotFound, league_view
+    from etl.services.planner import FPLUnavailable, ManagerNotFound, league_view
 
     manager = request.GET.get("manager", "")
     if not manager.isdigit():
@@ -3673,6 +3705,8 @@ def planner_league(request, league_id):
         return JsonResponse(league_view(league_id, int(manager)))
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find that FPL manager ID."}, status=404)
+    except FPLUnavailable:
+        return _fpl_busy()
     except Exception:  # FPL down or the league is private to us
         return JsonResponse({"error": "That league couldn't be loaded from FPL. Try again in a minute."}, status=502)
 
@@ -3736,13 +3770,15 @@ def defcon(request):
 @require_GET
 def rate_my_team(request, manager_id):
     """A squad's projected points over the next gameweeks against the top 100 managers'."""
-    from etl.services.planner import ManagerNotFound
+    from etl.services.planner import FPLUnavailable, ManagerNotFound
     from etl.services.rate_team import build_payload as build_rating
 
     try:
         return JsonResponse(build_rating(manager_id))
     except ManagerNotFound:
         return JsonResponse({"error": "We couldn't find that FPL manager ID."}, status=404)
+    except FPLUnavailable:
+        return _fpl_busy()
 
 
 @require_GET
@@ -3771,8 +3807,5 @@ def match_for_fixture(request, fixture_id):
 @require_GET
 def stats_explorer(request):
     """Raw season counts per competition plus FPL context for the Stats Explorer."""
-    try:
-        season = int(request.GET.get("season", "2026"))
-    except ValueError:
-        return JsonResponse({"error": "season must be a year, e.g. 2026"}, status=400)
-    return JsonResponse(build_stats_explorer_payload(season))
+    season, error = _season_param(request, 2026)
+    return error or JsonResponse(build_stats_explorer_payload(season))
