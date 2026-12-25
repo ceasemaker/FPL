@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { errorMessage, fetchJson, isAbort } from "../lib/fetchJson";
 import "./PlayerGameweekModal.css";
 
 interface PlayerGameweekModalProps {
@@ -52,6 +53,8 @@ const PlayerGameweekModal: React.FC<PlayerGameweekModalProps> = ({
   const [stats, setStats] = useState<PlayerStats | null>(null);
   const [explain, setExplain] = useState<PlayerExplain[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const TEAM_BADGE_BASE = "https://resources.premierleague.com/premierleague25/badges-alt/";
 
@@ -71,8 +74,10 @@ const PlayerGameweekModal: React.FC<PlayerGameweekModalProps> = ({
   };
 
   useEffect(() => {
-    fetch(`/api/fpl/event/${gameweek}/live/`)
-      .then((res) => res.json())
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    fetchJson<any>(`/api/fpl/event/${gameweek}/live/`, { signal: controller.signal }, { what: "This player's gameweek" })
       .then((data) => {
         const playerData = data.elements.find((el: any) => el.id === playerId);
         if (playerData) {
@@ -82,10 +87,12 @@ const PlayerGameweekModal: React.FC<PlayerGameweekModalProps> = ({
         setLoading(false);
       })
       .catch((err) => {
-        console.error("Failed to load player gameweek stats:", err);
+        if (isAbort(err)) return;
+        setError(errorMessage(err, "This player's gameweek"));
         setLoading(false);
       });
-  }, [playerId, gameweek]);
+    return () => controller.abort();
+  }, [playerId, gameweek, attempt]);
 
   const formatStat = (value: number | string): string => {
     if (typeof value === "string") {
@@ -130,7 +137,10 @@ const PlayerGameweekModal: React.FC<PlayerGameweekModalProps> = ({
           <button type="button" className="modal-close-x" onClick={onClose} aria-label="Close">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
           </button>
-          <p>No data available for this gameweek.</p>
+          {/* A failed load says so; "no data" is only for a feed that loaded without this player. */}
+          {error
+            ? <p role="alert">{error} <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p>
+            : <p>No data available for this gameweek.</p>}
         </div>
       </div>
     );

@@ -319,6 +319,7 @@ export function DecisionDashboardPage() {
     const nextManagerId = managerDraft.trim();
     if (!/^\d+$/.test(nextManagerId)) {
       setError("Enter the numeric manager ID shown in your FPL team URL.");
+      setRetryable(false);
       return;
     }
     safeSet("fpl_manager_id", nextManagerId);
