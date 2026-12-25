@@ -47,7 +47,7 @@ class FPLUnavailable(Exception):
     """FPL timed out, refused the call or answered with something unreadable."""
 
 
-def _fpl(call, *args, missing: type[Exception] = ManagerNotFound):
+def _fpl(call, *args, missing: type[Exception] = ManagerNotFound, missing_statuses: tuple[int, ...] = (404,)):
     """One call to FPL. Only FPL's own 404 means the thing asked for doesn't
     exist (a manager, unless ``missing`` says otherwise); a timeout, a 5xx or
     the "game is updating" 503 means FPL is unavailable, which the page must
@@ -55,7 +55,7 @@ def _fpl(call, *args, missing: type[Exception] = ManagerNotFound):
     try:
         return call(*args)
     except requests.HTTPError as exc:
-        if exc.response is not None and exc.response.status_code == 404:
+        if exc.response is not None and exc.response.status_code in missing_statuses:
             raise missing(str(exc)) from exc
         raise FPLUnavailable(str(exc)) from exc
     except (requests.RequestException, ValueError) as exc:  # ValueError: a body that isn't JSON
@@ -318,7 +318,7 @@ def league_view(league_id: int, manager_id: int, client: FPLClient | None = None
     if not cached:
         next_gw, _ = _gameweeks()
         current = max(1, next_gw - 1)
-        standings = _fpl(client.get_league_standings, str(league_id), missing=LookupError)  # no such league: the view's 502
+        standings = _fpl(client.get_league_standings, str(league_id), missing=LookupError, missing_statuses=(403, 404))  # no such league, or private: the view's 502
         entries = standings.get("standings", {}).get("results", [])[:MAX_RIVALS]
         rows = []
         for e in entries:

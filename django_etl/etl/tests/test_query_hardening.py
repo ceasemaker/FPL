@@ -227,9 +227,10 @@ class FPLErrorMappingTests(TestCase):
             cache.clear()
             response = self.get(url, FlakyFPL("standings", error))
             self.assertEqual((response.status_code, response.json()["error"], response["Retry-After"]), (503, self.BUSY, "30"))
-        cache.clear()
-        missing = self.get(url, FlakyFPL("standings", http_error(404)))
-        self.assertEqual((missing.status_code, missing.json()["error"]), (502, "That league couldn't be loaded from FPL. Try again in a minute."))
+        for status in (404, 403):  # no such league, or one FPL won't show us: retrying will not help
+            cache.clear()
+            missing = self.get(url, FlakyFPL("standings", http_error(status)))
+            self.assertEqual((missing.status_code, missing.json()["error"]), (502, "That league couldn't be loaded from FPL. Try again in a minute."))
 
     def test_only_managers_fpl_knows_get_a_short_lived_chart_entry(self):
         Top100Summary.objects.create(game_week=1, template_team=[])
