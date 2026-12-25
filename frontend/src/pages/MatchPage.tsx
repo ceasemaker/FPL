@@ -4,6 +4,7 @@ import { Crest, EventIcon } from "../components/match/icons";
 import { buildTimeline, findPlayer, liveLabel, slots, stateAt, summary, type MatchData } from "../components/match/matchModel";
 import { MomentumScrubber } from "../components/match/MomentumScrubber";
 import { MatchPitch, NowPanel } from "../components/match/MatchPitch";
+import { MatchPreview } from "../components/match/MatchPreview";
 import { MatchContext, MatchPlayers, ShotZones, TeamCompare, UpcomingTimelineNote } from "../components/match/MatchSections";
 import "./MatchPage.css";
 
@@ -160,7 +161,7 @@ export function MatchPage() {
           )}
         </>
       ) : (
-        <UpcomingTimelineNote data={data} timeline={timeline} />
+        <><UpcomingTimelineNote data={data} timeline={timeline} /><MatchPreview data={data} /></>
       )}
 
       <div className="mp-sec-title"><div><h2>{played ? "Going into the match" : "Before kick-off"}</h2><p>{live ? (data.odds?.chances ? "Form in every competition, the last meetings, and what the bookmakers expected." : "Form in every competition and the last meetings.") : finished ? (data.competitionId === 8 ? "Form in every competition, the last meetings, and who scored FPL points here." : "Form in every competition and the last meetings.") : "Form in every competition, the last meetings, and what the bookmakers expect."}</p></div></div>

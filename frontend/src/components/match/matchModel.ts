@@ -36,7 +36,15 @@ export interface MatchData {
   form: { home: FormRow[] | null; away: FormRow[] | null };  // null: a club outside the Premier League
   h2h: { matchId: string; date: string | null; home: string; away: string; hs: number; as: number; competition: string }[];
   odds: { fixtureId: number; home?: number; draw?: number | null; away?: number | null; chances?: number[] | null; updated?: string | null } | null;
+  // Before kick-off only. A side is null when the club is not in FPL (team news)
+  // or there is too little to estimate from (Likely XI).
+  teamNews?: { home: TeamNewsSide | null; away: TeamNewsSide | null } | null;
+  likelyXI?: { home: LikelySide | null; away: LikelySide | null } | null;
 }
+export interface FlaggedPlayer { fplId: number; name: string; position: string; status: string; chance: number | null; news: string; newsAdded: string | null }
+export interface TeamNewsSide { players: FlaggedPlayer[]; updated: string | null }
+export interface LikelyPlayer { fplId: number; name: string; position: string; starts: number; status: string | null; chance: number | null }
+export interface LikelySide { games: number; players: LikelyPlayer[] }
 
 export type Kind = "goal" | "yellow" | "second_yellow" | "red" | "sub" | "var";
 export interface TimelineEvent { kind: Kind; minute: number; period: number; team: string; player: string; other: string | null; detail: string; home?: number; away?: number; idx: number }
