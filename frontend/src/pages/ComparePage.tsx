@@ -2,24 +2,13 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RadarChart } from "../components/RadarChart";
 import { PlayerGameLog } from "../components/PlayerGameLog";
+import { ComparePicker } from "../components/compare/ComparePicker";
+import { compareErrorMessage, type FormRow, type GameweekRow, hasRadarData, HttpError, parseCompareIds, recentForm } from "../components/compare/compareModel";
 import "./ComparePage.css";
 
 // Use empty string for API base URL to use relative paths (proxied through Vite)
 const API_BASE_URL = "";
 const TEAM_BADGE_BASE = "https://resources.premierleague.com/premierleague25/badges-alt/";
-
-interface FixtureHistory {
-  event: number;
-  opponent_team: string;
-  opponent_team_short: string;
-  was_home: boolean;
-  total_points: number;
-  minutes: number;
-  goals_scored: number;
-  assists: number;
-  clean_sheets: number;
-  bonus: number;
-}
 
 interface EuropeanMatch {
   event_id: string;
@@ -157,11 +146,23 @@ interface DetailedPlayer {
   chance_of_playing_this_round: number | null;
   chance_of_playing_next_round: number | null;
   
-  // Recent fixture history (populated separately)
-  fixtureHistory?: FixtureHistory[];
+  // Recent gameweeks (loaded separately); null when that load failed
+  fixtureHistory?: FormRow[] | null;
   
   // European/Other competition matches (populated separately)
   europeanMatches?: EuropeanMatch[];
+}
+
+/** GET JSON, and treat an error status as an error rather than as data. */
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new HttpError(response.status);
+  return response.json() as Promise<T>;
+}
+
+/** For the extras a comparison can live without: null when the call fails. */
+function optionalJson<T>(url: string): Promise<T | null> {
+  return getJson<T>(url).catch(() => null);
 }
 
 function getTeamBadgeUrl(teamCode: number | null): string | null {
@@ -231,94 +232,80 @@ function bestIndexes(
 }
 
 export function ComparePage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [players, setPlayers] = useState<DetailedPlayer[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // Which `?ids=` the players on screen (or the error) belong to. Anything
+  // else in the address is still loading, so a new selection never flashes
+  // the previous result or an error.
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [profilePlayerId, setProfilePlayerId] = useState<number | null>(null);
+  const [showRadar, setShowRadar] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const idsKey = parseCompareIds(searchParams.get("ids")).join(",");
+  const playerIds = useMemo(() => (idsKey ? idsKey.split(",").map(Number) : []), [idsKey]);
+  const isLoading = settledKey !== idsKey;
 
   useEffect(() => {
-    const playerIds = searchParams.get("ids")?.split(",").map(Number) || [];
-
+    setShowRadar(false);
     if (playerIds.length < 2) {
-      setError("Please select at least 2 players to compare");
-      setIsLoading(false);
+      // Nothing to load yet: the page shows the player picker instead.
+      setPlayers([]);
+      setError(null);
+      setSettledKey(null);
       return;
     }
 
-    // Fetch bootstrap-static for team names, then player data + summaries
-    fetch(`${API_BASE_URL}/api/fpl/bootstrap-static/`)
-      .then((res) => res.json())
-      .then((bootstrapData) => {
-        // Create team lookup map
-        const teamsMap = new Map<number, { name: string; short_name: string }>();
-        (bootstrapData.teams || []).forEach((team: any) => {
-          teamsMap.set(team.id, {
-            name: team.name,
-            short_name: team.short_name,
-          });
-        });
+    let alive = true;
+    setError(null);
 
-        // Fetch player details, FPL summaries, and European matches in parallel
-        return Promise.all(
-          playerIds.map((id) =>
-            Promise.all([
-              fetch(`${API_BASE_URL}/api/players/${id}/`, {
-                headers: { Accept: "application/json" },
-              }).then((res) => res.json()),
-              fetch(`${API_BASE_URL}/api/fpl/element-summary/${id}/`)
-                .then((res) => res.json())
-                .catch(() => ({ history: [] })), // Handle missing summaries gracefully
-              fetch(`${API_BASE_URL}/api/sofasport/player/${id}/recent-matches/?limit=10`)
-                .then((res) => res.json())
-                .catch(() => ({ matches: [] })), // Handle missing European data gracefully
-            ]).then(([playerData, summaryData, europeanData]) => {
-              const history = (summaryData.history || [])
-                .slice(-5)
-                .reverse()
-                .map((h: any) => {
-                  const opponentTeam = teamsMap.get(h.opponent_team);
-                  return {
-                    event: h.round,
-                    opponent_team: opponentTeam?.name || "Unknown",
-                    opponent_team_short: opponentTeam?.short_name || "UNK",
-                    was_home: h.was_home,
-                    total_points: h.total_points || 0,
-                    minutes: h.minutes || 0,
-                    goals_scored: h.goals_scored || 0,
-                    assists: h.assists || 0,
-                    clean_sheets: h.clean_sheets || 0,
-                    bonus: h.bonus || 0,
-                  };
-                });
-
-              const europeanMatches = (europeanData.matches || [])
-                .filter((m: any) => m.competition_short !== "PL")
-                .slice(0, 5);
-
-              return {
-                ...playerData,
-                fixtureHistory: history,
-                europeanMatches: europeanMatches,
-              };
-            })
-          )
-        );
-      })
+    // The player record is required. Recent gameweeks (which already name the
+    // opponents) and European games are extras: without them the comparison
+    // still loads and says what is missing.
+    Promise.all(
+      playerIds.map((id) =>
+        Promise.all([
+          getJson<DetailedPlayer>(`${API_BASE_URL}/api/players/${id}/`),
+          optionalJson<{ gameweeks?: GameweekRow[] }>(`${API_BASE_URL}/api/players/${id}/gameweeks/`),
+          optionalJson<{ matches?: EuropeanMatch[] }>(`${API_BASE_URL}/api/sofasport/player/${id}/recent-matches/?limit=10`),
+        ]).then(([playerData, gameweekData, europeanData]) => {
+          if (typeof playerData?.id !== "number") throw new HttpError(502);
+          const matches = Array.isArray(europeanData?.matches) ? europeanData.matches : [];
+          return {
+            ...playerData,
+            fixtureHistory: Array.isArray(gameweekData?.gameweeks) ? recentForm(gameweekData.gameweeks) : null,
+            europeanMatches: matches.filter((m) => m.competition_short !== "PL").slice(0, 5),
+          };
+        })
+      )
+    )
       .then((playersData) => {
+        if (!alive) return;
         setPlayers(playersData);
-        setProfilePlayerId((current) => current ?? playersData[0]?.id ?? null);
-        setError(null);
+        setProfilePlayerId((current) => (playersData.some((p) => p.id === current) ? current : playersData[0]?.id ?? null));
       })
       .catch((err) => {
+        if (!alive) return;
         console.error("Failed to load players", err);
-        setError(err.message ?? "Unexpected error");
+        setPlayers([]);
+        setError(compareErrorMessage(err));
       })
       .finally(() => {
-        setIsLoading(false);
+        if (alive) setSettledKey(idsKey);
       });
-  }, [searchParams]);
+
+    // The attributes feed is often empty. Ask first, and only draw the panel
+    // when there is something to show; it comes back by itself when data does.
+    optionalJson(`${API_BASE_URL}/api/sofasport/compare/radar/?player_ids=${playerIds.join(",")}`).then((payload) => {
+      if (alive) setShowRadar(hasRadarData(payload));
+    });
+
+    return () => {
+      alive = false;
+    };
+  }, [playerIds, idsKey, attempt]);
 
   const columns = useMemo(
     () => ({ "--compare-players": players.length }) as CSSProperties,
@@ -329,10 +316,33 @@ export function ComparePage() {
   const hasOfficialExpected = players.some((p) => p.ep_next !== null && p.ep_next !== undefined);
   const horizon = Math.max(0, ...players.map((p) => (p.upcoming_predictions ?? []).length));
 
+  // Fewer than two players named in the address (the menu link, a cleared
+  // selection): start here instead of failing.
+  if (playerIds.length < 2) {
+    return (
+      <main className="aero-page compare-page">
+        <div className="aero-header">
+          <div>
+            <h1>Compare players</h1>
+            <p>
+              Pick two to four players to see them side by side: expected points, form, price,
+              upcoming fixtures and minutes. The link to a comparison can be shared.
+            </p>
+          </div>
+        </div>
+        <ComparePicker
+          key={idsKey}
+          initialIds={playerIds}
+          onCompare={(ids) => setSearchParams({ ids: ids.join(",") })}
+        />
+      </main>
+    );
+  }
+
   if (isLoading) {
     return (
       <main className="aero-page compare-page">
-        <p className="aero-loading">Loading players…</p>
+        <p className="aero-loading" role="status">Loading players…</p>
       </main>
     );
   }
@@ -343,13 +353,17 @@ export function ComparePage() {
         <div className="aero-header">
           <div>
             <h1>Compare players</h1>
-            <p>Pick at least two players from the Players page to see them side by side.</p>
           </div>
         </div>
-        <p className="aero-error">{error || "Not enough players selected"}</p>
-        <button className="aero-button primary" onClick={() => navigate("/players")}>
-          Back to players
-        </button>
+        <p className="aero-error" role="alert">{error ?? "We couldn't load these players. Try again in a minute."}</p>
+        <div className="compare-actions">
+          <button className="aero-button primary" onClick={() => { setSettledKey(null); setAttempt((n) => n + 1); }}>
+            Try again
+          </button>
+          <button className="aero-button" onClick={() => navigate("/compare")}>
+            Pick different players
+          </button>
+        </div>
       </main>
     );
   }
@@ -625,20 +639,20 @@ export function ComparePage() {
         <header className="aero-card-title">
           <div>
             <h3>Recent form</h3>
-            <p>Last five gameweeks.</p>
+            <p>Each player's last five gameweeks with a game.</p>
           </div>
         </header>
         <div className="compare-columns" style={columns}>
           {players.map((player) => (
             <div key={player.id} className="compare-form-column">
               <h4>{player.web_name}</h4>
-              {(player.fixtureHistory ?? []).length > 0 ? (
-                player.fixtureHistory!.map((fixture, index) => (
-                  <div key={index} className="compare-form-row">
+              {!player.fixtureHistory ? (
+                <p className="aero-empty">Recent games couldn't be loaded.</p>
+              ) : player.fixtureHistory.length > 0 ? (
+                player.fixtureHistory.map((fixture) => (
+                  <div key={fixture.event} className="compare-form-row">
                     <span className="compare-form-gw">GW{fixture.event}</span>
-                    <span className="compare-form-opponent">
-                      {fixture.opponent_team_short} ({fixture.was_home ? "H" : "A"})
-                    </span>
+                    <span className="compare-form-opponent">{fixture.opponents}</span>
                     <span className="compare-form-detail">
                       {fixture.minutes}&apos;
                       {fixture.goals_scored > 0 && ` · ${fixture.goals_scored}G`}
@@ -692,24 +706,26 @@ export function ComparePage() {
         {profilePlayerId !== null && <PlayerGameLog playerId={profilePlayerId} />}
       </section>
 
-      {/* Attribute radar */}
-      <section className="aero-card compare-block">
-        <header className="aero-card-title">
-          <div>
-            <h3>Player attributes</h3>
-            <p>Relative strengths across the profile.</p>
+      {/* Attribute radar: only when the feed has data for these players. */}
+      {showRadar && (
+        <section className="aero-card compare-block">
+          <header className="aero-card-title">
+            <div>
+              <h3>Player attributes</h3>
+              <p>Relative strengths across the profile.</p>
+            </div>
+          </header>
+          <div className="compare-radar">
+            <RadarChart
+              playerIds={playerIds}
+              height={460}
+              width={460}
+              showBreakdown
+              hideOnError
+            />
           </div>
-        </header>
-        <div className="compare-radar">
-          <RadarChart
-            playerIds={players.map((p) => p.id)}
-            height={460}
-            width={460}
-            showBreakdown
-            hideOnError={false}
-          />
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Everything else stays available, just out of the decision path. */}
       <details className="aero-card compare-block compare-details">
