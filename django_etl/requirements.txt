@@ -16,6 +16,9 @@ django-redis>=5.4
 # API & CORS
 django-cors-headers>=4.3
 
+# Error monitoring (only starts when SENTRY_DSN is set)
+sentry-sdk>=2.0,<3
+
 # Production server
 gunicorn>=21.2
 whitenoise>=6.6

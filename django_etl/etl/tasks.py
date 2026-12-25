@@ -149,7 +149,13 @@ NO_JOBS = {"status": "skipped", "reason": "set RENDER_API_KEY on the service so 
 # Forecast training peaks at ~450 MB on Render (Oct 2026), so it always gets a
 # job of its own rather than running as a child of another job.
 # The seven-day price forecast backtests and publishes in the same job, as its own process.
-FORECAST_COMMAND = "python manage.py run_forecast; python manage.py backtest_price_forecast; python manage.py backtest_fixture_model"
+# Chained with "&&": the job stops at the first step that fails and exits with its
+# code (with ";" only the last step's exit code counted). Each step that succeeds
+# is stamped for /api/health/data/.
+FORECAST_COMMAND = " && ".join(
+    f"python manage.py {step} && python manage.py record_step {step}"
+    for step in ("run_forecast", "backtest_price_forecast", "backtest_fixture_model")
+)
 # Before a deadline the forecast first refreshes team news (--sync belongs to run_forecast,
 # not to the end of the chain, where backtest_fixture_model rejected it).
 DEADLINE_COMMAND = FORECAST_COMMAND.replace("run_forecast", "run_forecast --sync", 1)
@@ -198,6 +204,14 @@ def odds_enabled():
 ODDS_OFF = {"status": "skipped", "reason": "Odds are switched off (SOFASCORE_ODDS_ENABLED)"}
 
 
+class JobFailed(RuntimeError):
+    """A scheduled task could not start its job, or ran here and a step failed.
+
+    Raised so Celery records the task as failed (and error monitoring sees it)
+    instead of a successful task that merely returned {"status": "error"}.
+    """
+
+
 def offloaded(name, limit=2, sofasport=False, odds=False):
     """Run the task as a Render job, at most ``limit`` times a day.
 
@@ -230,11 +244,20 @@ def offloaded(name, limit=2, sofasport=False, odds=False):
             if not claim_attempt(f"{name}:{timezone.now():%Y-%m-%d}", limit=limit):
                 return {"status": "skipped", "reason": f"already attempted {limit} times today"}
             if offload_enabled():
-                return start_render_job(name)
+                result = start_render_job(name)
+                if result["status"] == "error":
+                    raise JobFailed(f"{name}: {result['output']}")
+                return result
             if on_render_without_jobs():
                 logger.error("❌ %s skipped: %s", name, NO_JOBS["reason"])
                 return NO_JOBS
-            return work(*args, **kwargs)
+            from etl.services.pipeline_health import report
+
+            result = work(*args, **kwargs)
+            failed = report(name, result)
+            if failed:
+                raise JobFailed(f"{name} failed: {', '.join(failed)}")
+            return result
 
         task.__name__, task.__doc__ = body.__name__, body.__doc__
         return task

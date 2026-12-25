@@ -219,6 +219,11 @@ LOGGING = {
     },
 }
 
+# Error monitoring: off unless SENTRY_DSN is set (see ENV_VARIABLES.md).
+from fpl_platform.monitoring import init_sentry  # noqa: E402
+
+init_sentry(os.getenv("SENTRY_DSN"))
+
 # Celery Configuration
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = REDIS_URL

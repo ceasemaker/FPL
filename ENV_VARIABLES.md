@@ -106,6 +106,15 @@ Multiple origins separated by commas.
 | `RENDER_API_KEY` | (none) | Lets the Celery worker start heavy scheduled tasks as Render one-off jobs. On Render without it, those tasks skip. |
 | `FORECAST_IN_WORKER` | `false` | Local only: train the forecast inside the worker instead of in a job. |
 
+### Error monitoring (Sentry)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `SENTRY_DSN` | (none) | Turns on Sentry error reporting for the website, the Celery worker and Render jobs. Without it nothing is sent and the SDK is never loaded. Errors only (no performance tracing), and no IP addresses, cookies or request bodies (`send_default_pii` is off). Copy the DSN from the Sentry project's settings and set it in Render; never commit it. |
+| `SENTRY_ENVIRONMENT` | `production` | Optional label for the environment shown in Sentry. |
+
+`/api/health/data/` is a read-only check for an uptime monitor: it lists each scheduled step with the time it last succeeded, and answers 503 when a step that should be running has not succeeded within its allowance (36 hours for daily steps). `/api/landing/` stays the Render health check.
+
 ### Fixture Odds (key-free by default)
 
 The fixture-odds job uses Sofascore's public website API by default, so no API
