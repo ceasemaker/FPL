@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { track, trackDebounced } from "../lib/analytics";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePlayers, type Player } from "../hooks/usePlayers";
 import { PlayerModal } from "../components/PlayerModal";
@@ -82,6 +83,7 @@ export function PlayersPage() {
   const handleCompare = () => {
     if (selectedPlayers.size < 2) return;
     const playerIds = Array.from(selectedPlayers).join(",");
+    track("Compare Selection Made", { player_count: selectedPlayers.size });
     navigate(`/compare?ids=${playerIds}`);
   };
 
@@ -170,7 +172,7 @@ export function PlayersPage() {
               placeholder="Search players"
               aria-label="Search players"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); if (e.target.value.trim()) trackDebounced("Player Search Used", { query_length: e.target.value.trim().length, page: "players" }); }}
             />
           </label>
 

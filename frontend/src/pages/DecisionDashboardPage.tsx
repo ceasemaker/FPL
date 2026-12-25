@@ -1,4 +1,4 @@
-import { track } from "@amplitude/unified";
+import { track } from "../lib/analytics";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SquadOptimizer } from "./OptimizeTeamPage";
@@ -318,7 +318,6 @@ export function DecisionDashboardPage() {
     localStorage.setItem("fpl_manager_id", nextManagerId);
     localStorage.setItem("optimizer_manager_id", nextManagerId);
     setManagerId(nextManagerId);
-    track("Manager Team Loaded");
     const params = new URLSearchParams(searchParams);
     params.set("manager_id", nextManagerId);
     setSearchParams(params, { replace: true });
@@ -337,9 +336,9 @@ export function DecisionDashboardPage() {
         if (!response.ok) throw new Error(body.error || "Could not load the decision dashboard.");
         return body as DashboardPayload;
       })
-      .then(setData)
+      .then((payload) => { setData(payload); track("Manager Team Loaded", { risk_profile: profile }); })
       .catch((requestError) => {
-        if (requestError.name !== "AbortError") setError(requestError.message);
+        if (requestError.name !== "AbortError") { setError(requestError.message); track("Manager Team Load Failed", { risk_profile: profile }); }
       });
     return () => controller.abort();
   }, [managerId, profile, mode]);

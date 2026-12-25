@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { track } from "../lib/analytics";
 import {
   BarChart,
   formatValue,
@@ -339,6 +340,7 @@ export function ChartLabPage() {
   const applyPreset = (formula: string) => {
     if (config.mode === "scatter") update({ [activeField === "formula" ? "y" : activeField]: formula } as Partial<LabConfig>);
     else update({ formula });
+    track("Chart Lab Chart Built", { mode: config.mode, source: "preset" });
   };
 
   // Titles and subtitles are plain words; the formulas only show in the editor.
@@ -388,6 +390,7 @@ export function ChartLabPage() {
     const next = [{ name, config }, ...saved.filter((s) => s.name !== name)].slice(0, 12);
     setSaved(next);
     writeStorage(SAVED_KEY, next);
+    track("Chart Lab Chart Saved", { mode: config.mode });
   };
 
   const deleteSaved = (index: number) => {
@@ -492,6 +495,7 @@ export function ChartLabPage() {
               const q = QUESTIONS.flatMap((g) => g.items).find((item) => item.id === e.target.value);
               if (q?.view) update({ mode: q.view });
               else if (q?.config) update(q.config);
+              if (q) track("Chart Lab Chart Built", { mode: q.view ?? q.config?.mode ?? config.mode, source: "question", question: q.id });
               if (q && narrow) setControlsOpen(false);
             }}>
               <option value="">{custom ? `Showing: ${MODE_LABELS[config.mode]}` : "Pick a question"}</option>
@@ -506,7 +510,7 @@ export function ChartLabPage() {
             {FORMS.map(([mode, label]) => (
               <button key={mode} type="button" aria-pressed={config.mode === mode}
                 className={`lab-pill ${config.mode === mode ? "active" : ""}`}
-                onClick={() => update({ mode })}>
+                onClick={() => { update({ mode }); track("Chart Lab Chart Built", { mode, source: "form" }); }}>
                 {label}
               </button>
             ))}

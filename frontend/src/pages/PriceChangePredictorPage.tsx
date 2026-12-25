@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { track, trackDebounced } from "../lib/analytics";
 import "./PriceChangePredictorPage.css";
 import { PlayerModal } from "../components/PlayerModal";
 import { PriceTracker } from "../components/priceChange/PriceTracker";
@@ -590,7 +591,7 @@ export function PriceChangePredictorPage() {
             </div>
             <label className="predictor-filter">
               <span>Show</span>
-              <select value={pulseDirection} onChange={(event) => setPulseDirection(event.target.value as "in" | "out")}>
+              <select value={pulseDirection} onChange={(event) => { setPulseDirection(event.target.value as "in" | "out"); track("Price Monitor Direction Changed", { panel: "transfer_pulse", direction: event.target.value }); }}>
                 <option value="in">Most transferred in</option>
                 <option value="out">Most transferred out</option>
               </select>
@@ -602,7 +603,7 @@ export function PriceChangePredictorPage() {
               <input
                 type="text"
                 value={pulseSearchQuery}
-                onChange={(event) => setPulseSearchQuery(event.target.value)}
+                onChange={(event) => { setPulseSearchQuery(event.target.value); if (event.target.value.trim()) trackDebounced("Price Monitor Search Used", { query_length: event.target.value.trim().length, panel: "transfer_pulse" }); }}
                 placeholder="Search a player to overlay their trend..."
               />
               {pulseSearchLoading && <div className="predictor-search-loading">Searching...</div>}
@@ -732,7 +733,7 @@ export function PriceChangePredictorPage() {
             <div className="predictor-search-input">
               <input
                 value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                onChange={(event) => { setSearchQuery(event.target.value); if (event.target.value.trim()) trackDebounced("Price Monitor Search Used", { query_length: event.target.value.trim().length, panel: "track_players" }); }}
                 placeholder="Search player..."
               />
               {searchLoading && <span className="predictor-search-loading">Searching...</span>}
@@ -753,7 +754,7 @@ export function PriceChangePredictorPage() {
             </div>
             <label className="predictor-search-direction">
               Direction
-              <select value={searchDirection} onChange={(event) => setSearchDirection(event.target.value as "in" | "out")}>
+              <select value={searchDirection} onChange={(event) => { setSearchDirection(event.target.value as "in" | "out"); track("Price Monitor Direction Changed", { panel: "track_players", direction: event.target.value }); }}>
                 <option value="in">Transfers in</option>
                 <option value="out">Transfers out</option>
               </select>

@@ -1,4 +1,4 @@
-import { track } from "@amplitude/unified";
+import { track } from "../lib/analytics";
 import { useEffect, useMemo, useState } from "react";
 import { reportTitle } from "../seo";
 import { Link, useParams, useSearchParams } from "react-router-dom";

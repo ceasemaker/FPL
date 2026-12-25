@@ -1,0 +1,104 @@
+// Run with `npm test`.
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+
+import { createDebouncer, createEventQueue, isBlockedKey, isBot, scrubProps, type CleanProps } from "./analyticsCore.ts";
+
+const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+
+test("real browsers are not bots", () => {
+  assert.equal(isBot(CHROME), false);
+  assert.equal(isBot(IPHONE, false), false);
+});
+
+test("crawlers and automated browsers are bots", () => {
+  assert.equal(isBot("Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)"), true);
+  assert.equal(isBot("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"), true);
+  assert.equal(isBot("Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/131.0.0.0 Safari/537.36"), true);
+  assert.equal(isBot("python-requests/2.32"), true);
+  assert.equal(isBot(CHROME, true), true, "navigator.webdriver marks an automated browser");
+  assert.equal(isBot(undefined), false);
+});
+
+test("properties that identify someone or hold typed text are dropped", () => {
+  const clean = scrubProps({
+    manager_id: 123456, managerId: "123456", league_id: 99, id: 5, ids: "1,2",
+    team_name: "Salah Bros", name: "x", email: "a@b.c", query: "salah", search: "haaland", searchText: "saka",
+    sync_code: "ABCD", url: "https://aerofpl.net/x",
+    player_count: 3,
+  });
+  assert.deepEqual(clean, { player_count: 3 });
+});
+
+test("counts, sizes, booleans and short options are kept", () => {
+  const props = { query_length: 5, player_count: 2, id_count: 4, on: true, chip: "wildcard", risk_profile: "balanced", horizon: 3, from: "watchlist" };
+  assert.deepEqual(scrubProps(props), props);
+  assert.equal(isBlockedKey("query_length"), false);
+  assert.equal(isBlockedKey("query"), true);
+  assert.equal(isBlockedKey("valid"), false, "'id' inside another word is not an id");
+});
+
+test("values that are not short plain values are dropped", () => {
+  const clean = scrubProps({
+    reason: "x".repeat(41), contact: "me@example.com", list: [1, 2], nested: { a: 1 }, nothing: null, missing: undefined, bad: Number.NaN, ok: "scatter",
+  });
+  assert.deepEqual(clean, { ok: "scatter" });
+  assert.equal(scrubProps({ manager_id: 1 }), undefined, "nothing left means no properties at all");
+  assert.equal(scrubProps(undefined), undefined);
+});
+
+test("events fired before the SDK loads are held, then sent in order with their own time", () => {
+  let clock = 1000;
+  const queue = createEventQueue(100, () => clock);
+  const sent: Array<[string, CleanProps | undefined, number]> = [];
+  queue.track("First", { manager_id: 7, player_count: 2 });
+  clock = 2000;
+  queue.track("Second");
+  assert.equal(sent.length, 0);
+  assert.equal(queue.pending(), 2);
+  clock = 5000;
+  queue.attach((name, props, time) => sent.push([name, props, time]));
+  assert.deepEqual(sent, [["First", { player_count: 2 }, 1000], ["Second", undefined, 2000]]);
+  assert.equal(queue.pending(), 0);
+  queue.track("Third", { on: true });
+  assert.deepEqual(sent[2], ["Third", { on: true }, 5000]);
+});
+
+test("a switched-off queue sends nothing, even if a sender turns up later", () => {
+  const queue = createEventQueue();
+  const sent: string[] = [];
+  queue.track("Before");
+  queue.disable();
+  queue.track("After");
+  queue.attach((name) => sent.push(name));
+  queue.track("Later");
+  assert.deepEqual(sent, []);
+  assert.equal(queue.pending(), 0);
+});
+
+test("the waiting list is capped so it cannot grow without limit", () => {
+  const queue = createEventQueue(3);
+  for (let i = 0; i < 10; i += 1) queue.track(`Event ${i}`);
+  assert.equal(queue.pending(), 3);
+});
+
+test("a burst of calls sends one event with the last properties", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const fired: Array<[string, unknown]> = [];
+    const debounced = createDebouncer((name, props) => fired.push([name, props]));
+    debounced("Player Search Used", { query_length: 1 });
+    mock.timers.tick(300);
+    debounced("Player Search Used", { query_length: 3 });
+    debounced("Fixtures Filter Changed", { filter: "view" });
+    mock.timers.tick(799);
+    assert.deepEqual(fired, []);
+    mock.timers.tick(1);
+    assert.deepEqual(fired, [["Player Search Used", { query_length: 3 }], ["Fixtures Filter Changed", { filter: "view" }]]);
+    mock.timers.tick(5000);
+    assert.equal(fired.length, 2);
+  } finally {
+    mock.timers.reset();
+  }
+});

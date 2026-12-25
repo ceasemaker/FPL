@@ -15,7 +15,9 @@
     "isolatedModules": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    // Same alias as vite.config.ts: the old Amplitude import maps to our wrapper.
+    "paths": { "@amplitude/unified": ["./src/lib/analytics.ts"] }
   },
   "include": ["src"],
   // Unit tests run under Node (`npm test`), not in the browser bundle.

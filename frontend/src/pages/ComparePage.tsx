@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { track } from "../lib/analytics";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RadarChart } from "../components/RadarChart";
 import { PlayerGameLog } from "../components/PlayerGameLog";
@@ -308,6 +309,7 @@ export function ComparePage() {
       })
       .then((playersData) => {
         setPlayers(playersData);
+        track("Compare Opened", { player_count: playersData.length });
         setProfilePlayerId((current) => current ?? playersData[0]?.id ?? null);
         setError(null);
       })

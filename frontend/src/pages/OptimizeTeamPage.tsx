@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { track } from "../lib/analytics";
 import "./OptimizeTeamPage.css";
 
 interface SolverPlayer {
@@ -153,6 +154,7 @@ export function SquadOptimizer({ defaultManagerId = "" }: { defaultManagerId?: s
 
     setLoading(true);
     setError(null);
+    track("Optimizer Run Started", { horizon: numericHorizon, free_transfers: numericFreeTransfers, risk_profile: riskProfile, own_squad: useManagerSquad && !!managerId.trim(), include_unavailable: includeUnavailable });
 
     try {
       let budgetValue = Math.round(numericBudget * 10);
@@ -201,7 +203,9 @@ export function SquadOptimizer({ defaultManagerId = "" }: { defaultManagerId?: s
       const data = (await response.json()) as MILPResult;
       setResult(data);
       setActiveGWTab(0);
+      track("Optimizer Run Succeeded", { horizon: numericHorizon, risk_profile: riskProfile });
     } catch (err) {
+      track("Optimizer Run Failed", { horizon: numericHorizon, risk_profile: riskProfile });
       setError(err instanceof Error ? err.message : "Failed to optimise team.");
     } finally {
       setLoading(false);

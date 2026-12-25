@@ -1,4 +1,4 @@
-import { track } from "@amplitude/unified";
+import { track } from "../lib/analytics";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Crest } from "../components/match/icons";

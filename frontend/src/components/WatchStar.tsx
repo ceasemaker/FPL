@@ -1,4 +1,4 @@
-import { track } from "@amplitude/unified";
+import { track } from "../lib/analytics";
 import { useWatchlist } from "../hooks/useWatchlist";
 import "./WatchStar.css";
 
