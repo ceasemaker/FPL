@@ -7,10 +7,12 @@ export function useLandingData() {
   const [data, setData] = useState<LandingData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
+    setError(null);
 
     fetch(API_URL, {
       headers: {
@@ -43,11 +45,13 @@ export function useLandingData() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [attempt]);
 
   return {
     data,
     isLoading,
     error,
+    /** Ask again after a failure. */
+    reload: () => setAttempt((n) => n + 1),
   };
 }

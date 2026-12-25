@@ -3,6 +3,7 @@ import { initAll } from "@amplitude/unified";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import "./styles/design-system.css";
 
 // Crawlers that run JavaScript (AhrefsBot, Googlebot, headless browsers) would
@@ -28,7 +29,7 @@ if (isBot) {
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <AppErrorBoundary><App /></AppErrorBoundary>
     </BrowserRouter>
   </React.StrictMode>
 );

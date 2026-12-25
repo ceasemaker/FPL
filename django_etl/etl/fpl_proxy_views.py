@@ -9,6 +9,12 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 from django.core.cache import cache
 
+from .rate_limit import rate_limit
+
+# Each of these calls FPL on the request thread when its short cache is cold.
+# 120 a minute per visitor across all of them: a page here makes a handful.
+fpl_proxy_limit = rate_limit("fpl-proxy", 120, 60)
+
 logger = logging.getLogger(__name__)
 
 
@@ -41,6 +47,7 @@ def _passthrough(url, cache_key, ttl):
 
 
 @require_GET
+@fpl_proxy_limit
 def proxy_manager_summary(request, manager_id):
     """Proxy for FPL manager summary endpoint with Redis caching."""
     cache_key = f"manager_summary_{manager_id}"
@@ -62,6 +69,7 @@ def proxy_manager_summary(request, manager_id):
 
 
 @require_GET
+@fpl_proxy_limit
 def proxy_manager_history(request, manager_id):
     """Proxy for FPL manager history endpoint with Redis caching."""
     cache_key = f"manager_history_{manager_id}"
@@ -83,6 +91,7 @@ def proxy_manager_history(request, manager_id):
 
 
 @require_GET
+@fpl_proxy_limit
 def proxy_manager_picks(request, manager_id, event_id):
     """Proxy for FPL manager picks for a specific gameweek with Redis caching."""
     cache_key = f"manager_picks_{manager_id}_gw{event_id}"
@@ -104,18 +113,21 @@ def proxy_manager_picks(request, manager_id, event_id):
 
 
 @require_GET
+@fpl_proxy_limit
 def proxy_bootstrap_static(request):
     """Proxy for FPL bootstrap-static endpoint (all players and teams data)."""
     return _passthrough("https://fantasy.premierleague.com/api/bootstrap-static/", "fpl-proxy:bootstrap:v1", 60)
 
 
 @require_GET
+@fpl_proxy_limit
 def proxy_event_live(request, event_id):
     """Proxy for FPL live gameweek data endpoint."""
     return _passthrough(f"https://fantasy.premierleague.com/api/event/{event_id}/live/", f"fpl-proxy:live:{event_id}:v1", 30)
 
 
 @require_GET
+@fpl_proxy_limit
 def proxy_fixtures(request):
     """Proxy for FPL fixtures endpoint with Redis caching."""
     cache_key = "fpl_fixtures"
@@ -137,6 +149,7 @@ def proxy_fixtures(request):
 
 
 @require_GET
+@fpl_proxy_limit
 def proxy_player_summary(request, player_id):
     """Proxy for FPL player summary endpoint (includes fixture/history data)."""
     cache_key = f"player_summary_{player_id}"
