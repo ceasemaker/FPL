@@ -109,6 +109,19 @@ class PreMatchLineupTests(TestCase):
         with patch(f"{CLIENT}.get_match_lineups", return_value=changed):
             self.assertEqual(self._get()["lineups"][0]["name"], "First Late Change")
 
+    def test_an_odd_feed_answer_shows_no_line_ups_instead_of_an_error(self):
+        # Shapes the feed has not been seen to send before kick-off: a null side,
+        # a list instead of an object, players that are not objects.
+        self._match(30)
+        odd = ({"home_team": None, "away_team": None}, {"home_team": None, "away_team": squad("2", 100)}, [],
+               {"home_team": {"players": ["x"]}, "away_team": {"players": None}})
+        for answer in odd:
+            cache.clear()
+            with patch(f"{CLIENT}.get_match_lineups", return_value=answer):
+                response = self.client.get("/api/matches/60/")
+            self.assertEqual(response.status_code, 200, answer)
+            self.assertEqual(response.json()["status"], "upcoming", answer)
+
     def test_confirmed_line_ups_replace_the_likely_xi_but_keep_team_news(self):
         from ..models import Athlete, MatchLineupPlayer, Team
 

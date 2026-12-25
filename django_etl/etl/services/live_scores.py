@@ -98,7 +98,10 @@ def _sheets(match_id: str, fresh: dict | None) -> dict:
     showing, so the last good answer (a few kilobytes) is kept for six hours.
     """
     key = f"match-lineups-good:{match_id}"
-    if any((fresh or {}).get(side, {}).get("players") for side in ("home_team", "away_team")):
+    if not isinstance(fresh, dict):
+        fresh = {}
+    # A side can be missing or null in the feed; that is "no players", not an error.
+    if any(isinstance(fresh.get(side), dict) and fresh[side].get("players") for side in ("home_team", "away_team")):
         cache.set(key, fresh, GOOD_TTL)
         return fresh
     return cache.get(key) or fresh or {}
@@ -121,8 +124,12 @@ def prematch_lineups(match_id: str, home_id: str, away_id: str) -> dict:
     except Exception as exc:  # the feed being down must not take the page with it
         logger.warning("Pre-match lineups for match %s unavailable: %s", match_id, exc)
         lineups, ttl = None, LIVE_TTL
-    lineups = _sheets(match_id, lineups)
-    out = {"lineups": _lineup_rows(lineups, None, home_id, away_id), "formations": _formations(lineups, home_id, away_id)}
+    try:
+        lineups = _sheets(match_id, lineups)
+        out = {"lineups": _lineup_rows(lineups, None, home_id, away_id), "formations": _formations(lineups, home_id, away_id)}
+    except Exception:  # a feed shape we have not seen must not take the match page down
+        logger.exception("Pre-match lineups for match %s could not be read", match_id)
+        out, ttl = {"lineups": [], "formations": {}}, LIVE_TTL
     cache.set(key, out, ttl)
     return out
 
@@ -168,13 +175,20 @@ def live_detail(match_id: str, finished: bool = False, home_id: str = "", away_i
         from .match_details import parse_events_feed
 
         ids = SimpleNamespace(home_team_id=home_id, away_team_id=away_id)
-        detail["lineups"] = _lineup_rows(lineups, events, home_id, away_id)
-        detail["formations"] = _formations(lineups, home_id, away_id)
-        # A card or substitution is only shown with a name: without the line-ups there are none to give.
-        detail["events"] = [{k: e.get(k, "") for k in EVENT_KEYS} for e in parse_events_feed(events or {}, ids, names) if e["player_name"]]
+        try:
+            detail["lineups"] = _lineup_rows(lineups, events, home_id, away_id)
+            detail["formations"] = _formations(lineups, home_id, away_id)
+            # A card or substitution is only shown with a name: without the line-ups there are none to give.
+            detail["events"] = [{k: e.get(k, "") for k in EVENT_KEYS} for e in parse_events_feed(events or {}, ids, names) if e["player_name"]]
+        except Exception:  # a feed shape we have not seen must not take the score and goals down with it
+            logger.exception("Live lineups for match %s could not be read", match_id)
+            detail.update(lineups=[], formations={}, events=[])
+            complete_shapes = False
+        else:
+            complete_shapes = True
     # A failed events or line-ups request must not be cached as "nothing happened" for long.
     # (A feed that answers with empty squads has answered: that is kept like any other.)
-    complete = events is not None and sheets is not None
+    complete = events is not None and sheets is not None and (not (home_id and away_id) or complete_shapes)
     cache.set(key, detail, LIVE_TTL * 60 if finished and complete else LIVE_TTL)
     return detail
 
