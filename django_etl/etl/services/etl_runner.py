@@ -379,6 +379,12 @@ def _sync_athletes(athletes_payload: Sequence[dict]) -> None:
 
         Athlete.objects.update_or_create(id=athlete_id, defaults=defaults)
 
+    # The daily run rewrites every flag, so the 15-minute pass that follows finds
+    # nothing changed; cached pages must be told here (after the commit).
+    from .availability import mark_availability_changed
+
+    transaction.on_commit(mark_availability_changed)
+
 
 def _snapshot_prices(athletes_payload: Sequence[dict]) -> None:
     """
