@@ -48,6 +48,7 @@ CACHE_TIMEOUT_30M = 1800
 PLAYERS_CACHED_PAGE_SIZES = frozenset({50, 100, 1000})
 PLAYERS_SEARCH_MAX_LENGTH = 60
 RECENT_MATCHES_MAX = 20
+PRICE_HISTORY_MAX_PLAYERS = 50  # the price page stops adding players at the same number
 MAX_FPL_ENTRY_ID = 2_000_000_000
 
 
@@ -233,8 +234,8 @@ def _build_price_predictor_history_payload(
             player_ids = [int(pid) for pid in player_ids_param.split(",") if pid.strip()]
         except ValueError as exc:
             raise ValueError("Invalid player_ids parameter.") from exc
-        if len(player_ids) > 20:
-            raise ValueError("Select up to 20 players.")
+        if len(player_ids) > PRICE_HISTORY_MAX_PLAYERS:
+            raise ValueError(f"Select up to {PRICE_HISTORY_MAX_PLAYERS} players.")
         directions = [
             direction if direction in ("in", "out") else "in"
             for direction in directions_param.split(",")
@@ -2958,21 +2959,28 @@ def top100_points_chart(request):
     """
     from .services.top100_etl import get_template_team_points_history, get_user_team_points_history
     
-    start_gw = int_param(request, "start_gw", 1, 1, 38)
-    end_gw = int_param(request, "end_gw", None, 1, 38)
+    start_gw, error = strict_int_param(request, "start_gw", 1, 38, default=1)
+    if error:
+        return error
+    end_gw, error = strict_int_param(request, "end_gw", 1, 38)
+    if error:
+        return error
     entry_id, error = strict_int_param(request, "entry_id", 1, MAX_FPL_ENTRY_ID, message="entry_id must be an FPL manager ID.")
     if error:
         return error
 
-    cache_key = f"top100_chart_{start_gw}_{end_gw}_{entry_id or 'none'}"
-    cached = cache.get(cache_key)
-    if cached:
-        return JsonResponse(cached)
-    
+    # Only the top-100 series is cached (at most 38 x 38 windows). A manager's
+    # own line is fetched per request: caching it per entry_id was one cache
+    # entry for every number anyone cared to send.
+    cache_key = f"top100_chart_{start_gw}_{end_gw}:v2"
+
     try:
         # Get template team history
-        chart_data = get_template_team_points_history(start_gw, end_gw)
-        
+        chart_data = cache.get(cache_key)
+        if chart_data is None:
+            chart_data = get_template_team_points_history(start_gw, end_gw)
+            cache.set(cache_key, chart_data, CACHE_TIMEOUT_1H)
+
         user_info = None
         
         # Add user data if entry_id provided
@@ -3006,13 +3014,7 @@ def top100_points_chart(request):
             for item in chart_data:
                 item["user_points"] = None
         
-        response_data = {
-            "chart_data": chart_data,
-            "user_info": user_info,
-        }
-        
-        cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
-        return JsonResponse(response_data)
+        return JsonResponse({"chart_data": chart_data, "user_info": user_info})
         
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
@@ -3140,11 +3142,11 @@ def top100_differentials(request):
             "differentials": picks[:15],  # Top 15 differentials
         })
 
-    cached = cache.get(cache_key)
-    if cached:
-        return respond(cached)
-
     try:
+        cached = cache.get(cache_key)
+        if cached:
+            return respond(cached)
+
         if gameweek:
             summary = Top100Summary.objects.filter(game_week=gameweek).first()
         else:
@@ -3603,7 +3605,7 @@ def match_calendar(request):
     try:
         start = date.fromisoformat(request.GET["start"]) if request.GET.get("start") else timezone.localdate() - timedelta(days=7)
     except ValueError:
-        return JsonResponse({"error": "start must be YYYY-MM-DD and days a number"}, status=400)
+        return JsonResponse({"error": "start must be a date, YYYY-MM-DD"}, status=400)
     # Each start date is its own cache entry, so only dates near the data we hold.
     if not 2015 <= start.year <= timezone.localdate().year + 2:
         return JsonResponse({"error": "start is outside the seasons we hold"}, status=400)
@@ -3615,7 +3617,9 @@ def team_page(request, team_id):
     """One club's season for the Team page: every match with team stats, table, squad."""
     from etl.services.team_page import build_payload as build_team_payload
 
-    season = int_param(request, "season", None, 2000, 2100)
+    season, error = strict_int_param(request, "season", 2000, 2100, message="season must be a year, e.g. 2025")
+    if error:
+        return error
     payload = build_team_payload(team_id, season)
     if payload is None:
         return JsonResponse({"error": "team not found"}, status=404)

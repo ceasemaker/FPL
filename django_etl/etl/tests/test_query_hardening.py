@@ -30,7 +30,6 @@ class BadQueryValueTests(TestCase):
     def test_unreadable_knobs_fall_back_to_the_default(self):
         page = self.client.get("/api/players/?page=abc&page_size=lots")
         self.assertEqual((page.status_code, page.json()["page"], page.json()["page_size"]), (200, 1, 50))
-        self.assertEqual(self.client.get("/api/top100/chart/?start_gw=x&end_gw=y").status_code, 200)
         diff = self.client.get("/api/top100/differentials/?max_ownership=x")
         self.assertEqual((diff.status_code, diff.json()["max_ownership"]), (200, 15.0))
         self.assertEqual(self.client.get("/api/sofasport/player/1/recent-matches/?limit=x").status_code, 200)
@@ -54,6 +53,10 @@ class BadQueryValueTests(TestCase):
             "/api/top100/transfers/?gameweek=99",
             "/api/top100/differentials/?gameweek=abc",
             "/api/top100/chart/?entry_id=abc",
+            "/api/top100/chart/?start_gw=x",
+            "/api/top100/chart/?end_gw=99",
+            "/api/teams/3/?season=1899",
+            "/api/teams/3/?season=abc",
             "/api/top100/chart/?entry_id=99999999999999999999",
             "/api/stats-explorer/?season=abc",
             "/api/stats-explorer/?season=99999999999",
@@ -138,7 +141,7 @@ class BoundedCacheKeyTests(TestCase):
             PriceSnapshot.objects.create(athlete_id=athlete_id, snapshot_time=timezone.now(), cost=60, transfers_in_total=10, transfers_out_total=5)
         picked = self.client.get("/api/price-predictor/history/?player_ids=1,2&directions=in,out")
         self.assertEqual(picked.status_code, 200)
-        self.assertEqual(self.client.get("/api/price-predictor/history/?player_ids=" + ",".join(map(str, range(1, 40)))).status_code, 400)
+        self.assertEqual(self.client.get("/api/price-predictor/history/?player_ids=" + ",".join(map(str, range(1, 52)))).status_code, 400)
         self.assertEqual(cache_keys(), set())
 
 
@@ -170,6 +173,9 @@ class FlakyFPL:
 
     def get_manager_transfers(self, manager_id):
         return self._answer("transfers", [])
+
+    def get_league_standings(self, league_id, page=1):
+        return self._answer("standings", {"league": {"name": "Office"}, "standings": {"results": []}})
 
 
 class FPLErrorMappingTests(TestCase):
@@ -211,10 +217,27 @@ class FPLErrorMappingTests(TestCase):
                     continue  # the league list only reads the manager's info
                 cache.clear()
                 fpl = FlakyFPL(call, error)
-                fpl.get_league_standings = lambda league_id, page=1: {"league": {"name": "Office"}, "standings": {"results": []}}
                 response = self.get(url, fpl)
                 self.assertEqual((response.status_code, response.json()["error"]), (503, self.BUSY), f"{url} {call}")
                 self.assertEqual(response["Retry-After"], "30")
+
+    def test_a_league_fpl_cannot_serve_is_busy_but_a_missing_league_is_not(self):
+        url = "/api/planner/league/7/?manager=1"
+        for error in (requests.Timeout("timed out"), http_error(503)):
+            cache.clear()
+            response = self.get(url, FlakyFPL("standings", error))
+            self.assertEqual((response.status_code, response.json()["error"], response["Retry-After"]), (503, self.BUSY, "30"))
+        cache.clear()
+        missing = self.get(url, FlakyFPL("standings", http_error(404)))
+        self.assertEqual((missing.status_code, missing.json()["error"]), (502, "That league couldn't be loaded from FPL. Try again in a minute."))
+
+    def test_a_manager_line_on_the_top100_chart_is_never_cached(self):
+        history = {"current": [{"event": 1, "points": 60, "overall_rank": 5}]}
+        with mock.patch("etl.services.top100_etl.FPLClient") as fpl, mock.patch("etl.services.fpl_client.FPLClient.get_manager_info", side_effect=requests.Timeout("slow")):
+            fpl.return_value.__enter__.return_value.get_manager_history.return_value = history
+            for entry_id in (5, 6, 7):
+                self.assertEqual(self.client.get(f"/api/top100/chart/?entry_id={entry_id}").status_code, 200)
+        self.assertEqual(len([k for k in cache._cache if "top100_chart" in k]), 1)  # the shared top-100 series only
 
     def test_a_healthy_fpl_still_loads_the_planner(self):
         response = self.get("/api/planner/1/", FlakyFPL())
