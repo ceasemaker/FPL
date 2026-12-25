@@ -15,6 +15,7 @@ import ipaddress
 import logging
 import threading
 import time
+import uuid
 from functools import wraps
 
 from django.core.cache import cache
@@ -22,11 +23,13 @@ from django.http import JsonResponse
 
 logger = logging.getLogger(__name__)
 
-# Where the visitor's address is, most trustworthy first. Cloudflare (which
-# also sits in front of every Render service) overwrites CF-Connecting-IP with
-# the address it saw, so a visitor cannot choose it. X-Forwarded-For is the
-# fallback: its first entry is the original client as the proxy reported it.
-IP_HEADERS = ("HTTP_CF_CONNECTING_IP", "HTTP_X_FORWARDED_FOR")
+# Where the visitor's address is. Every hostname of this service (the custom
+# domains and the onrender.com one) is served through Cloudflare, Render's
+# edge, which overwrites CF-Connecting-IP with the address it saw: a visitor
+# cannot choose it. X-Forwarded-For is deliberately NOT read, because its first
+# entry is whatever the caller typed. Without the header (local runs, tests)
+# the socket address is used.
+IP_HEADERS = ("HTTP_CF_CONNECTING_IP",)
 
 
 def _clean_ip(value: str | None) -> str | None:
@@ -51,6 +54,18 @@ def client_ip(request) -> str:
     return _clean_ip(request.META.get("REMOTE_ADDR")) or "unknown"
 
 
+_last_warning = 0.0
+
+
+def _warn_cache_down(what: str, exc: Exception) -> None:
+    """One line a minute at most: during a Redis outage every request lands here."""
+    global _last_warning
+    now = time.monotonic()
+    if _last_warning == 0.0 or now - _last_warning >= 60:
+        _last_warning = now
+        logger.warning("%s: cache unavailable (%s)", what, type(exc).__name__)
+
+
 def too_many_requests(message: str, retry_after: int) -> JsonResponse:
     response = JsonResponse({"error": message}, status=429)
     response["Retry-After"] = str(max(1, int(retry_after)))
@@ -68,8 +83,8 @@ def check_rate_limit(request, scope: str, limit: int, window: int, message: str 
     try:
         cache.add(key, 0, window + 5)
         count = cache.incr(key)
-    except Exception:  # cache down, or the key expired between the two calls
-        logger.warning("Rate limiter skipped for %s: cache unavailable", scope, exc_info=True)
+    except Exception as exc:  # cache down, or the key expired between the two calls
+        _warn_cache_down("Rate limiter skipped", exc)
         return None
     if count <= limit:
         return None
@@ -94,7 +109,10 @@ def rate_limit(scope: str, limit: int, window: int = 60, message: str | None = N
 
 OPTIMISER_BUSY = "The optimiser is busy with another team. Try again in a moment."
 _OPTIMISER_LOCK_KEY = "optimize-team:lock"
-_OPTIMISER_LOCK_SECONDS = 120  # a solve is capped at 30s; this only matters if a process dies mid-solve
+# Normally the lock is released when the view ends; this only matters if a
+# process dies mid-solve. Longer than any request can run (FPL lookups up to
+# 20s, a solve capped at 30s, and the web server's own request timeout).
+_OPTIMISER_LOCK_SECONDS = 300
 _optimiser_process_lock = threading.Lock()
 
 
@@ -108,15 +126,16 @@ def acquire_optimiser(request) -> bool:
     """
     if not _optimiser_process_lock.acquire(blocking=False):
         return False
+    token = uuid.uuid4().hex  # so release only ever removes the lock this request took
     try:
-        shared = cache.add(_OPTIMISER_LOCK_KEY, 1, _OPTIMISER_LOCK_SECONDS)
-    except Exception:
-        logger.warning("Optimiser cache lock skipped: cache unavailable", exc_info=True)
+        shared = cache.add(_OPTIMISER_LOCK_KEY, token, _OPTIMISER_LOCK_SECONDS)
+    except Exception as exc:
+        _warn_cache_down("Optimiser cache lock skipped", exc)
         shared = None  # not taken, nothing to release
     if shared is False:
         _optimiser_process_lock.release()
         return False
-    request._optimiser_lock = "cache" if shared else "process"
+    request._optimiser_lock = token if shared else "process-only"
     return True
 
 
@@ -126,10 +145,10 @@ def release_optimiser(request) -> None:
         return
     request._optimiser_lock = None
     try:
-        if held == "cache":
+        if held != "process-only" and cache.get(_OPTIMISER_LOCK_KEY) == held:
             cache.delete(_OPTIMISER_LOCK_KEY)
-    except Exception:
-        logger.warning("Optimiser cache lock not released; it expires by itself", exc_info=True)
+    except Exception as exc:
+        _warn_cache_down("Optimiser cache lock not released (it expires by itself)", exc)
     finally:
         _optimiser_process_lock.release()
 

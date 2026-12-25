@@ -589,7 +589,7 @@ function Suggest({ data, plan, freeSlot, onPlan }: { data: PlannerData; plan: Pl
         r = await fetch(`/api/optimize-team/?manager_id=${data.managerId}&horizon=${horizon}&free_transfers=${plan.freeTransfers ?? data.freeTransfers}`);
         if (r.ok || r.status !== 400) break;
       }
-      if (!r || r.status >= 500) { setState("busy-server"); return; }
+      if (!r || r.status >= 500 || r.status === 429) { setState("busy-server"); return; }  // 429: another solve is running, or too many tries
       if (!r.ok) { setState("error"); return; }
       const body = await r.json() as { gameweeks: { gameweek: number; transfers: { in: { id: number; web_name: string; position: string; now_cost: number }[]; out: { id: number; web_name: string; position: string }[] } }[] };
       const draft: Plan = { name: `Plan ${freeSlot}`, transfers: [] };
@@ -654,7 +654,7 @@ function MiniLeagues({ managerId }: { managerId: number }) {
   };
   const open = () => {
     setState("busy");
-    fetch(`/api/planner/${managerId}/leagues/`).then((r) => r.json()).then((d) => { setLeagues(d.leagues ?? []); setState("idle"); if (d.leagues?.[0]) pick(d.leagues[0].id); })
+    fetch(`/api/planner/${managerId}/leagues/`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setLeagues(d.leagues ?? []); setState("idle"); if (d.leagues?.[0]) pick(d.leagues[0].id); })
       .catch(() => setState("error"));
   };
   return (

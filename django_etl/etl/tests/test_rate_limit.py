@@ -53,14 +53,18 @@ class RateLimitTests(TestCase):
     def test_the_visitor_address_comes_from_the_proxy_headers(self):
         ip = lambda **meta: rate_limit.client_ip(self.factory.get("/x/", **meta))
         self.assertEqual(ip(REMOTE_ADDR="10.0.0.9"), "10.0.0.9")
-        self.assertEqual(ip(REMOTE_ADDR="10.0.0.9", HTTP_X_FORWARDED_FOR="203.0.113.7, 10.0.0.9"), "203.0.113.7")
-        # Cloudflare's header wins: a visitor can type any X-Forwarded-For they like.
+        # X-Forwarded-For is whatever the caller typed, so it is never believed.
+        self.assertEqual(ip(REMOTE_ADDR="10.0.0.9", HTTP_X_FORWARDED_FOR="203.0.113.7, 10.0.0.9"), "10.0.0.9")
         self.assertEqual(ip(REMOTE_ADDR="10.0.0.9", HTTP_X_FORWARDED_FOR="1.2.3.4", HTTP_CF_CONNECTING_IP="203.0.113.7"), "203.0.113.7")
         # Text that is not an address is ignored rather than used as a cache key.
         self.assertEqual(ip(REMOTE_ADDR="10.0.0.9", HTTP_X_FORWARDED_FOR="x" * 5000, HTTP_CF_CONNECTING_IP="not-an-ip"), "10.0.0.9")
         # One IPv6 connection owns a whole /64, so it is counted as one visitor.
         self.assertEqual(ip(HTTP_CF_CONNECTING_IP="2001:db8:1:2:aaaa::1"), ip(HTTP_CF_CONNECTING_IP="2001:db8:1:2:bbbb::9"))
         self.assertNotEqual(ip(HTTP_CF_CONNECTING_IP="2001:db8:1:2::1"), ip(HTTP_CF_CONNECTING_IP="2001:db8:1:3::1"))
+
+    def test_a_made_up_forwarded_for_does_not_buy_a_new_allowance(self):
+        statuses = [self.call(REMOTE_ADDR="10.0.0.9", HTTP_X_FORWARDED_FOR=f"198.51.100.{n}").status_code for n in range(5)]
+        self.assertEqual(statuses, [200, 200, 200, 429, 429])
 
     def test_visitors_behind_the_proxy_are_counted_apart(self):
         for _ in range(4):
@@ -69,8 +73,10 @@ class RateLimitTests(TestCase):
         self.assertEqual(self.call(REMOTE_ADDR="10.0.0.9", HTTP_CF_CONNECTING_IP="203.0.113.8").status_code, 200)
 
     def test_it_lets_everything_through_when_the_cache_is_down(self):
-        with mock.patch("etl.rate_limit.cache", BrokenCache()), self.assertLogs("etl.rate_limit", level="WARNING"):
+        rate_limit._last_warning = 0.0
+        with mock.patch("etl.rate_limit.cache", BrokenCache()), self.assertLogs("etl.rate_limit", level="WARNING") as logs:
             self.assertEqual({self.call().status_code for _ in range(10)}, {200})
+        self.assertEqual(len(logs.records), 1)  # one line, not one per request
 
 
 class EndpointLimitTests(TestCase):
@@ -152,7 +158,18 @@ class OptimiserGuardTests(TestCase):
         self.assertEqual(self.client.get(self.URL + "&budget=1030").status_code, 200)
         self.assertIsNone(cache.get(rate_limit._OPTIMISER_LOCK_KEY))
 
+    def test_a_late_finisher_does_not_release_the_next_solves_lock(self):
+        slow, fresh = RequestFactory().get("/a/"), RequestFactory().get("/b/")
+        self.assertTrue(rate_limit.acquire_optimiser(slow))
+        # The slow solve outlived the lock's timeout and another process took it over.
+        cache.set(rate_limit._OPTIMISER_LOCK_KEY, "another-process", 60)
+        rate_limit.release_optimiser(slow)
+        self.assertEqual(cache.get(rate_limit._OPTIMISER_LOCK_KEY), "another-process")
+        self.assertFalse(rate_limit.acquire_optimiser(fresh))
+        cache.delete(rate_limit._OPTIMISER_LOCK_KEY)
+
     def test_one_at_a_time_still_holds_when_the_cache_is_down(self):
+        rate_limit._last_warning = 0.0
         with mock.patch("etl.rate_limit.cache", BrokenCache()), self.assertLogs("etl.rate_limit", level="WARNING"):
             first, second = RequestFactory().get("/a/"), RequestFactory().get("/b/")
             self.assertTrue(rate_limit.acquire_optimiser(first))
@@ -198,5 +215,6 @@ class OptimiserGuardTests(TestCase):
         self.assertEqual(self.client.get(self.URL).status_code, 200)  # none of those kept the optimiser locked
 
     def test_the_tenth_request_in_a_minute_is_the_last(self):
-        statuses = [self.client.get(self.URL + "&risk_profile=nope").status_code for _ in range(11)]
+        with mock.patch("etl.rate_limit.time.time", return_value=1_000_000.0):  # all inside one window
+            statuses = [self.client.get(self.URL + "&risk_profile=nope").status_code for _ in range(11)]
         self.assertEqual(statuses, [400] * 10 + [429])
