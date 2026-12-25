@@ -1780,3 +1780,20 @@ class PlannerSync(models.Model):
     class Meta:
         db_table = "planner_syncs"
 
+
+class PipelineStepRun(models.Model):
+    """When a scheduled pipeline step last succeeded (one row per step).
+
+    Kept in Postgres, not the cache: the free Redis is not persisted and the
+    nightly cache clear must not be able to erase it.
+    """
+
+    step = models.CharField(max_length=100, primary_key=True)
+    last_success_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "pipeline_step_runs"
+
+    def __str__(self) -> str:
+        return f"{self.step} @ {self.last_success_at:%Y-%m-%d %H:%M}"
+
