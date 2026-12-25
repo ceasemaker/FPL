@@ -38,6 +38,12 @@ from .services.player_analysis import (
 
 logger = logging.getLogger(__name__)
 
+
+def _server_error(view):
+    """Log the exception being handled and answer without leaking its text."""
+    logger.exception("%s failed", view)
+    return JsonResponse({"error": "Something went wrong on our side. Please try again."}, status=500)
+
 PLAYER_IMAGE_BASE = "https://resources.premierleague.com/premierleague25/photos/players/110x140/"
 
 # Cache timeouts (in seconds)
@@ -1208,7 +1214,8 @@ def image_proxy(request):
     try:
         response = requests.get(url, timeout=10)
     except requests.RequestException as exc:
-        return JsonResponse({"error": str(exc)}, status=500)
+        logger.warning("FPL API request failed: %s", exc)
+        return JsonResponse({"error": "Could not reach the FPL API. Please try again."}, status=500)
 
     if response.status_code != 200:
         return JsonResponse({"error": "Failed to fetch image."}, status=response.status_code)
@@ -2033,7 +2040,8 @@ def optimize_team(request):
                     player_id = transfer.get("element_in")
                     if player_id in manager_player_ids:
                         manager_purchase_prices[player_id] = int(transfer.get("element_in_cost", 0) or 0)
-        except (requests.RequestException, ValueError):  # ValueError: a body that isn't JSON
+        except (requests.RequestException, ValueError) as exc:  # ValueError: a body that isn't JSON
+            logger.warning("FPL API request failed: %s", exc)
             return JsonResponse({"error": "FPL is busy right now, try again shortly."}, status=503)
 
     # Build predictions_df: element, event, predicted_points, name, position.
@@ -2253,11 +2261,8 @@ def optimize_team(request):
         chips = solution["chips"]
         bank_by_gw = solution["bank"]
 
-    except Exception as e:
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.exception("Solver error")
-        return JsonResponse({"error": f"Solver error: {str(e)}"}, status=500)
+    except Exception:
+        return _server_error("optimise_team")
 
     # Build response: gameweeks array
     gameweeks_response = []
@@ -2448,8 +2453,8 @@ def player_radar_attributes(request, player_id: int):
         
         return JsonResponse(data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("player_radar_attributes")
 
 
 @require_GET
@@ -2534,8 +2539,8 @@ def player_season_stats(request, player_id: int):
         
         return JsonResponse(data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("player_season_stats")
 
 
 @require_GET
@@ -2581,8 +2586,8 @@ def player_heatmap(request, player_id: int, gameweek: int):
         
         return JsonResponse(data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("player_heatmap")
 
 
 @require_GET
@@ -2627,8 +2632,8 @@ def player_match_stats(request, player_id: int, gameweek: int):
         
         return JsonResponse(data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("player_match_stats")
 
 
 @require_GET
@@ -2709,8 +2714,8 @@ def compare_players_radar(request):
         
         return JsonResponse(response_data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("compare_players_radar")
 
 
 # ============================================================================
@@ -2826,8 +2831,8 @@ def top100_template(request):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("top100_template")
 
 
 @require_GET
@@ -2953,8 +2958,8 @@ def best_value_players(request):
         cache.set(cache_key, result, CACHE_TIMEOUT_1H)
         return JsonResponse(result)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("best_value_players")
 
 
 @require_GET
@@ -3047,8 +3052,8 @@ def top100_points_chart(request):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("top100_points_chart")
 
 
 @require_GET
@@ -3121,8 +3126,8 @@ def top100_transfers(request):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("top100_transfers")
 
 
 @require_GET
@@ -3207,8 +3212,8 @@ def top100_differentials(request):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("top100_differentials")
 
 
 @require_GET
@@ -3363,9 +3368,8 @@ def player_recent_matches(request, player_id: int):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
-        logger.error(f"Error fetching recent matches for player {player_id}: {e}")
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error("player_recent_matches")
 
 
 @require_GET
