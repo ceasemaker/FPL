@@ -2969,9 +2969,9 @@ def top100_points_chart(request):
     if error:
         return error
 
-    # Only the top-100 series is cached (at most 38 x 38 windows). A manager's
-    # own line is fetched per request: caching it per entry_id was one cache
-    # entry for every number anyone cared to send.
+    # The top-100 series is cached for an hour (at most 38 x 38 windows). A
+    # manager's own line is kept ten minutes, and only when FPL knows the
+    # manager: an hour-long entry for every number anyone sent had no limit.
     cache_key = f"top100_chart_{start_gw}_{end_gw}:v2"
 
     try:
@@ -2985,7 +2985,13 @@ def top100_points_chart(request):
         
         # Add user data if entry_id provided
         if entry_id:
-            user_history = get_user_team_points_history(entry_id, start_gw, end_gw)
+            user_key = f"top100_chart_user:{entry_id}:v1"
+            season_history = cache.get(user_key)
+            if season_history is None:
+                season_history = get_user_team_points_history(entry_id)
+                if season_history:
+                    cache.set(user_key, season_history, 10 * 60)
+            user_history = [h for h in season_history if h["game_week"] >= start_gw and (not end_gw or h["game_week"] <= end_gw)]
             
             # Merge user data into chart_data
             user_points_map = {h["game_week"]: h for h in user_history}

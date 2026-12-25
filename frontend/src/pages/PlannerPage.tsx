@@ -655,7 +655,7 @@ function MiniLeagues({ managerId }: { managerId: number }) {
   };
   const open = () => {
     setState("busy");
-    fetch(`/api/planner/${managerId}/leagues/`).then((r) => r.json()).then((d) => { setLeagues(d.leagues ?? []); setState("idle"); if (d.leagues?.[0]) pick(d.leagues[0].id); })
+    fetch(`/api/planner/${managerId}/leagues/`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setLeagues(d.leagues ?? []); setState("idle"); if (d.leagues?.[0]) pick(d.leagues[0].id); })
       .catch(() => setState("error"));
   };
   return (

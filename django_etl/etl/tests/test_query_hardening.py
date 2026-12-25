@@ -231,13 +231,21 @@ class FPLErrorMappingTests(TestCase):
         missing = self.get(url, FlakyFPL("standings", http_error(404)))
         self.assertEqual((missing.status_code, missing.json()["error"]), (502, "That league couldn't be loaded from FPL. Try again in a minute."))
 
-    def test_a_manager_line_on_the_top100_chart_is_never_cached(self):
-        history = {"current": [{"event": 1, "points": 60, "overall_rank": 5}]}
+    def test_only_managers_fpl_knows_get_a_short_lived_chart_entry(self):
+        Top100Summary.objects.create(game_week=1, template_team=[])
+        Top100Summary.objects.create(game_week=2, template_team=[])
+        known = {"current": [{"event": 1, "points": 60, "overall_rank": 5}, {"event": 2, "points": 71, "overall_rank": 4}]}
         with mock.patch("etl.services.top100_etl.FPLClient") as fpl, mock.patch("etl.services.fpl_client.FPLClient.get_manager_info", side_effect=requests.Timeout("slow")):
-            fpl.return_value.__enter__.return_value.get_manager_history.return_value = history
-            for entry_id in (5, 6, 7):
+            history = fpl.return_value.__enter__.return_value.get_manager_history
+            history.side_effect = lambda entry_id: known if entry_id == 5 else {"current": []}
+            for entry_id in (5, 6, 7, 8):  # only 5 exists
                 self.assertEqual(self.client.get(f"/api/top100/chart/?entry_id={entry_id}").status_code, 200)
-        self.assertEqual(len([k for k in cache._cache if "top100_chart" in k]), 1)  # the shared top-100 series only
+            points = lambda q: [w["user_points"] for w in self.client.get(f"/api/top100/chart/?entry_id=5{q}").json()["chart_data"]]
+            self.assertEqual((points(""), points("&start_gw=2"), points("&end_gw=1")), ([60, 71], [71], [60]))
+            self.assertEqual([c.args[0] for c in history.call_args_list].count(5), 1)  # the repeats came from the cache
+        keys = [k for k in cache._cache if "top100_chart" in k]
+        self.assertEqual(len([k for k in keys if "user" in k]), 1)  # manager 5 only; unknown ids store nothing
+        self.assertEqual(len(keys), 4)  # plus the shared top-100 series for the three windows asked for
 
     def test_a_healthy_fpl_still_loads_the_planner(self):
         response = self.get("/api/planner/1/", FlakyFPL())
