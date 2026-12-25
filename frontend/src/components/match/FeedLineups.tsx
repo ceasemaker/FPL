@@ -51,13 +51,13 @@ export function FeedLineups({ data, state, slotMap, timeline, title, note, clock
       <div className="mp-sec-title"><div><h2>{title}</h2><p>{note}{pitch ? "" : " The feed gives no formation positions, so the teams are listed rather than drawn."}</p></div></div>
       {pitch ? (
         clock
-          ? <div className="mp-at"><MatchPitch data={data} state={state} slotMap={slotMap} timeline={timeline} clock={clock} label="Who is on the pitch" /><NowPanel data={data} state={state} timeline={timeline} clock={clock} /></div>
+          ? <div className="mp-at"><MatchPitch data={data} state={state} slotMap={slotMap} timeline={timeline} clock={clock} label="Who is on the pitch" /><NowPanel data={data} state={state} timeline={timeline} clock={clock} score={data.score} /></div>
           : <MatchPitch data={data} state={state} slotMap={slotMap} timeline={timeline} clock="Before kick-off" label="Confirmed line-ups" />
       ) : (
         <>
           <SquadLists data={data} />
           {/* Without formation slots nobody can be counted onto the pitch, so the head count is left out. */}
-          {clock && <div className="mp-at"><NowPanel data={data} state={state} timeline={timeline} clock={clock} men={false} /></div>}
+          {clock && <div className="mp-at"><NowPanel data={data} state={state} timeline={timeline} clock={clock} men={false} score={data.score} /></div>}
         </>
       )}
     </>

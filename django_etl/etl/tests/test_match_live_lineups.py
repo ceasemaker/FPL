@@ -170,7 +170,26 @@ class LiveLineupTests(TestCase):
                 patch(f"{CLIENT}.get_match_lineups", side_effect=TimeoutError("slow")), patch(f"{CLIENT}.get_match_stats", return_value=[]):
             d = self.client.get("/api/matches/61/").json()
         self.assertEqual((d["status"], d["score"], d["lineups"]), ("live", [1, 0], []))
-        self.assertEqual([(e["kind"], e["player_name"]) for e in d["events"]], [("yellow", ""), ("red", ""), ("sub", "")])
+        self.assertEqual(d["events"], [])  # no names to put to the cards and substitutions, so none are shown
+
+    def test_formation_stays_when_the_team_stats_request_fails(self):
+        self.assertEqual(self._get()["formations"], {"7": "4-2-3-1", "2": "4-2-3-1"})
+
+    def test_line_ups_missing_at_full_time_are_asked_for_again_a_minute_later(self):
+        # Full time with the line-ups request failing: the answer must not be kept for an hour.
+        with patch("etl.services.live_scores.cache.set") as store:
+            with patch(f"{CLIENT}.get_match", return_value={"period": "FullTime", "homeTeam": {"score": 0}, "awayTeam": {"score": 0}}), \
+                    patch(f"{CLIENT}.get_match_events", return_value=self.events), \
+                    patch(f"{CLIENT}.get_match_lineups", side_effect=TimeoutError("slow")), patch(f"{CLIENT}.get_match_stats", return_value=[]):
+                self.client.get("/api/matches/61/")
+        ttl = {call.args[0]: call.args[2] for call in store.call_args_list}
+        self.assertEqual(ttl["match-live-detail:61:v2"], 60)
+        # With every request answered it is kept for the hour, as before.
+        cache.clear()
+        with patch("etl.services.live_scores.cache.set") as store:
+            self._get(period="FullTime")
+        ttl = {call.args[0]: call.args[2] for call in store.call_args_list}
+        self.assertEqual(ttl["match-live-detail:61:v2"], 3600)
 
     def test_just_finished_match_keeps_them_until_the_nightly_load(self):
         d = self._get(period="FullTime")

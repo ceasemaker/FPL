@@ -268,7 +268,8 @@ def _with_live(payload: dict) -> dict:
             "live": None if finished else {"period": state["period"], "clock": state["clock"]},
             "goals": detail["goals"], "teamStats": team_stats or payload["teamStats"],
             # The XI, substitutions and cards as the feed has them, until the nightly sync stores the match.
-            "lineups": detail.get("lineups") or payload["lineups"], "events": detail.get("events") or payload["events"]}
+            "lineups": detail.get("lineups") or payload["lineups"], "events": detail.get("events") or payload["events"],
+            "formations": detail.get("formations") or {}}
     if finished and payload["gameweek"] and not payload["players"]:
         # FPL points before the nightly sync stores them; flagged, since bonus may still be to come.
         points = live_fpl_points(payload["gameweek"], payload["home"]["id"], payload["away"]["id"])

@@ -106,7 +106,9 @@ const KIND_TEXT = {
   goal: "Goal", yellow: "Yellow", second_yellow: "Sent off", red: "Sent off", sub: "", var: "VAR",
 } as const;
 
-export function NowPanel({ data, state, timeline, clock, men = true }: { data: MatchData; state: MinuteState; timeline: Timeline; clock?: string; men?: boolean }) {
+// ``score`` overrides the score worked out from the goals listed (a live game: the feed's own score).
+export function NowPanel({ data, state, timeline, clock, men = true, score }: { data: MatchData; state: MinuteState; timeline: Timeline; clock?: string; men?: boolean; score?: [number, number] | null }) {
+  const [hs, as] = score ?? state.score;
   const minute = clock ?? timeline.label(state.index);
   const total = state.spell.home + state.spell.away;
   const share = total ? state.spell.away / total : 0.5;
@@ -117,7 +119,7 @@ export function NowPanel({ data, state, timeline, clock, men = true }: { data: M
     <section className="mp-sheet mp-now" aria-live="polite">
       <div className="mp-now-score">
         <span className="mp-min">{minute}</span>
-        <span className="mp-sc">{data.home.short} {state.score[0]}<small>–</small>{state.score[1]} {data.away.short}</span>
+        <span className="mp-sc">{data.home.short} {hs}<small>–</small>{as} {data.away.short}</span>
       </div>
       {men && <div className="mp-men">On the pitch: <b className={state.men[data.home.id] < 11 ? "down" : ""}>{state.men[data.home.id]}</b> v <b className={state.men[data.away.id] < 11 ? "down" : ""}>{state.men[data.away.id]}</b></div>}
       {total > 0 && (

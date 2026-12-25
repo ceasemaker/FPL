@@ -147,15 +147,18 @@ def live_detail(match_id: str, finished: bool = False, home_id: str = "", away_i
         if side in ("home", "away"):
             formation = ((lineups.get(f"{side}_team") or {}).get("formation") or {}).get("formation", "")
             teams[side] = {"formation": formation, "stats": entry.get("stats") or {}}
-    detail = {"goals": goals, "teams": teams, "lineups": [], "events": []}
+    detail = {"goals": goals, "teams": teams, "lineups": [], "events": [], "formations": {}}
     if home_id and away_id:
         from .match_details import parse_events_feed
 
         ids = SimpleNamespace(home_team_id=home_id, away_team_id=away_id)
         detail["lineups"] = _lineup_rows(lineups, events, home_id, away_id)
-        detail["events"] = [{k: e.get(k, "") for k in EVENT_KEYS} for e in parse_events_feed(events or {}, ids, names)]
-    # A failed events request must not be cached as "no goals" for long.
-    cache.set(key, detail, LIVE_TTL * 60 if finished and events is not None else LIVE_TTL)
+        detail["formations"] = _formations(lineups, home_id, away_id)
+        # A card or substitution is only shown with a name: without the line-ups there are none to give.
+        detail["events"] = [{k: e.get(k, "") for k in EVENT_KEYS} for e in parse_events_feed(events or {}, ids, names) if e["player_name"]]
+    # A failed events or line-ups request must not be cached as "nothing happened" for long.
+    complete = events is not None and (not home_id or bool(detail["lineups"]))
+    cache.set(key, detail, LIVE_TTL * 60 if finished and complete else LIVE_TTL)
     return detail
 
 

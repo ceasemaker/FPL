@@ -242,7 +242,7 @@ export function UpcomingTimelineNote({ data, timeline }: { data: MatchData; time
     <section className="mp-sheet mp-upcoming">
       <p>
         Kick-off {data.kickoff ? new Date(data.kickoff).toLocaleString([], { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "time to be confirmed"}.
-        {data.lineupsConfirmed ? "The timeline and match stats appear here once the match has been played." : "The timeline, lineups and match stats appear here once the match has been played."}
+        {" "}{data.lineupsConfirmed ? "The timeline and match stats appear here once the match has been played." : "The timeline, lineups and match stats appear here once the match has been played."}
       </p>
     </section>
   );
