@@ -603,7 +603,7 @@ export function PriceChangePredictorPage() {
               <input
                 type="text"
                 value={pulseSearchQuery}
-                onChange={(event) => { setPulseSearchQuery(event.target.value); if (event.target.value.trim()) trackDebounced("Price Monitor Search Used", { query_length: event.target.value.trim().length, panel: "transfer_pulse" }); }}
+                onChange={(event) => { setPulseSearchQuery(event.target.value); trackDebounced("Price Monitor Search Used", event.target.value.trim() ? { query_length: event.target.value.trim().length, panel: "transfer_pulse" } : null, "price-pulse-search"); }}
                 placeholder="Search a player to overlay their trend..."
               />
               {pulseSearchLoading && <div className="predictor-search-loading">Searching...</div>}
@@ -733,7 +733,7 @@ export function PriceChangePredictorPage() {
             <div className="predictor-search-input">
               <input
                 value={searchQuery}
-                onChange={(event) => { setSearchQuery(event.target.value); if (event.target.value.trim()) trackDebounced("Price Monitor Search Used", { query_length: event.target.value.trim().length, panel: "track_players" }); }}
+                onChange={(event) => { setSearchQuery(event.target.value); trackDebounced("Price Monitor Search Used", event.target.value.trim() ? { query_length: event.target.value.trim().length, panel: "track_players" } : null, "price-track-search"); }}
                 placeholder="Search player..."
               />
               {searchLoading && <span className="predictor-search-loading">Searching...</span>}

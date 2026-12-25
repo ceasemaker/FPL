@@ -1,5 +1,5 @@
 import { track } from "../lib/analytics";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SquadOptimizer } from "./OptimizeTeamPage";
 import { holdSentence, managersSentence, trendCaption } from "../components/decisionLab/replaySummary";
@@ -308,6 +308,7 @@ export function DecisionDashboardPage() {
   const [playerAnalysisError, setPlayerAnalysisError] = useState<string | null>(null);
   const [playerAnalysisLoading, setPlayerAnalysisLoading] = useState(true);
 
+  const loadRequested = useRef(false);
   const loadManager = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextManagerId = managerDraft.trim();
@@ -317,6 +318,7 @@ export function DecisionDashboardPage() {
     }
     localStorage.setItem("fpl_manager_id", nextManagerId);
     localStorage.setItem("optimizer_manager_id", nextManagerId);
+    loadRequested.current = nextManagerId !== managerId; // only an explicit new load is counted
     setManagerId(nextManagerId);
     const params = new URLSearchParams(searchParams);
     params.set("manager_id", nextManagerId);
@@ -336,9 +338,9 @@ export function DecisionDashboardPage() {
         if (!response.ok) throw new Error(body.error || "Could not load the decision dashboard.");
         return body as DashboardPayload;
       })
-      .then((payload) => { setData(payload); track("Manager Team Loaded", { risk_profile: profile }); })
+      .then((payload) => { setData(payload); if (loadRequested.current) { loadRequested.current = false; track("Manager Team Loaded", { risk_profile: profile }); } })
       .catch((requestError) => {
-        if (requestError.name !== "AbortError") { setError(requestError.message); track("Manager Team Load Failed", { risk_profile: profile }); }
+        if (requestError.name !== "AbortError") { setError(requestError.message); if (loadRequested.current) { loadRequested.current = false; track("Manager Team Load Failed", { risk_profile: profile }); } }
       });
     return () => controller.abort();
   }, [managerId, profile, mode]);

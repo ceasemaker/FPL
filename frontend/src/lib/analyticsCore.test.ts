@@ -26,13 +26,14 @@ test("properties that identify someone or hold typed text are dropped", () => {
     manager_id: 123456, managerId: "123456", league_id: 99, id: 5, ids: "1,2",
     team_name: "Salah Bros", name: "x", email: "a@b.c", query: "salah", search: "haaland", searchText: "saka",
     sync_code: "ABCD", url: "https://aerofpl.net/x",
+    manager: "123456", entry: 123456, team: "Salah Bros", league: 314, favourite_team: "Arsenal",
     player_count: 3,
   });
   assert.deepEqual(clean, { player_count: 3 });
 });
 
 test("counts, sizes, booleans and short options are kept", () => {
-  const props = { query_length: 5, player_count: 2, id_count: 4, on: true, chip: "wildcard", risk_profile: "balanced", horizon: 3, from: "watchlist" };
+  const props = { query_length: 5, player_count: 2, id_count: 4, league_count: 3, on: true, chip: "wildcard", risk_profile: "balanced", horizon: 3, from: "watchlist" };
   assert.deepEqual(scrubProps(props), props);
   assert.equal(isBlockedKey("query_length"), false);
   assert.equal(isBlockedKey("query"), true);
@@ -98,6 +99,39 @@ test("a burst of calls sends one event with the last properties", () => {
     assert.deepEqual(fired, [["Player Search Used", { query_length: 3 }], ["Fixtures Filter Changed", { filter: "view" }]]);
     mock.timers.tick(5000);
     assert.equal(fired.length, 2);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("emptying the box cancels the waiting event", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const fired: unknown[] = [];
+    const debounced = createDebouncer((name, props) => fired.push([name, props]));
+    debounced("Player Search Used", { query_length: 3 });
+    mock.timers.tick(100);
+    debounced("Player Search Used", null);
+    mock.timers.tick(5000);
+    assert.deepEqual(fired, []);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("two search boxes sending the same event do not cancel each other", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const fired: unknown[] = [];
+    const debounced = createDebouncer((name, props) => fired.push([name, props]));
+    debounced("Price Monitor Search Used", { query_length: 4, panel: "transfer_pulse" }, "pulse");
+    mock.timers.tick(200);
+    debounced("Price Monitor Search Used", { query_length: 2, panel: "track_players" }, "tracked");
+    mock.timers.tick(5000);
+    assert.deepEqual(fired, [
+      ["Price Monitor Search Used", { query_length: 4, panel: "transfer_pulse" }],
+      ["Price Monitor Search Used", { query_length: 2, panel: "track_players" }],
+    ]);
   } finally {
     mock.timers.reset();
   }

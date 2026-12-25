@@ -172,7 +172,7 @@ export function PlayersPage() {
               placeholder="Search players"
               aria-label="Search players"
               value={search}
-              onChange={(e) => { setSearch(e.target.value); if (e.target.value.trim()) trackDebounced("Player Search Used", { query_length: e.target.value.trim().length, page: "players" }); }}
+              onChange={(e) => { setSearch(e.target.value); trackDebounced("Player Search Used", e.target.value.trim() ? { query_length: e.target.value.trim().length, page: "players" } : null); }}
             />
           </label>
 

@@ -13,14 +13,16 @@ export function isBot(userAgent: string | undefined, webdriver?: boolean): boole
 }
 
 // Privacy guard. Events carry counts, booleans and feature options only: never
-// an FPL manager id, a team or league name, or what somebody typed. A property
-// is dropped when its name says it identifies someone or holds free text, or
-// when its value is not a short plain value.
+// an FPL manager id, a team or league name, or what somebody typed. This is a
+// safety net, not a substitute for care at the call site: a property is dropped
+// when its name says it is about a manager, team or league, identifies someone
+// or holds free text, or when its value is not a short plain value.
 const BLOCKED_WORDS = new Set([
   "id", "ids", "email", "mail", "name", "names", "phone", "query", "search", "text", "code", "token", "url", "link",
+  "manager", "entry", "team", "league",
 ]);
 // Names that contain a blocked word but describe a count or a size are fine
-// (`query_length`, `id_count`).
+// (`query_length`, `league_count`): a number of things identifies nobody.
 const SAFE_ENDINGS = new Set(["length", "count", "size"]);
 const MAX_TEXT = 40;
 
@@ -78,12 +80,16 @@ export function createEventQueue(limit = 100, now: () => number = Date.now) {
 }
 
 // One event per burst: typing "salah" is one search, not five. The last call's
-// properties win.
-export function createDebouncer(fire: (name: string, props?: EventProps) => void) {
+// properties win. Passing `null` cancels the waiting event (the box was
+// emptied). `key` keeps two sources of the same event (two search boxes on one
+// page) from cancelling each other.
+export function createDebouncer(fire: (name: string, props?: EventProps) => void, waitMs = 800) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  return (name: string, props?: EventProps, waitMs = 800) => {
-    const existing = timers.get(name);
+  return (name: string, props: EventProps | null, key: string = name) => {
+    const existing = timers.get(key);
     if (existing) clearTimeout(existing);
-    timers.set(name, setTimeout(() => { timers.delete(name); fire(name, props); }, waitMs));
+    timers.delete(key);
+    if (props === null) return;
+    timers.set(key, setTimeout(() => { timers.delete(key); fire(name, props); }, waitMs));
   };
 }
