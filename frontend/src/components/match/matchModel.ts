@@ -27,6 +27,8 @@ export const liveLabel = (l: LiveState) =>
 export interface MatchData {
   matchId: string; season: number; gameweek: number | null; kickoff: string | null; status: "finished" | "live" | "upcoming";
   live?: LiveState | null;  // a game under way, read from the live feed
+  lineupsConfirmed?: boolean;  // before kick-off: the clubs' team sheets, read from the feed
+  formations?: Record<string, string>;  // team id -> "4-2-3-1", with those team sheets
   competition: string; competitionId: number; round: string; penalties: [number, number] | null;
   home: TeamRef; away: TeamRef; score: [number, number] | null;
   goals: Goal[]; events: MatchEventRow[]; momentum: [number, number, number, number][];
@@ -103,6 +105,21 @@ export function slots(d: MatchData): Record<string, Slot> {
     if (on && off && out[off.player_id]) out[on.player_id] = out[off.player_id];
   }
   return out;
+}
+
+// Line-ups read from the feed (before kick-off, or during a game) per club: the
+// eleven and the bench when the feed says who starts, else the squad as one list.
+export interface SquadSheet { team: TeamRef; starters: LineupPlayer[]; bench: LineupPlayer[]; squad: LineupPlayer[] }
+export function squadSheets(d: MatchData): SquadSheet[] {
+  return [d.home, d.away].map((team) => {
+    const squad = d.lineups.filter((p) => p.team_id === team.id);
+    const starters = squad.filter((p) => p.starter);
+    return { team, starters, bench: starters.length ? squad.filter((p) => !p.starter) : [], squad };
+  });
+}
+// The pitch needs a formation slot for all eleven on both sides; otherwise the teams are listed.
+export function canDrawPitch(d: MatchData): boolean {
+  return squadSheets(d).every((s) => s.starters.length === 11 && s.starters.every((p) => p.formation_row != null && p.formation_col != null));
 }
 
 export interface OnPitch extends LineupPlayer { sentOff: boolean; fresh: boolean; goals: number; assists: number; cards: Kind[] }

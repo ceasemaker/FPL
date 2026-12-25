@@ -4,12 +4,15 @@ import { Crest, EventIcon } from "../components/match/icons";
 import { buildTimeline, findPlayer, liveLabel, slots, stateAt, summary, type MatchData } from "../components/match/matchModel";
 import { MomentumScrubber } from "../components/match/MomentumScrubber";
 import { MatchPitch, NowPanel } from "../components/match/MatchPitch";
+import { FeedLineups } from "../components/match/FeedLineups";
 import { MatchContext, MatchPlayers, ShotZones, TeamCompare, UpcomingTimelineNote } from "../components/match/MatchSections";
 import "./MatchPage.css";
 
 // The Match page (/matches/:matchId): the match as a timeline you can drag.
 // One minute cursor drives the momentum band, the pitch and the events panel;
 // full-match totals, every player's sheet and the context follow.
+
+const PREMATCH_MS = 90 * 60_000;
 
 export function MatchPage() {
   const { matchId } = useParams();
@@ -34,7 +37,8 @@ export function MatchPage() {
     if (!data) return;
     const id = window.setInterval(() => {
       const ko = data.kickoff ? Date.parse(data.kickoff) : NaN;
-      if (data.status === "live" || (data.status === "upcoming" && ko <= Date.now() && Date.now() - ko < 3 * 3_600_000)) setTick((t) => t + 1);
+      // From 90 minutes before kick-off too: that is when the clubs' team sheets arrive.
+      if (data.status === "live" || (data.status === "upcoming" && ko - PREMATCH_MS <= Date.now() && Date.now() - ko < 3 * 3_600_000)) setTick((t) => t + 1);
     }, 60_000);
     return () => window.clearInterval(id);
   }, [data]);
@@ -68,7 +72,9 @@ export function MatchPage() {
   const finished = data.status === "finished";
   const live = data.status === "live" && data.live ? data.live : null;
   const played = finished || live != null;
-  const state = stateAt(data, timeline, slotMap, cursor);
+  // Only a stored match has a timeline to drag; one read from the feed is shown as it stands now.
+  const state = stateAt(data, timeline, slotMap, finished && data.detailsAvailable ? cursor : timeline.end - 1);
+  const fromFeed = data.lineups.length > 0;
   const goalsOf = (team: string) => timeline.events.filter((e) => e.kind === "goal" && e.team === team);
   const redsOf = (team: string) => timeline.events.filter((e) => (e.kind === "red" || e.kind === "second_yellow") && e.team === team);
   const lastName = (n: string) => { const p = n.replace(/\s*\(own goal\)$/, "").split(" "); return p.length > 1 ? p.slice(1).join(" ") : p[0]; };
@@ -135,7 +141,8 @@ export function MatchPage() {
       ) : finished && Object.keys(data.teamStats).length > 0 ? (
         // Just finished: the live team stats stand in until the overnight load.
         <>
-          <p className="mp-note">The timeline, lineups and player stats appear once the match has been loaded overnight.</p>
+          <p className="mp-note">{fromFeed ? "The timeline you can drag, momentum and player stats appear once the match has been loaded overnight." : "The timeline, lineups and player stats appear once the match has been loaded overnight."}</p>
+          {fromFeed && <FeedLineups data={data} state={state} slotMap={slotMap} timeline={timeline} title="Line-ups, substitutions and cards" note="As the live feed had them at full time." clock="Full time" />}
           <div className="mp-sec-title"><div><h2>The full match</h2><p>Team stats over 90 minutes. <span className="mp-badge">Full-match totals</span></p></div></div>
           <div className="mp-full">
             <TeamCompare data={data} />
@@ -148,7 +155,8 @@ export function MatchPage() {
           : "Only the score is available for this match: no timeline, lineups or stats."}</p>
       ) : live ? (
         <>
-          <p className="mp-note">Live: this page updates every minute. The timeline, lineups and player stats appear once the match has been played and loaded overnight.</p>
+          <p className="mp-note">{fromFeed ? "Live: this page updates every minute. Momentum and player stats appear once the match has been played and loaded overnight." : "Live: this page updates every minute. The timeline, lineups and player stats appear once the match has been played and loaded overnight."}</p>
+          {fromFeed && <FeedLineups data={data} state={state} slotMap={slotMap} timeline={timeline} title="On the pitch" note="Line-ups, substitutions and cards so far, from the live feed, updated every minute." clock={liveLabel(live)} />}
           {Object.keys(data.teamStats).length > 0 && (
             <>
               <div className="mp-sec-title"><div><h2>So far</h2><p>Team stats from kick-off to {liveLabel(live)}, updated every minute.</p></div></div>
@@ -161,6 +169,9 @@ export function MatchPage() {
         </>
       ) : (
         <UpcomingTimelineNote data={data} timeline={timeline} />
+      )}
+      {!played && data.lineupsConfirmed && fromFeed && (
+        <FeedLineups data={data} state={state} slotMap={slotMap} timeline={timeline} title="Confirmed line-ups" note="The teams the clubs have named, from the Premier League feed." />
       )}
 
       <div className="mp-sec-title"><div><h2>{played ? "Going into the match" : "Before kick-off"}</h2><p>{live ? (data.odds?.chances ? "Form in every competition, the last meetings, and what the bookmakers expected." : "Form in every competition and the last meetings.") : finished ? (data.competitionId === 8 ? "Form in every competition, the last meetings, and who scored FPL points here." : "Form in every competition and the last meetings.") : "Form in every competition, the last meetings, and what the bookmakers expect."}</p></div></div>

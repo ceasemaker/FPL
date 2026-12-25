@@ -21,7 +21,8 @@ function usePortrait() {
   return portrait;
 }
 
-export function MatchPitch({ data, state, slotMap, timeline }: { data: MatchData; state: MinuteState; slotMap: Record<string, Slot>; timeline: Timeline }) {
+// ``clock`` replaces the cursor minute (a live game: "64′"); ``label`` names the card for screen readers.
+export function MatchPitch({ data, state, slotMap, timeline, clock, label = "Who was on the pitch" }: { data: MatchData; state: MinuteState; slotMap: Record<string, Slot>; timeline: Timeline; clock?: string; label?: string }) {
   const portrait = usePortrait();
   const sizes: Record<string, Record<number, number>> = {};
   for (const p of data.lineups) if (p.starter && p.formation_row != null && p.formation_col != null) {
@@ -37,13 +38,13 @@ export function MatchPitch({ data, state, slotMap, timeline }: { data: MatchData
     return home ? { left: depth, top: 100 - across } : { left: 100 - depth, top: across };
   };
   const bench = (team: string) => data.lineups.filter((p) => p.team_id === team && !p.starter);
-  const formation = (team: string) => (data.teamStats[team]?.formation as string) || "";
+  const formation = (team: string) => (data.teamStats[team]?.formation as string) || data.formations?.[team] || "";
 
   return (
-    <section className="mp-sheet mp-pitch-card" aria-label="Who was on the pitch">
+    <section className="mp-sheet mp-pitch-card" aria-label={label}>
       <div className="mp-pitch-head">
         <span><b>{data.home.short}</b> {formation(data.home.id)}</span>
-        <span><b>{timeline.label(state.index)}</b> · {state.men[data.home.id]} v {state.men[data.away.id]}</span>
+        <span><b>{clock ?? timeline.label(state.index)}</b> · {state.men[data.home.id]} v {state.men[data.away.id]}</span>
         <span>{formation(data.away.id)} <b>{data.away.short}</b></span>
       </div>
       {portrait && <p className="mp-edge">{data.away.short} defending this end</p>}
@@ -105,7 +106,8 @@ const KIND_TEXT = {
   goal: "Goal", yellow: "Yellow", second_yellow: "Sent off", red: "Sent off", sub: "", var: "VAR",
 } as const;
 
-export function NowPanel({ data, state, timeline }: { data: MatchData; state: MinuteState; timeline: Timeline }) {
+export function NowPanel({ data, state, timeline, clock, men = true }: { data: MatchData; state: MinuteState; timeline: Timeline; clock?: string; men?: boolean }) {
+  const minute = clock ?? timeline.label(state.index);
   const total = state.spell.home + state.spell.away;
   const share = total ? state.spell.away / total : 0.5;
   const lead = share > 0.6 ? data.away.name : share < 0.4 ? data.home.name : null;
@@ -114,16 +116,16 @@ export function NowPanel({ data, state, timeline }: { data: MatchData; state: Mi
   return (
     <section className="mp-sheet mp-now" aria-live="polite">
       <div className="mp-now-score">
-        <span className="mp-min">{timeline.label(state.index)}</span>
+        <span className="mp-min">{minute}</span>
         <span className="mp-sc">{data.home.short} {state.score[0]}<small>–</small>{state.score[1]} {data.away.short}</span>
       </div>
-      <div className="mp-men">On the pitch: <b className={state.men[data.home.id] < 11 ? "down" : ""}>{state.men[data.home.id]}</b> v <b className={state.men[data.away.id] < 11 ? "down" : ""}>{state.men[data.away.id]}</b></div>
+      {men && <div className="mp-men">On the pitch: <b className={state.men[data.home.id] < 11 ? "down" : ""}>{state.men[data.home.id]}</b> v <b className={state.men[data.away.id] < 11 ? "down" : ""}>{state.men[data.away.id]}</b></div>}
       {total > 0 && (
         <p className="mp-spell">
           {state.index < 3 ? "Kick-off." : lead ? <><b>{lead}</b> had the stronger spell over the last ten minutes: {pct}% of the momentum.</> : "Neither side on top over the last ten minutes."}
         </p>
       )}
-      <ol className="mp-events" aria-label={`Events up to ${timeline.label(state.index)}`}>
+      <ol className="mp-events" aria-label={`Events up to ${minute}`}>
         {state.events.length === 0 && <li className="empty">Nothing yet.</li>}
         {state.events.slice().reverse().map((e, k) => (
           <li key={k}>
