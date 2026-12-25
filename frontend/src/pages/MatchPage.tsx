@@ -5,6 +5,7 @@ import { buildTimeline, findPlayer, liveLabel, slots, stateAt, summary, type Mat
 import { MomentumScrubber } from "../components/match/MomentumScrubber";
 import { MatchPitch, NowPanel } from "../components/match/MatchPitch";
 import { FeedLineups } from "../components/match/FeedLineups";
+import { MatchPreview } from "../components/match/MatchPreview";
 import { MatchContext, MatchPlayers, ShotZones, TeamCompare, UpcomingTimelineNote } from "../components/match/MatchSections";
 import "./MatchPage.css";
 
@@ -172,10 +173,14 @@ export function MatchPage() {
           )}
         </>
       ) : (
-        <UpcomingTimelineNote data={data} timeline={timeline} />
-      )}
-      {!played && data.lineupsConfirmed && hasLineups && (
-        <FeedLineups data={data} state={state} slotMap={slotMap} timeline={timeline} title="Confirmed line-ups" note="The teams the clubs have named, from the Premier League feed." />
+        // Before kick-off: the clubs' named teams once the feed has them, then team news and (until then) the estimate.
+        <>
+          <UpcomingTimelineNote data={data} timeline={timeline} />
+          {data.lineupsConfirmed && hasLineups && (
+            <FeedLineups data={data} state={state} slotMap={slotMap} timeline={timeline} title="Confirmed line-ups" note="The teams the clubs have named, from the Premier League feed." />
+          )}
+          <MatchPreview data={data} />
+        </>
       )}
 
       <div className="mp-sec-title"><div><h2>{played ? "Going into the match" : "Before kick-off"}</h2><p>{live ? (data.odds?.chances ? "Form in every competition, the last meetings, and what the bookmakers expected." : "Form in every competition and the last meetings.") : finished ? (data.competitionId === 8 ? "Form in every competition, the last meetings, and who scored FPL points here." : "Form in every competition and the last meetings.") : "Form in every competition, the last meetings, and what the bookmakers expect."}</p></div></div>

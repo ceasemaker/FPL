@@ -30,6 +30,7 @@ DEADLINE = 6  # seconds for one feed request, however many addresses it tries
 PREMATCH_WINDOW = timedelta(minutes=90)  # team sheets are due about an hour before kick-off
 PREMATCH_GRACE = timedelta(hours=3)      # a delayed kick-off: keep the team sheets up
 PREMATCH_TTL = 3 * 60
+GOOD_TTL = 6 * 3600  # how long the last line-ups answer that had players is kept as a fallback
 EVENT_KEYS = ("minute", "period", "team_id", "kind", "player_name", "other_player_name", "detail")
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="live-feed")
 
@@ -90,23 +91,37 @@ def _formations(lineups: dict, home_id: str, away_id: str) -> dict[str, str]:
     return out
 
 
+def _sheets(match_id: str, fresh: dict | None) -> dict:
+    """The line-ups answer to show: ``fresh`` when it names players, else the last answer that did.
+
+    One failed or empty request must not blank team sheets that were already
+    showing, so the last good answer (a few kilobytes) is kept for six hours.
+    """
+    key = f"match-lineups-good:{match_id}"
+    if any((fresh or {}).get(side, {}).get("players") for side in ("home_team", "away_team")):
+        cache.set(key, fresh, GOOD_TTL)
+        return fresh
+    return cache.get(key) or fresh or {}
+
+
 def prematch_lineups(match_id: str, home_id: str, away_id: str) -> dict:
     """Team sheets before kick-off: ``{"lineups": [...], "formations": {team id: "4-3-3"}}``.
 
     One request, cached for three minutes. The feed answers with empty squads
     until the clubs name their teams, and that (or the feed being down) gives
-    empty line-ups here: nothing is shown until there are players to show.
+    empty line-ups here: nothing is shown until there are players to show. Once
+    it has named players, a later failed request keeps showing them.
     """
     key = f"match-prematch-lineups:{match_id}"
     cached = cache.get(key)
     if cached is not None:
         return cached
     try:
-        lineups = _fetch("get_match_lineups", match_id) or {}
-        ttl = PREMATCH_TTL
+        lineups, ttl = _fetch("get_match_lineups", match_id), PREMATCH_TTL
     except Exception as exc:  # the feed being down must not take the page with it
         logger.warning("Pre-match lineups for match %s unavailable: %s", match_id, exc)
-        lineups, ttl = {}, LIVE_TTL
+        lineups, ttl = None, LIVE_TTL
+    lineups = _sheets(match_id, lineups)
     out = {"lineups": _lineup_rows(lineups, None, home_id, away_id), "formations": _formations(lineups, home_id, away_id)}
     cache.set(key, out, ttl)
     return out
@@ -133,7 +148,7 @@ def live_detail(match_id: str, finished: bool = False, home_id: str = "", away_i
             return None
 
     events, sheets, stats = get("get_match_events"), get("get_match_lineups"), get("get_match_stats") or []
-    lineups = sheets or {}
+    lineups = _sheets(match_id, sheets)
     names = {}
     for side in ("home_team", "away_team"):
         for p in (lineups.get(side) or {}).get("players") or []:

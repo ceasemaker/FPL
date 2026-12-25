@@ -22,6 +22,7 @@ from ..models import (
 
 from .live_scores import LIVE_WINDOW, PREMATCH_GRACE, PREMATCH_WINDOW, live_detail, live_fpl_points, live_state, prematch_lineups
 from .match_goals import premier_league_clubs
+from . import match_preview
 
 CACHE_TTL = 15 * 60
 TEAM_STATS = [
@@ -35,12 +36,14 @@ POSITIONS = {"Goalkeeper": "GK", "Defender": "DEF", "Midfielder": "MID", "Forwar
 
 
 def _teams() -> dict[str, dict]:
-    """Opta team id -> name and short code (FPL's code where the club is in FPL)."""
+    """Opta team id -> name and short code. FPL's name and code win where the club is in FPL
+    ("Leeds", not "Leeds United"), so a club is called the same here as on the Matches calendar."""
     teams: dict[str, dict] = {}
     for opta_id, name in TeamSeasonStat.objects.filter(competition_id=8).order_by("season").values_list("opta_team_id", "name"):
         teams[str(opta_id)] = {"name": name, "short": name[:3].upper()}
     for code, name, short in Team.objects.exclude(code=None).values_list("code", "name", "short_name"):
         teams.setdefault(str(code), {"name": name, "short": short})
+        teams[str(code)]["name"] = name or teams[str(code)]["name"]
         teams[str(code)]["short"] = short or teams[str(code)]["short"]
     return teams
 
@@ -149,7 +152,7 @@ def _players_from_lineups(match: PlMatch, lineups: list[dict], goals: list[dict]
 
 
 def build_payload(match_id: str) -> dict | None:
-    key = f"match-page:{match_id}:v4"
+    key = f"match-page:{match_id}:v5"
     cached = cache.get(key)
     if cached:
         return _with_live(cached)
@@ -237,6 +240,8 @@ def build_payload(match_id: str) -> dict | None:
                  for side, team_id in (("home", match.home_team_id), ("away", match.away_team_id))},
         "h2h": _h2h(match, teams),
         "odds": None if finished or not league else _odds(match),
+        # Before kick-off: FPL's injury flags and an estimated XI (match_preview.py).
+        **match_preview.build(match),
     }
     cache.set(key, payload, CACHE_TTL if not finished else CACHE_TTL * 8)
     return _with_live(payload)
@@ -249,6 +254,9 @@ def _with_live(payload: dict) -> dict:
     if payload["status"] != "upcoming" or not payload["kickoff"]:
         return payload
     kickoff, now = datetime.fromisoformat(payload["kickoff"]), timezone.now()
+    if (payload.get("teamNews") or payload.get("likelyXI")) and kickoff <= now:
+        # A payload cached just before kick-off must not show a pre-match estimate once the game has started.
+        payload = {**payload, "teamNews": None, "likelyXI": None}
     if not kickoff - PREMATCH_WINDOW <= now <= kickoff + LIVE_WINDOW:
         return payload
     ids = {"home": payload["home"]["id"], "away": payload["away"]["id"]}
@@ -258,7 +266,9 @@ def _with_live(payload: dict) -> dict:
         if now <= kickoff + PREMATCH_GRACE:
             sheets = prematch_lineups(payload["matchId"], ids["home"], ids["away"])
             if sheets["lineups"]:
-                return {**payload, "lineups": sheets["lineups"], "formations": sheets["formations"], "lineupsConfirmed": True}
+                # The named teams replace the estimate; team news stays until kick-off.
+                return {**payload, "lineups": sheets["lineups"], "formations": sheets["formations"], "lineupsConfirmed": True,
+                        "likelyXI": None}
         return payload
     finished = state["period"] == "FullTime"
     detail = live_detail(payload["matchId"], finished, ids["home"], ids["away"])

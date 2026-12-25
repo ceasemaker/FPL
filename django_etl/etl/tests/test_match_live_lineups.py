@@ -91,6 +91,47 @@ class PreMatchLineupTests(TestCase):
             response = self.client.get("/api/matches/60/")
         self.assertEqual((response.status_code, response.json()["status"], response.json()["lineups"]), (200, "upcoming", []))
 
+    def test_a_failed_request_keeps_the_team_sheets_already_showing(self):
+        self._match(30)
+        with patch(f"{CLIENT}.get_match_lineups", return_value=filled()):
+            first = self._get()
+        self.assertEqual(len(first["lineups"]), 26)
+        for failure in ({"side_effect": TimeoutError("slow")}, {"return_value": EMPTY}, {"return_value": {}}):
+            cache.delete("match-prematch-lineups:60")  # the three-minute answer has run out
+            with patch(f"{CLIENT}.get_match_lineups", **failure) as feed:
+                d = self._get()
+            feed.assert_called_once()
+            self.assertEqual((d["lineupsConfirmed"], d["lineups"], d["formations"]), (True, first["lineups"], first["formations"]), failure)
+        # A newer good answer replaces them.
+        cache.delete("match-prematch-lineups:60")
+        changed = filled()
+        changed["home_team"]["players"][0]["lastName"] = "Late Change"
+        with patch(f"{CLIENT}.get_match_lineups", return_value=changed):
+            self.assertEqual(self._get()["lineups"][0]["name"], "First Late Change")
+
+    def test_confirmed_line_ups_replace_the_likely_xi_but_keep_team_news(self):
+        from ..models import Athlete, MatchLineupPlayer, Team
+
+        villa = Team.objects.create(id=1, code=7, name="Aston Villa", short_name="AVL")
+        Team.objects.create(id=2, code=2, name="Leeds", short_name="LEE")
+        for n in range(1, 12):
+            Athlete.objects.create(id=n, code=n, first_name="P", second_name=str(n), web_name=f"P{n}", team=villa, team_code=7,
+                                   element_type=1 if n == 1 else 2 if n < 6 else 3 if n < 10 else 4)
+        for g in range(1, 4):
+            m = PlMatch.objects.create(season=2026, match_id=f"old{g}", home_team_id="7", away_team_id="99", home_score=1, away_score=0,
+                                       details_synced=True, kickoff=timezone.now() - timedelta(days=7 * g))
+            MatchLineupPlayer.objects.bulk_create([MatchLineupPlayer(match=m, team_id="7", player_id=str(n), name=f"P{n}", starter=True)
+                                                   for n in range(1, 12)])
+        self._match(60)
+        with patch(f"{CLIENT}.get_match_lineups", return_value=EMPTY):
+            before = self._get()
+        self.assertEqual(len(before["likelyXI"]["home"]["players"]), 11)  # nothing named yet: the estimate shows
+        cache.delete("match-prematch-lineups:60")
+        with patch(f"{CLIENT}.get_match_lineups", return_value=filled()):
+            d = self._get()
+        self.assertEqual((d["lineupsConfirmed"], d["likelyXI"]), (True, None))
+        self.assertEqual(d["teamNews"]["home"], {"players": [], "updated": None})
+
     def test_players_without_a_formation_still_split_into_starters_and_bench(self):
         self._match(45)
         with patch(f"{CLIENT}.get_match_lineups", return_value=filled(formation=False)):
@@ -171,6 +212,19 @@ class LiveLineupTests(TestCase):
             d = self.client.get("/api/matches/61/").json()
         self.assertEqual((d["status"], d["score"], d["lineups"]), ("live", [1, 0], []))
         self.assertEqual(d["events"], [])  # no names to put to the cards and substitutions, so none are shown
+
+    def test_a_failed_live_request_keeps_the_line_ups_already_showing(self):
+        self.assertEqual(len(self._get()["lineups"]), 26)
+        cache.delete("match-live-detail:61:v2")  # the one-minute answer has run out
+        self.events["homeTeam"]["subs"].append({"period": "SecondHalf", "playerOnId": "13", "playerOffId": "9", "time": "70",
+                                                "timestamp": "20261226T135818+0000"})
+        with patch(f"{CLIENT}.get_match", return_value={"period": "SecondHalf", "clock": "71", "homeTeam": {"score": 0}, "awayTeam": {"score": 0}}), \
+                patch(f"{CLIENT}.get_match_events", return_value=self.events), \
+                patch(f"{CLIENT}.get_match_lineups", side_effect=TimeoutError("slow")), patch(f"{CLIENT}.get_match_stats", return_value=[]):
+            d = self.client.get("/api/matches/61/").json()
+        rows = {p["player_id"]: p for p in d["lineups"]}
+        self.assertEqual((len(rows), rows["13"]["minute_on"], rows["9"]["minute_off"]), (26, 70, 70))  # the new substitution is applied
+        self.assertEqual([e["player_name"] for e in d["events"] if e["kind"] == "sub"], ["Geovany Quenda", "First Sub13"])
 
     def test_formation_stays_when_the_team_stats_request_fails(self):
         self.assertEqual(self._get()["formations"], {"7": "4-2-3-1", "2": "4-2-3-1"})
