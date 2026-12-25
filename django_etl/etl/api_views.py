@@ -21,6 +21,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
 
 from .models import Athlete, AthletePrediction, AthleteStat, Fixture, FixtureOdds, PriceSnapshot, RawEndpointSnapshot, Team, SofasportHeatmap
+from .services.availability import LANDING_CACHE_KEY, availability_version
 from .services.fixture_market import remove_vig
 from .services import chart_lab, set_pieces
 from .services.decision_dashboard import _live_next_gameweek, build_decision_dashboard
@@ -931,7 +932,6 @@ def _landing_payload() -> dict:
     return response
 
 
-LANDING_CACHE_KEY = "landing-snapshot"
 LANDING_TTL = 60
 
 
@@ -1285,7 +1285,10 @@ def players_list(request):
     page_size = min(max(10, page_size), 1000)  # Between 10 and 1000
     
     # Build cache key based on filters
-    cache_key = f"players_list:search={search}:team={team_filter}:page={page}:size={page_size}:v5"
+    # availability_version() moves when the 15-minute pass sees new team news or
+    # a price change, so this list never serves the morning's flags all day.
+    cache_key = (f"players_list:search={search}:team={team_filter}:page={page}:size={page_size}"
+                 f":v5:a{availability_version()}")
     
     # Try to get from cache first
     cached_response = cache.get(cache_key)
@@ -1443,8 +1446,9 @@ def players_list(request):
         "has_previous": page > 1,
     }
     
-    # Cache for 24 hours (data refreshes daily at 3 AM)
-    cache.set(cache_key, response_data, CACHE_TIMEOUT_24H)
+    # One hour, not 24: the key changes with team news (above), and copies left
+    # under an old key should not sit in the small shared Redis for a day.
+    cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
     
     return JsonResponse(response_data)
 
@@ -1807,8 +1811,9 @@ def dream_team(request):
         }
     }
     
-    # Cache for 24 hours (data refreshes daily at 3 AM)
-    cache.set(cache_key, response_data, CACHE_TIMEOUT_24H)
+    # One hour, not 24: the key changes with team news (above), and copies left
+    # under an old key should not sit in the small shared Redis for a day.
+    cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
     
     return JsonResponse(response_data)
 

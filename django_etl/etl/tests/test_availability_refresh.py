@@ -1,0 +1,124 @@
+"""Team news rides on the 15-minute price-tracker pass (services/availability.py)."""
+from __future__ import annotations
+
+import copy
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.core.cache import cache
+from django.test import TestCase
+
+from ..models import Athlete, Team
+from ..services.availability import availability_version
+from ..services.etl_runner import _sync_athletes
+from ..services.price_changes import refresh_price_changes
+
+TRACKER = {"price_change_percent": "10.0", "price_change_hourly_rate": 5, "price_change_locked_until": None,
+           "price_change_calibrating": False, "price_change_projections": []}
+FIT = {"status": "a", "news": "", "news_added": None, "chance_of_playing_this_round": None,
+       "chance_of_playing_next_round": None, "now_cost": 80, "selected_by_percent": "20.0"}
+BOOTSTRAP = {
+    "game_config": {"settings": {"price_change_deadlines": []}, "status": {"price_change_last_updated": None}},
+    "elements": [
+        {"id": 1, "code": 101, "team": 1, "team_code": 3, "element_type": 3, "web_name": "Saka", **TRACKER, **FIT},
+        {"id": 2, "code": 102, "team": 1, "team_code": 3, "element_type": 3, "web_name": "Rice", **TRACKER, **FIT},
+    ],
+}
+INJURY = {"status": "d", "news": "Hamstring injury - 25% chance of playing", "news_added": "2026-12-25T11:30:00Z",
+          "chance_of_playing_this_round": 25, "chance_of_playing_next_round": 25}
+
+
+def client_for(bootstrap):
+    class Client:
+        def get_bootstrap_static(self):
+            return bootstrap
+    return Client()
+
+
+def with_element(element_id, **changes):
+    bootstrap = copy.deepcopy(BOOTSTRAP)
+    for element in bootstrap["elements"]:
+        if element["id"] == element_id:
+            element.update(changes)
+    return bootstrap
+
+
+class AvailabilityRefreshTests(TestCase):
+    def setUp(self):
+        cache.clear()  # the test settings use an in-memory cache, never Redis
+        team = Team.objects.create(id=1, code=3, name="Arsenal", short_name="ARS")
+        for element in BOOTSTRAP["elements"]:
+            Athlete.objects.create(id=element["id"], code=element["code"], first_name="A", second_name=element["web_name"],
+                                   web_name=element["web_name"], element_type=3, team=team, team_code=3,
+                                   status="a", news="", now_cost=80, selected_by_percent=Decimal("20.0"))
+        refresh_price_changes(client_for(BOOTSTRAP))  # both rows now match the feed
+
+    def test_new_team_news_reaches_the_athlete_row(self):
+        result = refresh_price_changes(client_for(with_element(1, **INJURY)))
+
+        self.assertEqual(result["availabilityUpdated"], 1)
+        saka = Athlete.objects.get(id=1)
+        self.assertEqual((saka.status, saka.news, saka.chance_of_playing_this_round, saka.chance_of_playing_next_round),
+                         ("d", "Hamstring injury - 25% chance of playing", 25, 25))
+        self.assertEqual(saka.news_added.isoformat(), "2026-12-25T11:30:00+00:00")
+        rice = Athlete.objects.get(id=2)
+        self.assertEqual((rice.status, rice.news, rice.chance_of_playing_next_round), ("a", "", None))
+
+    def test_price_and_ownership_follow_the_feed(self):
+        refresh_price_changes(client_for(with_element(2, now_cost=81, selected_by_percent="21.4")))
+
+        rice = Athlete.objects.get(id=2)
+        self.assertEqual((rice.now_cost, rice.selected_by_percent), (81, Decimal("21.40")))
+
+    def test_unchanged_rows_are_not_written(self):
+        with patch.object(Athlete.objects, "bulk_update", wraps=Athlete.objects.bulk_update) as write:
+            result = refresh_price_changes(client_for(BOOTSTRAP))
+            self.assertEqual((result["updated"], result["availabilityUpdated"], write.call_count), (0, 0, 0))
+
+            refresh_price_changes(client_for(with_element(1, **INJURY)))
+            self.assertEqual([[a.id for a in call.args[0]] for call in write.call_args_list], [[1]],
+                             "only the player whose news changed is written")
+
+    def test_a_field_missing_from_the_feed_never_blanks_the_stored_flag(self):
+        refresh_price_changes(client_for(with_element(1, **INJURY)))
+        bare = {**BOOTSTRAP, "elements": [{"id": 1, **TRACKER, "now_cost": None}]}
+
+        self.assertEqual(refresh_price_changes(client_for(bare))["availabilityUpdated"], 0)
+        saka = Athlete.objects.get(id=1)
+        self.assertEqual((saka.status, saka.news, saka.chance_of_playing_next_round, saka.now_cost), ("d", INJURY["news"], 25, 80))
+
+    def test_the_pass_stores_what_the_daily_run_would_store(self):
+        # Same converters as etl_runner._sync_athletes: after the daily run, a pass
+        # over the same download must find nothing to change.
+        elements = [{**e, **INJURY, "first_name": "A", "second_name": e["web_name"]} for e in BOOTSTRAP["elements"]]
+        _sync_athletes(elements)
+
+        self.assertEqual(refresh_price_changes(client_for({**BOOTSTRAP, "elements": elements}))["availabilityUpdated"], 0)
+
+    def test_players_list_shows_the_news_after_the_pass(self):
+        def row():
+            return next(p for p in self.client.get("/api/players/").json()["players"] if p["id"] == 1)
+
+        self.assertEqual((row()["status"], row()["news"], row()["chance"]), ("a", "", None))  # now cached
+
+        refresh_price_changes(client_for(with_element(1, **INJURY)))
+
+        self.assertEqual((row()["status"], row()["news"], row()["chance"], row()["news_added"]),
+                         ("d", "Hamstring injury - 25% chance of playing", 25, "2026-12-25T11:30:00+00:00"))
+
+    def test_home_news_feed_shows_the_news_after_the_pass(self):
+        self.assertEqual(self.client.get("/api/landing/").json()["news"], [])  # now cached for a minute
+
+        refresh_price_changes(client_for(with_element(1, **INJURY)))
+
+        self.assertEqual([(n["id"], n["news"]) for n in self.client.get("/api/landing/").json()["news"]],
+                         [(1, "Hamstring injury - 25% chance of playing")])
+
+    def test_ownership_drift_alone_does_not_rebuild_cached_pages(self):
+        before = availability_version()
+
+        result = refresh_price_changes(client_for(with_element(2, selected_by_percent="20.1")))
+
+        self.assertEqual((result["availabilityUpdated"], availability_version()), (1, before))
+        refresh_price_changes(client_for(with_element(2, selected_by_percent="20.1", now_cost=81)))
+        self.assertNotEqual(availability_version(), before, "a price change does")

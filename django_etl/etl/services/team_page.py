@@ -15,6 +15,7 @@ from django.db.models import Max, Q
 
 from ..models import Athlete, MatchGoal, MatchLineupPlayer, MatchTeamStat, PlMatch, Team
 from . import set_pieces
+from .availability import availability_version
 from .match_page import _round, _teams, went_to_extra_time
 
 CACHE_TTL = 15 * 60
@@ -122,7 +123,7 @@ def build_payload(team_code: str, season: int | None = None) -> dict | None:
     if not seasons:
         return None
     season = season if season in seasons else seasons[0]
-    key = f"team-page:{team_code}:{season}:v3"
+    key = f"team-page:{team_code}:{season}:v3:a{availability_version()}"
     cached = cache.get(key)
     if cached:
         return cached

@@ -15,6 +15,7 @@ from django.core.cache import cache
 from django.db.models import Max, Q
 
 from ..models import AthleteStat, Athlete, Fixture, SofasportHeatmap, GameweekHistory, MatchGoal, MatchLineupPlayer, PlayerSeasonStat, PlMatch
+from .availability import availability_version
 from .match_page import _round, _teams, went_to_extra_time
 from .sample_size import SMALL_SAMPLE, qualifying_minutes
 
@@ -160,7 +161,7 @@ def _compare(code: int, position: int, season: int) -> dict:
 
 
 def build_payload(player_id: int) -> dict | None:
-    key = f"player-page:{player_id}:v3"
+    key = f"player-page:{player_id}:v3:a{availability_version()}"
     cached = cache.get(key)
     if cached:
         return cached
