@@ -649,8 +649,8 @@ export function PriceChangePredictorPage() {
           </div>
           {pulseError && <p className="aero-error" role="alert">{pulseError} <button type="button" className="aero-button" onClick={() => retry("pulse")}>Try again</button></p>}
           {pulseExtraError && <p className="aero-error" role="alert">{pulseExtraError} <button type="button" className="aero-button" onClick={() => retry("pulseExtra")}>Try again</button></p>}
-          {loadState({ loading: pulseLoading, failed: !!pulseError, count: pulseSeries.length }) === "empty" && <div className="predictor-empty">No transfer history has been recorded yet.</div>}
-          {pulseSeries.length > 0 && (
+          {loadState({ loading: pulseLoading, failed: !!pulseError, count: pulseSeries.length + pulseExtraSeries.length }) === "empty" && <div className="predictor-empty">No transfer history has been recorded yet.</div>}
+          {pulseSeries.length + pulseExtraSeries.length > 0 && (
             <MultiLineChart
               series={[...pulseSeries, ...pulseExtraSeries]}
               yLabel="Transfers"

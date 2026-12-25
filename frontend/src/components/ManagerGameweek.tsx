@@ -314,7 +314,7 @@ const ManagerGameweek: React.FC<ManagerGameweekProps> = ({
         {header}
         <div className="error-state">
           <div className="error-icon">⚠️</div>
-          <h3>This team couldn't be loaded</h3>
+          <h3>We couldn't load this gameweek's team</h3>
           <p>{error || "This team couldn't be loaded just now. Try again in a minute."}</p>
           {(retryable || !error) && (
             <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
