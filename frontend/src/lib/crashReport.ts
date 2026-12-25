@@ -1,4 +1,4 @@
-import { track } from "@amplitude/unified";
+import { track } from "./analytics";
 import { crashProperties } from "./crashSafety";
 
 // One named event per crash the visitor actually sees. Reporting must never

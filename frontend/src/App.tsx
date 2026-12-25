@@ -1,12 +1,11 @@
 import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate, Link } from "react-router-dom";
 import { HomePage } from "./pages/HomePage";
-import { PlayersPage } from "./pages/PlayersPage";
-import { ComparePage } from "./pages/ComparePage";
-import { AnalyzeManagerPage } from "./pages/AnalyzeManagerPage";
 
-import { FixturesPage } from "./pages/FixturesPage";
-
+const PlayersPage = lazy(() => import("./pages/PlayersPage").then((m) => ({ default: m.PlayersPage })));
+const ComparePage = lazy(() => import("./pages/ComparePage").then((m) => ({ default: m.ComparePage })));
+const AnalyzeManagerPage = lazy(() => import("./pages/AnalyzeManagerPage").then((m) => ({ default: m.AnalyzeManagerPage })));
+const FixturesPage = lazy(() => import("./pages/FixturesPage").then((m) => ({ default: m.FixturesPage })));
 const PriceMonitorPage = lazy(() => import("./pages/PriceChangePredictorPage").then((m) => ({ default: m.PriceChangePredictorPage })));
 const StatsExplorerPage = lazy(() => import("./pages/StatsExplorerPage").then((m) => ({ default: m.StatsExplorerPage })));
 const ChartLabPage = lazy(() => import("./pages/ChartLabPage").then((m) => ({ default: m.ChartLabPage })));
@@ -37,7 +36,7 @@ export default function App() {
       <Navigation />
       {/* A crash on one page shows a message here; the menu above keeps working. */}
       <RouteErrorBoundary>
-      <Suspense fallback={<div className="page">Loading...</div>}>
+      <Suspense fallback={<RouteSkeleton />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/players" element={<PlayersPage />} />
@@ -73,6 +72,17 @@ export default function App() {
       </Suspense>
       </RouteErrorBoundary>
     </>
+  );
+}
+
+// Shown while a page's script loads. It fills the same column and height as a
+// real page, so nothing jumps when the page arrives.
+function RouteSkeleton() {
+  return (
+    <main className="aero-page route-skeleton" aria-busy="true" aria-label="Loading page">
+      <div className="route-skeleton-title" />
+      <div className="route-skeleton-body" />
+    </main>
   );
 }
 

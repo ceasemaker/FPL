@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -8,6 +9,16 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    resolve: {
+      alias: {
+        // The Amplitude "unified" bundle (session replay, experiments) is no
+        // longer installed. Anything still importing `track` from it gets our
+        // own small wrapper instead of a broken build. Here for branches that
+        // were in flight when the package was removed; delete this and the
+        // matching "paths" line in tsconfig.json once those have merged.
+        "@amplitude/unified": fileURLToPath(new URL("./src/lib/analytics.ts", import.meta.url)),
+      },
+    },
     server: {
       port: 5173,
       proxy: {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { track } from "../lib/analytics";
 import { useNavigate } from "react-router-dom";
 import {
   CHART_LAB_FORMULA,
@@ -228,6 +229,7 @@ export function StatsExplorerPage() {
     try {
       await navigator.clipboard.writeText(window.location.href);
       setToast("Link copied: anyone with it sees this exact view.");
+      track("Stats Explorer Link Copied");
     } catch {
       setToast("Couldn't copy automatically. Copy the address bar instead.");
     }
@@ -237,6 +239,7 @@ export function StatsExplorerPage() {
     const next = [{ name, search }, ...views.filter((v) => v.name !== name)].slice(0, 12);
     setViews(next);
     writeStorage(VIEWS_KEY, next);
+    track("Stats Explorer View Saved", { saved_count: next.length });
     setToast(`Saved "${name}" in this browser.`);
   };
 
@@ -254,6 +257,7 @@ export function StatsExplorerPage() {
       minMinutes: minMinutes,
       selected,
     });
+    track("Stats Explorer Sent To Chart Lab", { player_count: selected.length, per_90: norm === "p90" });
     navigate("/chart-lab");
   };
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { track, trackDebounced } from "../lib/analytics";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePlayers, type Player } from "../hooks/usePlayers";
 import { PlayerModal } from "../components/PlayerModal";
@@ -52,6 +53,7 @@ export function PlayersPage() {
   useEffect(() => () => window.clearTimeout(searchTimer.current), []);
   const changeSearch = (text: string) => {
     setSearch(text);
+    trackDebounced("Player Search Used", text.trim() ? { query_length: text.trim().length, page: "players" } : null);
     window.clearTimeout(searchTimer.current);
     searchTimer.current = window.setTimeout(() => {
       writtenSearch.current = text.trim() ? text : "";
@@ -108,6 +110,7 @@ export function PlayersPage() {
   const handleCompare = () => {
     if (selectedPlayers.size < 2) return;
     const playerIds = Array.from(selectedPlayers).join(",");
+    track("Compare Selection Made", { player_count: selectedPlayers.size, source: "players" });
     navigate(`/compare?ids=${playerIds}`);
   };
 
