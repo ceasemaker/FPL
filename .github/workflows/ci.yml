@@ -1,0 +1,84 @@
+name: CI
+
+# Checks every pull request and every push to main. It does not deploy and it
+# does not gate Render: build.sh is unchanged, so a failure here shows up on
+# the pull request but cannot block a production deploy.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push to a pull request replaces the older run. Runs on main are
+  # never cancelled, so every merged commit keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Keep in step with NODE_VERSION in render.yaml (what production builds with).
+  NODE_BUILD_VERSION: 20.0.0
+  # `npm test` uses `node --test --experimental-strip-types`, which Node 20
+  # does not have (it arrived in 22.6). The unit tests run on this instead.
+  NODE_TEST_VERSION: 22
+
+jobs:
+  frontend:
+    name: Frontend (types, build, unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_BUILD_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
+      # Reuses the node_modules installed above. That is safe while the unit
+      # tests import no native addon; if one is added, run `npm ci` again here.
+      - name: Switch to Node ${{ env.NODE_TEST_VERSION }} for the unit tests
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_TEST_VERSION }}
+      - name: Unit tests
+        run: npm test
+
+  backend:
+    name: Backend (Django tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # test_spa_serving needs the built app in frontend/dist, as in production.
+      # Built here as well as in the frontend job on purpose: the two jobs stay
+      # independent, so a frontend failure never hides the backend result.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_BUILD_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: django_etl/requirements.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r django_etl/requirements.txt
+      # No database or Redis service: with no DATABASE_URL the settings use
+      # SQLite, and the test run uses an in-memory cache.
+      - name: Django tests
+        working-directory: django_etl
+        run: python manage.py test etl
