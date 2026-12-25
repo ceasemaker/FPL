@@ -81,6 +81,26 @@
     cursor: pointer;
 }
 
+/* The button fills the heading cell, so the whole cell is the target. */
+.players-table th:has(.pt-sort) {
+    padding: 0;
+}
+
+.pt-sort {
+    display: block;
+    width: 100%;
+    padding: 14px 12px 10px;
+    white-space: nowrap;
+}
+
+.players-table th:first-child .pt-sort {
+    padding-left: 20px;
+}
+
+.players-table th:last-child .pt-sort {
+    padding-right: 20px;
+}
+
 .pt-sort:focus-visible,
 .pc-name-btn:focus-visible {
     outline: 2px solid var(--aero-lime-text);

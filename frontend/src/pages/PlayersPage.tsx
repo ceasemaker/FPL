@@ -44,6 +44,7 @@ export function PlayersPage() {
   useEffect(() => {
     // The address changed without us typing (back button, a link): follow it.
     if (urlSearch !== writtenSearch.current) {
+      window.clearTimeout(searchTimer.current);
       writtenSearch.current = urlSearch;
       setSearch(urlSearch);
     }
@@ -286,6 +287,12 @@ export function PlayersPage() {
 
       {!data ? (
         <p className="aero-loading" role="status">Loading players…</p>
+      ) : data.players.length === 0 ? (
+        // The feed came back empty: that is our data, not the user's filters.
+        <div className="players-none" role="status">
+          <p className="aero-empty">No player data is available right now. Try again in a minute.</p>
+          <button type="button" className="aero-button" onClick={retry} disabled={isLoading}>Try again</button>
+        </div>
       ) : filteredPlayers.length === 0 ? (
         <div className="players-none" role="status">
           <p className="aero-empty">
