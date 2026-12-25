@@ -113,7 +113,7 @@ class PreMatchLineupTests(TestCase):
         self.assertEqual((len(d["lineups"]), [p for p in d["lineups"] if p["starter"]]), (26, []))
 
     def test_delayed_kick_off_keeps_the_team_sheets(self):
-        self._match(-10)  # ten minutes past the hour and the feed still says PreMatch
+        self._match(-45)  # three quarters of an hour late and the feed still says PreMatch
         with patch(f"{CLIENT}.get_match", return_value={"period": "PreMatch", "homeTeam": {"score": None}, "awayTeam": {"score": None}}), \
                 patch(f"{CLIENT}.get_match_lineups", return_value=filled()):
             d = self._get()
@@ -184,12 +184,14 @@ class LiveLineupTests(TestCase):
                 self.client.get("/api/matches/61/")
         ttl = {call.args[0]: call.args[2] for call in store.call_args_list}
         self.assertEqual(ttl["match-live-detail:61:v2"], 60)
-        # With every request answered it is kept for the hour, as before.
-        cache.clear()
-        with patch("etl.services.live_scores.cache.set") as store:
-            self._get(period="FullTime")
-        ttl = {call.args[0]: call.args[2] for call in store.call_args_list}
-        self.assertEqual(ttl["match-live-detail:61:v2"], 3600)
+        # With every request answered it is kept for the hour, as before: also when the
+        # feed's answer is empty squads, which is an answer and not a failure.
+        for sheets in (filled(), EMPTY):
+            cache.clear()
+            with patch("etl.services.live_scores.cache.set") as store:
+                self._get(period="FullTime", lineups=sheets)
+            ttl = {call.args[0]: call.args[2] for call in store.call_args_list}
+            self.assertEqual(ttl["match-live-detail:61:v2"], 3600)
 
     def test_just_finished_match_keeps_them_until_the_nightly_load(self):
         d = self._get(period="FullTime")

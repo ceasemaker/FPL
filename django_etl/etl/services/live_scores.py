@@ -28,7 +28,7 @@ LIVE_WINDOW = timedelta(hours=18)  # covers a 12:30 kick-off until the 3:30am sy
 NOT_STARTED = {"", "PreMatch", "Postponed", "Abandoned", "Cancelled", "Suspended"}
 DEADLINE = 6  # seconds for one feed request, however many addresses it tries
 PREMATCH_WINDOW = timedelta(minutes=90)  # team sheets are due about an hour before kick-off
-PREMATCH_GRACE = timedelta(minutes=30)   # a delayed kick-off: keep the team sheets up
+PREMATCH_GRACE = timedelta(hours=3)      # a delayed kick-off: keep the team sheets up
 PREMATCH_TTL = 3 * 60
 EVENT_KEYS = ("minute", "period", "team_id", "kind", "player_name", "other_player_name", "detail")
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="live-feed")
@@ -132,7 +132,8 @@ def live_detail(match_id: str, finished: bool = False, home_id: str = "", away_i
             logger.warning("Live %s for match %s unavailable: %s", method, match_id, exc)
             return None
 
-    events, lineups, stats = get("get_match_events"), get("get_match_lineups") or {}, get("get_match_stats") or []
+    events, sheets, stats = get("get_match_events"), get("get_match_lineups"), get("get_match_stats") or []
+    lineups = sheets or {}
     names = {}
     for side in ("home_team", "away_team"):
         for p in (lineups.get(side) or {}).get("players") or []:
@@ -157,7 +158,8 @@ def live_detail(match_id: str, finished: bool = False, home_id: str = "", away_i
         # A card or substitution is only shown with a name: without the line-ups there are none to give.
         detail["events"] = [{k: e.get(k, "") for k in EVENT_KEYS} for e in parse_events_feed(events or {}, ids, names) if e["player_name"]]
     # A failed events or line-ups request must not be cached as "nothing happened" for long.
-    complete = events is not None and (not home_id or bool(detail["lineups"]))
+    # (A feed that answers with empty squads has answered: that is kept like any other.)
+    complete = events is not None and sheets is not None
     cache.set(key, detail, LIVE_TTL * 60 if finished and complete else LIVE_TTL)
     return detail
 
