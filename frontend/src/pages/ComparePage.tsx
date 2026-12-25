@@ -254,6 +254,7 @@ export function ComparePage() {
       // Nothing to load yet: the page shows the player picker instead.
       setPlayers([]);
       setError(null);
+      setSettledKey(null);
       return;
     }
 
@@ -638,7 +639,7 @@ export function ComparePage() {
         <header className="aero-card-title">
           <div>
             <h3>Recent form</h3>
-            <p>Last five gameweeks.</p>
+            <p>Each player's last five gameweeks with a game.</p>
           </div>
         </header>
         <div className="compare-columns" style={columns}>
