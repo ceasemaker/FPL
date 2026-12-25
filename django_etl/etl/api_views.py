@@ -20,9 +20,6 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
 
-from .rate_limit import (
-    OPTIMISER_BUSY, acquire_optimiser, check_rate_limit, one_optimiser_at_a_time, rate_limit, too_many_requests,
-)
 from .models import Athlete, AthletePrediction, AthleteStat, Fixture, FixtureOdds, PriceSnapshot, RawEndpointSnapshot, Team, SofasportHeatmap
 from .services.fixture_market import remove_vig
 from .services import chart_lab, set_pieces
@@ -36,7 +33,19 @@ from .services.player_analysis import (
     render_player_report_html,
 )
 
+from .rate_limit import (
+    OPTIMISER_BUSY, acquire_optimiser, check_rate_limit, one_optimiser_at_a_time, rate_limit, too_many_requests,
+)
+
 logger = logging.getLogger(__name__)
+
+# Per-visitor limits for the endpoints that call FPL or do heavy work on the
+# request thread (see etl/rate_limit.py). All far above normal use of the site.
+planner_limit = rate_limit("planner", 30, 60)  # planner, mini-leagues, Rate My Team: up to 21 FPL calls each
+SYNC_CODES_PER_DAY = 20  # new sync codes per visitor per day; each is a database row of up to 64 KB
+
+# The optimiser's budget, in tenths of £m: every FPL squad sits well inside this.
+OPTIMISER_MIN_BUDGET, OPTIMISER_MAX_BUDGET = 500, 1500
 
 
 def _server_error(view):
@@ -50,14 +59,6 @@ PLAYER_IMAGE_BASE = "https://resources.premierleague.com/premierleague25/photos/
 CACHE_TIMEOUT_24H = 86400  # 24 hours - perfect for daily data refresh at 3 AM
 CACHE_TIMEOUT_1H = 3600  # 1 hour for more dynamic data
 CACHE_TIMEOUT_30M = 1800
-
-# Per-visitor limits for the endpoints that call FPL or do heavy work on the
-# request thread (see etl/rate_limit.py). All far above normal use of the site.
-planner_limit = rate_limit("planner", 30, 60)  # planner, mini-leagues, Rate My Team: up to 21 FPL calls each
-SYNC_CODES_PER_DAY = 20  # new sync codes per visitor per day; each is a database row of up to 64 KB
-
-# The optimiser's budget, in tenths of £m: every FPL squad sits well inside this.
-OPTIMISER_MIN_BUDGET, OPTIMISER_MAX_BUDGET = 500, 1500
 
 
 @dataclass
