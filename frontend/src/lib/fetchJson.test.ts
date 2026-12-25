@@ -32,6 +32,19 @@ test("a 404 is told apart from a failure, and the caller's wording wins", async 
   assert.equal(canRetry(e), false);
 });
 
+test("a 404 without the caller's wording never shows the server's text", async () => {
+  const e = await failure(fetchJson("/x", undefined, { fetchImpl: answer('{"error":"Decision artifact is missing: dashboard.json"}', 404), what: "The player model" }));
+  assert.equal(e.message, "The player model couldn't be found.");
+});
+
+test("a rate limit or timeout can be retried", async () => {
+  for (const status of [408, 429]) {
+    const e = await failure(fetchJson("/x", undefined, { fetchImpl: answer('{"error":"Too many requests"}', status), what: "Fixtures" }));
+    assert.equal(e.kind, "server");
+    assert.equal(canRetry(e), true);
+  }
+});
+
 test("a 502 HTML page gives a plain sentence, never a JSON parse error", async () => {
   const e = await failure(fetchJson("/x", undefined, { fetchImpl: answer(HTML_502, 502, "text/html"), what: "Fixtures" }));
   assert.equal(e.kind, "server");

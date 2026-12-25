@@ -84,7 +84,7 @@ export function HomePage(){
 
     {/* A failed /api/landing/ only takes out the cards it feeds; the rest have their own data. */}
     {error&&<p className="command-error" role="alert">
-      The main dashboard feed couldn't be loaded, so the captain pick, gameweek pulse, top movers and news are missing. The other cards are not affected.{" "}
+      The main dashboard feed couldn't be loaded, so the captain pick, gameweek pulse, elite signals, top movers and news are missing. The rest of the page is still up to date.{" "}
       <button type="button" className="aero-button" onClick={reload}>Try again</button>
     </p>}
 

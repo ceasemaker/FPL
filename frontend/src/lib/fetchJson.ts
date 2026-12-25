@@ -65,13 +65,15 @@ export async function fetchJson<T>(url: string, init?: RequestInit, options: Fet
     return body as T;
   }
   if (response.status === 404) {
-    throw new FetchError("not-found", options.notFound ?? serverSentence(body) ?? `${what} couldn't be found.`, 404);
+    // The API's 404 text can name files and scripts, so only the caller's wording is shown.
+    throw new FetchError("not-found", options.notFound ?? `${what} couldn't be found.`, 404);
   }
-  if (response.status >= 400 && response.status < 500) {
+  // A timeout (408) or rate limit (429) is temporary: treated like a server failure, so it can be retried.
+  if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) {
     // The API's own 4xx messages are written for people ("manager_id must be numeric.").
     throw new FetchError("rejected", serverSentence(body) ?? `${what} couldn't be loaded.`, response.status);
   }
-  // 5xx bodies can carry raw exception text, so they are never shown.
+  // These bodies can carry raw exception text, so they are never shown.
   throw new FetchError("server", `${what} couldn't be loaded just now. Try again in a minute.`, response.status);
 }
 

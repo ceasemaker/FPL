@@ -312,6 +312,7 @@ export function DecisionDashboardPage() {
   const [playerAnalysisError, setPlayerAnalysisError] = useState<string | null>(null);
   const [playerAnalysisLoading, setPlayerAnalysisLoading] = useState(true);
   const [catalogueAttempt, setCatalogueAttempt] = useState(0);
+  const [analysisRetryable, setAnalysisRetryable] = useState(false);
 
   const loadManager = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -336,7 +337,7 @@ export function DecisionDashboardPage() {
     setData(null);
     fetchJson<DashboardPayload>(`/api/decision-dashboard/?manager_id=${encodeURIComponent(managerId)}&risk_profile=${profile}`, {
       signal: controller.signal,
-    }, { what: "The decision dashboard" })
+    }, { what: "The decision dashboard", notFound: "The decision model hasn't been built yet, so there is nothing to show here." })
       .then(setData)
       .catch((requestError) => {
         if (isAbort(requestError)) return;
@@ -350,7 +351,7 @@ export function DecisionDashboardPage() {
     const controller = new AbortController();
     setPlayerAnalysisError(null);
     setPlayerAnalysisLoading(true);
-    fetchJson<PlayerCataloguePayload>("/api/decision-dashboard/players/", { signal: controller.signal }, { what: "The player model" })
+    fetchJson<PlayerCataloguePayload>("/api/decision-dashboard/players/", { signal: controller.signal }, { what: "The player model", notFound: "The player model hasn't been built yet." })
       .then((body) => {
         setCatalogue(body);
         const ids = new Set(body.players.map((player) => String(player.id)));
@@ -365,6 +366,7 @@ export function DecisionDashboardPage() {
         // The analysis below only starts once this list has loaded, so stop
         // its "Calculating…" line too.
         setPlayerAnalysisError(errorMessage(requestError, "The player model"));
+        setAnalysisRetryable(canRetry(requestError));
         setPlayerAnalysisLoading(false);
       });
     return () => controller.abort();
@@ -388,6 +390,7 @@ export function DecisionDashboardPage() {
         if (isAbort(requestError)) return;
         setPlayerAnalysis(null);
         setPlayerAnalysisError(errorMessage(requestError, "The player analysis"));
+        setAnalysisRetryable(canRetry(requestError));
         setPlayerAnalysisLoading(false);
       });
     return () => controller.abort();
@@ -459,7 +462,7 @@ export function DecisionDashboardPage() {
         {playerAnalysisError && (
           <div className="decision-error" role="alert">
             {playerAnalysisError}{" "}
-            <button type="button" className="aero-button" onClick={() => setCatalogueAttempt((n) => n + 1)}>Try again</button>
+            {analysisRetryable && <button type="button" className="aero-button" onClick={() => setCatalogueAttempt((n) => n + 1)}>Try again</button>}
           </div>
         )}
         {playerAnalysisLoading && <div className="decision-loading">Calculating minutes, Poisson events, value, and rank exposure...</div>}

@@ -96,10 +96,12 @@ export function FixturesPage() {
   // The rest of the season, for runs and rotation.
   useEffect(() => {
     if (view === "ticker" || season) return;
+    const controller = new AbortController();
     setSeasonError(null);
-    fetchJson<FixtureMatrix>("/api/fixtures/ticker/?horizon=38", undefined, { what: "The rest of the season's fixtures" })
+    fetchJson<FixtureMatrix>("/api/fixtures/ticker/?horizon=38", { signal: controller.signal }, { what: "The rest of the season's fixtures" })
       .then(setSeason)
-      .catch((e) => setSeasonError(errorMessage(e, "The rest of the season's fixtures")));
+      .catch((e) => { if (!isAbort(e)) setSeasonError(errorMessage(e, "The rest of the season's fixtures")); });
+    return () => controller.abort();
   }, [view, season, attempt]);
 
   const modelOn = !!data?.model.available;
@@ -160,7 +162,8 @@ export function FixturesPage() {
       {error && <div className="ms-error" role="alert">{error} <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>}
       {!data && !error && <div className="ms-skeleton" aria-busy="true" />}
 
-      {data && view === "ticker" && (
+      {/* After a failed change of window the old table would sit under controls for the new one. */}
+      {data && !error && view === "ticker" && (
         <>
           <div className="ms-tools fx-window">
             <div className="ms-range" role="group" aria-label="Gameweeks">
