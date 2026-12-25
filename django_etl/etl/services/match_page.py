@@ -20,7 +20,7 @@ from ..models import (
     Athlete, Fixture, FixtureHistory, FixtureOdds, GameweekHistory, MatchGoal, PlMatch, Team, TeamSeasonStat,
 )
 
-from .live_scores import LIVE_WINDOW, live_detail, live_fpl_points, live_state
+from .live_scores import LIVE_WINDOW, PREMATCH_GRACE, PREMATCH_WINDOW, live_detail, live_fpl_points, live_state, prematch_lineups
 from .match_goals import premier_league_clubs
 from . import match_preview
 
@@ -248,26 +248,38 @@ def build_payload(match_id: str) -> dict | None:
 
 
 def _with_live(payload: dict) -> dict:
-    """A match under way (or just over) that has nothing stored yet: score, minute, scorers and team stats from the feed."""
+    """A match about to start, under way or just over that has nothing stored yet, read from the feed:
+    team sheets from 90 minutes before kick-off; then score, minute, scorers, line-ups, cards,
+    substitutions and team stats."""
     if payload["status"] != "upcoming" or not payload["kickoff"]:
         return payload
-    if payload.get("teamNews") or payload.get("likelyXI"):
+    kickoff, now = datetime.fromisoformat(payload["kickoff"]), timezone.now()
+    if (payload.get("teamNews") or payload.get("likelyXI")) and kickoff <= now:
         # A payload cached just before kick-off must not show a pre-match estimate once the game has started.
-        if datetime.fromisoformat(payload["kickoff"]) <= timezone.now():
-            payload = {**payload, "teamNews": None, "likelyXI": None}
-    if not timezone.now() - LIVE_WINDOW <= datetime.fromisoformat(payload["kickoff"]) <= timezone.now():
+        payload = {**payload, "teamNews": None, "likelyXI": None}
+    if not kickoff - PREMATCH_WINDOW <= now <= kickoff + LIVE_WINDOW:
         return payload
-    state = live_state(payload["matchId"])
+    ids = {"home": payload["home"]["id"], "away": payload["away"]["id"]}
+    state = live_state(payload["matchId"]) if now >= kickoff else None
     if not state:
+        # Not under way yet: the clubs' team sheets, once the feed has them.
+        if now <= kickoff + PREMATCH_GRACE:
+            sheets = prematch_lineups(payload["matchId"], ids["home"], ids["away"])
+            if sheets["lineups"]:
+                # The named teams replace the estimate; team news stays until kick-off.
+                return {**payload, "lineups": sheets["lineups"], "formations": sheets["formations"], "lineupsConfirmed": True,
+                        "likelyXI": None}
         return payload
     finished = state["period"] == "FullTime"
-    detail = live_detail(payload["matchId"], finished)
-    ids = {"home": payload["home"]["id"], "away": payload["away"]["id"]}
+    detail = live_detail(payload["matchId"], finished, ids["home"], ids["away"])
     team_stats = {ids[side]: {"formation": t["formation"], **{k: t["stats"].get(k) for k in TEAM_STATS}}
                   for side, t in detail["teams"].items()}
     live = {**payload, "status": "finished" if finished else "live", "score": state["score"],
             "live": None if finished else {"period": state["period"], "clock": state["clock"]},
-            "goals": detail["goals"], "teamStats": team_stats or payload["teamStats"]}
+            "goals": detail["goals"], "teamStats": team_stats or payload["teamStats"],
+            # The XI, substitutions and cards as the feed has them, until the nightly sync stores the match.
+            "lineups": detail.get("lineups") or payload["lineups"], "events": detail.get("events") or payload["events"],
+            "formations": detail.get("formations") or {}}
     if finished and payload["gameweek"] and not payload["players"]:
         # FPL points before the nightly sync stores them; flagged, since bonus may still be to come.
         points = live_fpl_points(payload["gameweek"], payload["home"]["id"], payload["away"]["id"])

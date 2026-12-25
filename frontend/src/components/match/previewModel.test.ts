@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { xiBasis, xiLines } from "./previewModel.ts";
+import { shownLikelyXI, shownTeamNews, xiBasis, xiLines } from "./previewModel.ts";
 
 const p = (name: string, position: string) => ({ fplId: 1, name, position, starts: 3, status: null, chance: null });
 
@@ -13,4 +13,17 @@ test("the XI is laid out from the back and skips an empty line", () => {
 test("the label counts the games the estimate really used", () => {
   assert.equal(xiBasis({ games: 5, players: [] }), "Estimated from the last five league games, not a confirmed team.");
   assert.equal(xiBasis({ games: 3, players: [] }), "Estimated from the last three league games, not a confirmed team.");
+});
+
+test("the estimated XI gives way to confirmed line-ups, and to a game that is on or over", () => {
+  const likelyXI = { home: { games: 5, players: [p("Keeper", "GK")] }, away: null };
+  const teamNews = { home: { players: [], updated: null }, away: null };
+  assert.equal(shownLikelyXI({ status: "upcoming", likelyXI }), likelyXI);
+  assert.equal(shownLikelyXI({ status: "upcoming", lineupsConfirmed: true, likelyXI }), null);
+  assert.equal(shownLikelyXI({ status: "live", likelyXI }), null);
+  assert.equal(shownLikelyXI({ status: "finished", likelyXI }), null);
+  assert.equal(shownLikelyXI({ status: "upcoming" }), null);
+  // Team news stays beside confirmed line-ups until kick-off.
+  assert.equal(shownTeamNews({ status: "upcoming", teamNews }), teamNews);
+  assert.equal(shownTeamNews({ status: "live", teamNews }), null);
 });

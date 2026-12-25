@@ -1,5 +1,15 @@
 // Before kick-off: how the estimated XI is laid out and worded (pure, so it can be tested).
-import type { LikelyPlayer, LikelySide } from "./matchModel";
+import type { LikelyPlayer, LikelySide, MatchData } from "./matchModel";
+
+// The estimate is only for a match that has not started and whose teams have not been
+// named: once the clubs' line-ups are in (or the game is on or over) it is not shown.
+export function shownLikelyXI(d: Pick<MatchData, "status" | "lineupsConfirmed" | "likelyXI">): MatchData["likelyXI"] {
+  return d.status === "upcoming" && !d.lineupsConfirmed ? d.likelyXI ?? null : null;
+}
+// Team news is FPL's flags before kick-off; not shown once the game is on or over.
+export function shownTeamNews(d: Pick<MatchData, "status" | "teamNews">): MatchData["teamNews"] {
+  return d.status === "upcoming" ? d.teamNews ?? null : null;
+}
 
 const LINES: [string, string][] = [["GK", "Goalkeeper"], ["DEF", "Defenders"], ["MID", "Midfielders"], ["FWD", "Forwards"]];
 

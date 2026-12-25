@@ -3,8 +3,10 @@
 Scores, goals and lineups are stored by the nightly sync, so a game that has
 kicked off since has nothing stored yet. The Matches calendar and the Match
 page ask the feed instead: one request per game for the score and minute, three
-more for the Match page's scorers and team stats, each cached for a minute (an
-hour once the game is over). The feed being slow or down leaves a game as it was: every
+more for the Match page's scorers, line-ups, cards, substitutions and team stats,
+each cached for a minute (an hour once the game is over). In the 90 minutes before
+kick-off the Match page asks for the team sheets alone (one request, cached for
+three minutes). The feed being slow or down leaves a game as it was: every
 call has a hard deadline, since a timeout per connection attempt can still
 add up to a minute when the host's addresses don't answer.
 """
@@ -13,6 +15,7 @@ from __future__ import annotations
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from types import SimpleNamespace
 
 from django.core.cache import cache
 
@@ -24,6 +27,11 @@ LIVE_TTL = 60
 LIVE_WINDOW = timedelta(hours=18)  # covers a 12:30 kick-off until the 3:30am sync stores the score
 NOT_STARTED = {"", "PreMatch", "Postponed", "Abandoned", "Cancelled", "Suspended"}
 DEADLINE = 6  # seconds for one feed request, however many addresses it tries
+PREMATCH_WINDOW = timedelta(minutes=90)  # team sheets are due about an hour before kick-off
+PREMATCH_GRACE = timedelta(hours=3)      # a delayed kick-off: keep the team sheets up
+PREMATCH_TTL = 3 * 60
+GOOD_TTL = 6 * 3600  # how long the last line-ups answer that had players is kept as a fallback
+EVENT_KEYS = ("minute", "period", "team_id", "kind", "player_name", "other_player_name", "detail")
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="live-feed")
 
 
@@ -55,13 +63,86 @@ def live_state(match_id: str) -> dict | None:
     return state or None
 
 
-def live_detail(match_id: str, finished: bool = False) -> dict:
-    """Goals so far (scorers named from the live lineups) and each side's team stats and formation.
+def _lineup_rows(lineups: dict, events: dict | None, home_id: str, away_id: str) -> list[dict]:
+    """The feed's squads in the shape stored line-ups have (match_details.parse_lineups).
 
-    ``{"goals": [...], "teams": {"home": {"formation", "stats"}, "away": {...}}}``. Three requests,
-    each on its own: a missing one leaves its part empty rather than losing the rest.
+    A starter is a player in the feed's formation rows. When the feed names the
+    players but gives no formation, the eleven it does not call "Substitute" start;
+    if that is not exactly eleven, nobody is marked a starter rather than guess.
     """
-    key = f"match-live-detail:{match_id}"
+    from .match_details import parse_lineups
+
+    rows = parse_lineups(lineups or {}, {}, SimpleNamespace(home_team_id=home_id, away_team_id=away_id), events)
+    for team_id in (home_id, away_id):
+        squad = [r for r in rows if r["team_id"] == team_id]
+        named = [r for r in squad if r["position"] and r["position"] != "Substitute"]
+        if squad and not any(r["starter"] for r in squad) and len(named) == 11:
+            for r in named:
+                r["starter"] = True
+    return rows
+
+
+def _formations(lineups: dict, home_id: str, away_id: str) -> dict[str, str]:
+    out = {}
+    for side, team_id in (("home", home_id), ("away", away_id)):
+        formation = (((lineups or {}).get(f"{side}_team") or {}).get("formation") or {}).get("formation")
+        if formation:
+            out[team_id] = str(formation)
+    return out
+
+
+def _sheets(match_id: str, fresh: dict | None) -> dict:
+    """The line-ups answer to show: ``fresh`` when it names players, else the last answer that did.
+
+    One failed or empty request must not blank team sheets that were already
+    showing, so the last good answer (a few kilobytes) is kept for six hours.
+    """
+    key = f"match-lineups-good:{match_id}"
+    if not isinstance(fresh, dict):
+        fresh = {}
+    # A side can be missing or null in the feed; that is "no players", not an error.
+    if any(isinstance(fresh.get(side), dict) and fresh[side].get("players") for side in ("home_team", "away_team")):
+        cache.set(key, fresh, GOOD_TTL)
+        return fresh
+    return cache.get(key) or fresh or {}
+
+
+def prematch_lineups(match_id: str, home_id: str, away_id: str) -> dict:
+    """Team sheets before kick-off: ``{"lineups": [...], "formations": {team id: "4-3-3"}}``.
+
+    One request, cached for three minutes. The feed answers with empty squads
+    until the clubs name their teams, and that (or the feed being down) gives
+    empty line-ups here: nothing is shown until there are players to show. Once
+    it has named players, a later failed request keeps showing them.
+    """
+    key = f"match-prematch-lineups:{match_id}"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    try:
+        lineups, ttl = _fetch("get_match_lineups", match_id), PREMATCH_TTL
+    except Exception as exc:  # the feed being down must not take the page with it
+        logger.warning("Pre-match lineups for match %s unavailable: %s", match_id, exc)
+        lineups, ttl = None, LIVE_TTL
+    try:
+        lineups = _sheets(match_id, lineups)
+        out = {"lineups": _lineup_rows(lineups, None, home_id, away_id), "formations": _formations(lineups, home_id, away_id)}
+    except Exception:  # a feed shape we have not seen must not take the match page down
+        logger.exception("Pre-match lineups for match %s could not be read", match_id)
+        out, ttl = {"lineups": [], "formations": {}}, LIVE_TTL
+    cache.set(key, out, ttl)
+    return out
+
+
+def live_detail(match_id: str, finished: bool = False, home_id: str = "", away_id: str = "") -> dict:
+    """Goals so far (scorers named from the live lineups), each side's team stats and formation,
+    and, when the two club ids are given, the line-ups and the cards and substitutions so far.
+
+    ``{"goals": [...], "teams": {"home": {"formation", "stats"}, "away": {...}}, "lineups": [...],
+    "events": [...]}``. Three requests, each on its own: a missing one leaves its part empty
+    rather than losing the rest.
+    """
+    key = f"match-live-detail:{match_id}:v2"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -73,7 +154,8 @@ def live_detail(match_id: str, finished: bool = False) -> dict:
             logger.warning("Live %s for match %s unavailable: %s", method, match_id, exc)
             return None
 
-    events, lineups, stats = get("get_match_events"), get("get_match_lineups") or {}, get("get_match_stats") or []
+    events, sheets, stats = get("get_match_events"), get("get_match_lineups"), get("get_match_stats") or []
+    lineups = _sheets(match_id, sheets)
     names = {}
     for side in ("home_team", "away_team"):
         for p in (lineups.get(side) or {}).get("players") or []:
@@ -88,9 +170,26 @@ def live_detail(match_id: str, finished: bool = False) -> dict:
         if side in ("home", "away"):
             formation = ((lineups.get(f"{side}_team") or {}).get("formation") or {}).get("formation", "")
             teams[side] = {"formation": formation, "stats": entry.get("stats") or {}}
-    detail = {"goals": goals, "teams": teams}
-    # A failed events request must not be cached as "no goals" for long.
-    cache.set(key, detail, LIVE_TTL * 60 if finished and events is not None else LIVE_TTL)
+    detail = {"goals": goals, "teams": teams, "lineups": [], "events": [], "formations": {}}
+    if home_id and away_id:
+        from .match_details import parse_events_feed
+
+        ids = SimpleNamespace(home_team_id=home_id, away_team_id=away_id)
+        try:
+            detail["lineups"] = _lineup_rows(lineups, events, home_id, away_id)
+            detail["formations"] = _formations(lineups, home_id, away_id)
+            # A card or substitution is only shown with a name: without the line-ups there are none to give.
+            detail["events"] = [{k: e.get(k, "") for k in EVENT_KEYS} for e in parse_events_feed(events or {}, ids, names) if e["player_name"]]
+        except Exception:  # a feed shape we have not seen must not take the score and goals down with it
+            logger.exception("Live lineups for match %s could not be read", match_id)
+            detail.update(lineups=[], formations={}, events=[])
+            complete_shapes = False
+        else:
+            complete_shapes = True
+    # A failed events or line-ups request must not be cached as "nothing happened" for long.
+    # (A feed that answers with empty squads has answered: that is kept like any other.)
+    complete = events is not None and sheets is not None and (not (home_id and away_id) or complete_shapes)
+    cache.set(key, detail, LIVE_TTL * 60 if finished and complete else LIVE_TTL)
     return detail
 
 

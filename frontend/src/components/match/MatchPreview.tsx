@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { availability, splitNews } from "../availability";
 import { Crest } from "./icons";
 import type { LikelySide, MatchData, TeamNewsSide, TeamRef } from "./matchModel";
-import { xiBasis, xiLines } from "./previewModel";
+import { shownLikelyXI, shownTeamNews, xiBasis, xiLines } from "./previewModel";
 
 // Before kick-off: FPL's injury flags for both clubs, and (league matches) an
 // estimated XI from recent starts. Neither is a confirmed team sheet, and each
@@ -68,7 +68,7 @@ function XiCard({ team, side }: { team: TeamRef; side: LikelySide | null }) {
 }
 
 export function MatchPreview({ data }: { data: MatchData }) {
-  const news = data.teamNews, xi = data.likelyXI;
+  const news = shownTeamNews(data), xi = shownLikelyXI(data);
   if (!news && !xi) return null;
   return (
     <>

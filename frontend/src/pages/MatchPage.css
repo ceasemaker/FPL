@@ -96,6 +96,17 @@
 .mp-bench b { color: var(--aero-text-dim); font-weight: 600; }
 .mp-bench em { font-style: normal; font-weight: 600; color: var(--aero-text-dim); }
 .mp-bench .used { color: var(--aero-lime-text); }
+/* Line-ups from the feed without formation slots: one list per club. */
+.mp-squads .mp-sheet { padding: 16px; }
+.mp-squads h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-body); }
+.mp-squads h3 img { width: 20px; height: 20px; }
+.mp-squads h3 small, .mp-squads h4 { color: var(--aero-text-muted); font-size: var(--fs-caption); font-weight: 600; }
+.mp-squads h4 { margin: 12px 0 4px; }
+.mp-squads ul { list-style: none; margin: 0; padding: 0; font-size: var(--fs-footnote); }
+.mp-squads li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; padding: 5px 0; border-top: 1px solid var(--aero-line); }
+.mp-squads li:first-child { border-top: 0; }
+.mp-squads li > span:first-child { color: var(--aero-text-muted); font-variant-numeric: tabular-nums; }
+.mp-squads li small { color: var(--aero-text-muted); font-size: var(--fs-caption); }
 
 .mp-now { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .mp-now-score { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
