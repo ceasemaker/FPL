@@ -24,7 +24,10 @@ const BLOCKED_WORDS = new Set([
 // Names that contain a blocked word but describe a count or a size are fine
 // (`query_length`, `league_count`): a number of things identifies nobody.
 const SAFE_ENDINGS = new Set(["length", "count", "size"]);
-const MAX_TEXT = 40;
+// Exact names that contain a blocked word but are known to be safe: the kind of
+// JavaScript error ("TypeError"), which crashSafety.ts already restricts to letters.
+const SAFE_KEYS = new Set(["error_name"]);
+const MAX_TEXT = 80;
 
 function words(key: string): string[] {
   return key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -35,6 +38,7 @@ function words(key: string): string[] {
 export function isBlockedKey(key: string, value?: unknown): boolean {
   const parts = words(key);
   if (!parts.length) return true;
+  if (SAFE_KEYS.has(key)) return false;
   if (SAFE_ENDINGS.has(parts[parts.length - 1]) && typeof value === "number") return false;
   return parts.some((part) => BLOCKED_WORDS.has(part));
 }
@@ -55,10 +59,17 @@ export function scrubProps(props?: EventProps): CleanProps | undefined {
 // manager id (`?manager_id=`, `?manager=`) or what was typed (`?q=`, `?search=`).
 // Those values are blanked before the event leaves the browser; the page path
 // and the other options in the address are kept.
-const PRIVATE_PARAMS = /([?&](?:manager_id|manager|entry|league|search|query|q|code)=)[^&#\s]*/gi;
+//
+// The SDK also records requests that fail (server errors), with the request
+// address split in two: the path, and the query on its own with no leading
+// "?". Our API puts the manager id, league id or sync code in the path
+// (`/api/fpl/entry/123/`), so those path parts are blanked as well.
+const PRIVATE_PARAMS = /((?:^|[?&])(?:manager_id|manager|entry|league|search|query|q|code)=)[^&#\s]*/gi;
+const PRIVATE_PATH_IDS = /(\/(?:entry|planner|league|rate-my-team)\/)\d+/gi;
+const PRIVATE_PATH_CODES = /(\/sync\/)[^/?#\s]+/gi;
 
 export function scrubUrlText(text: string): string {
-  return text.replace(PRIVATE_PARAMS, "$1removed");
+  return text.replace(PRIVATE_PARAMS, "$1removed").replace(PRIVATE_PATH_IDS, "$1removed").replace(PRIVATE_PATH_CODES, "$1removed");
 }
 
 /**
@@ -72,7 +83,7 @@ export function scrubUrlProps(props: unknown, depth = 0): void {
   if (!props || typeof props !== "object" || depth > 4) return;
   const bag = props as Record<string, unknown>;
   for (const [key, value] of Object.entries(bag)) {
-    if (typeof value === "string") { if (value.includes("=")) bag[key] = scrubUrlText(value); }
+    if (typeof value === "string") { if (value.includes("=") || value.includes("/")) bag[key] = scrubUrlText(value); }
     else scrubUrlProps(value, depth + 1);
   }
 }

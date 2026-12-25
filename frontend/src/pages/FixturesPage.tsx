@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { track } from "../lib/analytics";
 import { useEffect, useMemo, useState } from "react";
 import { usePriceChanges } from "../hooks/usePriceChanges";
+import { errorMessage, fetchJson, isAbort } from "../lib/fetchJson";
 import "./FixturesPage.css";
 import "./MatchesPage.css";
 
@@ -74,6 +75,8 @@ export function FixturesPage() {
   const [data, setData] = useState<FixtureMatrix | null>(null);
   const [season, setSeason] = useState<FixtureMatrix | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [seasonError, setSeasonError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [sort, setSort] = useState<"best" | "worst" | "az" | number>("best");
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [partner, setPartner] = useState<number | null>(null);
@@ -87,17 +90,21 @@ export function FixturesPage() {
   useEffect(() => {
     const controller = new AbortController();
     setError(null);
-    fetch(`/api/fixtures/ticker/?horizon=${horizon}${startParam ? `&start=${startParam}` : ""}`, { signal: controller.signal })
-      .then(async (r) => { const body = await r.json(); if (!r.ok) throw new Error(body.error || "Fixtures could not be loaded."); return body as FixtureMatrix; })
+    fetchJson<FixtureMatrix>(`/api/fixtures/ticker/?horizon=${horizon}${startParam ? `&start=${startParam}` : ""}`, { signal: controller.signal }, { what: "Fixtures" })
       .then(setData)
-      .catch((e) => { if (e.name !== "AbortError") setError(e.message); });
+      .catch((e) => { if (!isAbort(e)) setError(errorMessage(e, "Fixtures")); });
     return () => controller.abort();
-  }, [horizon, startParam]);
+  }, [horizon, startParam, attempt]);
   // The rest of the season, for runs and rotation.
   useEffect(() => {
     if (view === "ticker" || season) return;
-    fetch("/api/fixtures/ticker/?horizon=38").then((r) => r.json()).then(setSeason).catch(() => undefined);
-  }, [view, season]);
+    const controller = new AbortController();
+    setSeasonError(null);
+    fetchJson<FixtureMatrix>("/api/fixtures/ticker/?horizon=38", { signal: controller.signal }, { what: "The rest of the season's fixtures" })
+      .then(setSeason)
+      .catch((e) => { if (!isAbort(e)) setSeasonError(errorMessage(e, "The rest of the season's fixtures")); });
+    return () => controller.abort();
+  }, [view, season, attempt]);
 
   const modelOn = !!data?.model.available;
   const effectiveBasis: Basis = !modelOn && (basis === "cs" || basis === "goals") ? "fdr" : basis;
@@ -130,6 +137,7 @@ export function FixturesPage() {
   };
   const totalLabel = effectiveBasis === "cs" ? "Clean sheets" : effectiveBasis === "goals" ? "Goals" : effectiveBasis === "odds" ? "Wins" : "Avg FDR";
   const start = data?.start_gameweek ?? 0;
+  const seasonFailed = <div className="ms-error" role="alert">{seasonError} <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>;
   const first = data ? data.current_gameweek + 1 : 0;
 
   return (
@@ -153,10 +161,11 @@ export function FixturesPage() {
         </div>
       </div>
 
-      {error && <div className="ms-error" role="alert">{error}</div>}
+      {error && <div className="ms-error" role="alert">{error} <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>}
       {!data && !error && <div className="ms-skeleton" aria-busy="true" />}
 
-      {data && view === "ticker" && (
+      {/* After a failed change of window the old table would sit under controls for the new one. */}
+      {data && !error && view === "ticker" && (
         <>
           <div className="ms-tools fx-window">
             <div className="ms-range" role="group" aria-label="Gameweeks">
@@ -226,8 +235,8 @@ export function FixturesPage() {
         </>
       )}
 
-      {view === "runs" && (season ? <Runs data={season} basis={effectiveBasis} /> : <div className="ms-skeleton" aria-busy="true" />)}
-      {view === "rotation" && (season ? <Rotation data={season} basis={effectiveBasis} /> : <div className="ms-skeleton" aria-busy="true" />)}
+      {view === "runs" && (season ? <Runs data={season} basis={effectiveBasis} /> : seasonError ? seasonFailed : <div className="ms-skeleton" aria-busy="true" />)}
+      {view === "rotation" && (season ? <Rotation data={season} basis={effectiveBasis} /> : seasonError ? seasonFailed : <div className="ms-skeleton" aria-busy="true" />)}
     </main>
   );
 }

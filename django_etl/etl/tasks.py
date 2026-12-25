@@ -373,8 +373,10 @@ def update_radar_attributes():
 def refresh_price_changes():
     """FPL's price-change tracker (refreshed by FPL every 15 minutes).
 
-    One bootstrap request and a bulk update of five fields, so it runs in the
-    worker rather than as a Render job.
+    One bootstrap request and a bulk update of the players that changed, so it
+    runs in the worker rather than as a Render job. The same pass refreshes team
+    news (status, news, chance of playing, price, ownership); see
+    etl.services.availability.
     """
     from etl.services.price_changes import refresh_price_changes as refresh
 

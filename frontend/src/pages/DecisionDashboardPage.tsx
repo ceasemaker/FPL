@@ -3,6 +3,8 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SquadOptimizer } from "./OptimizeTeamPage";
 import { holdSentence, managersSentence, trendCaption } from "../components/decisionLab/replaySummary";
+import { canRetry, errorMessage, fetchJson, isAbort } from "../lib/fetchJson";
+import { safeGet, safeSet } from "../lib/safeStorage";
 import "./DecisionDashboardPage.css";
 import "./OptimizeTeamPage.css";
 
@@ -286,7 +288,7 @@ export function DecisionDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   // No fallback ID: a default showed a stranger's team as "My team".
   const [managerId, setManagerId] = useState(() =>
-    searchParams.get("manager_id") || localStorage.getItem("fpl_manager_id") || ""
+    searchParams.get("manager_id") || safeGet("fpl_manager_id") || ""
   );
   const [managerDraft, setManagerDraft] = useState(managerId);
   const mode: LabMode = searchParams.get("mode") === "optimizer" ? "optimizer" : searchParams.get("mode") === "decisions" ? "decisions" : "players";
@@ -299,6 +301,8 @@ export function DecisionDashboardPage() {
   const [profile, setProfile] = useState<RiskProfile>("balanced");
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryable, setRetryable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [catalogue, setCatalogue] = useState<PlayerCataloguePayload | null>(null);
   const [playerA, setPlayerA] = useState("411");
   const [playerB, setPlayerB] = useState("426");
@@ -307,6 +311,8 @@ export function DecisionDashboardPage() {
   const [playerAnalysis, setPlayerAnalysis] = useState<PlayerAnalysisPayload | null>(null);
   const [playerAnalysisError, setPlayerAnalysisError] = useState<string | null>(null);
   const [playerAnalysisLoading, setPlayerAnalysisLoading] = useState(true);
+  const [catalogueAttempt, setCatalogueAttempt] = useState(0);
+  const [analysisRetryable, setAnalysisRetryable] = useState(false);
 
   const loadRequested = useRef(false);
   const loadManager = (event: FormEvent<HTMLFormElement>) => {
@@ -314,10 +320,11 @@ export function DecisionDashboardPage() {
     const nextManagerId = managerDraft.trim();
     if (!/^\d+$/.test(nextManagerId)) {
       setError("Enter the numeric manager ID shown in your FPL team URL.");
+      setRetryable(false);
       return;
     }
-    localStorage.setItem("fpl_manager_id", nextManagerId);
-    localStorage.setItem("optimizer_manager_id", nextManagerId);
+    safeSet("fpl_manager_id", nextManagerId);
+    safeSet("optimizer_manager_id", nextManagerId);
     loadRequested.current = mode === "decisions" && nextManagerId !== managerId; // only an explicit new load is counted
     setManagerId(nextManagerId);
     const params = new URLSearchParams(searchParams);
@@ -332,29 +339,24 @@ export function DecisionDashboardPage() {
     const controller = new AbortController();
     setError(null);
     setData(null);
-    fetch(`/api/decision-dashboard/?manager_id=${encodeURIComponent(managerId)}&risk_profile=${profile}`, {
+    fetchJson<DashboardPayload>(`/api/decision-dashboard/?manager_id=${encodeURIComponent(managerId)}&risk_profile=${profile}`, {
       signal: controller.signal,
-    })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Could not load the decision dashboard.");
-        return body as DashboardPayload;
-      })
+    }, { what: "The decision dashboard", notFound: "The decision model hasn't been built yet, so there is nothing to show here." })
       .then((payload) => { setData(payload); if (counted) track("Manager Team Loaded", { risk_profile: profile }); })
       .catch((requestError) => {
-        if (requestError.name !== "AbortError") { setError(requestError.message); if (counted) track("Manager Team Load Failed", { risk_profile: profile }); }
+        if (isAbort(requestError)) return;
+        setError(errorMessage(requestError, "The decision dashboard"));
+        setRetryable(canRetry(requestError));
+        if (counted) track("Manager Team Load Failed", { risk_profile: profile });
       });
     return () => controller.abort();
-  }, [managerId, profile, mode]);
+  }, [managerId, profile, mode, attempt]);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/decision-dashboard/players/", { signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Could not load the player model.");
-        return body as PlayerCataloguePayload;
-      })
+    setPlayerAnalysisError(null);
+    setPlayerAnalysisLoading(true);
+    fetchJson<PlayerCataloguePayload>("/api/decision-dashboard/players/", { signal: controller.signal }, { what: "The player model", notFound: "The player model hasn't been built yet." })
       .then((body) => {
         setCatalogue(body);
         const ids = new Set(body.players.map((player) => String(player.id)));
@@ -365,10 +367,15 @@ export function DecisionDashboardPage() {
         }
       })
       .catch((requestError) => {
-        if (requestError.name !== "AbortError") setPlayerAnalysisError(requestError.message);
+        if (isAbort(requestError)) return;
+        // The analysis below only starts once this list has loaded, so stop
+        // its "Calculating…" line too.
+        setPlayerAnalysisError(errorMessage(requestError, "The player model"));
+        setAnalysisRetryable(canRetry(requestError));
+        setPlayerAnalysisLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [catalogueAttempt]);
 
   useEffect(() => {
     if (!catalogue || catalogue.is_stale || !playerA) return;
@@ -381,19 +388,18 @@ export function DecisionDashboardPage() {
     });
     setPlayerAnalysisLoading(true);
     setPlayerAnalysisError(null);
-    fetch(`/api/decision-dashboard/player-analysis/?${params}`, { signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Could not calculate player analysis.");
-        return body as PlayerAnalysisPayload;
-      })
-      .then(setPlayerAnalysis)
+    fetchJson<PlayerAnalysisPayload>(`/api/decision-dashboard/player-analysis/?${params}`, { signal: controller.signal }, { what: "The player analysis" })
+      .then((body) => { setPlayerAnalysis(body); setPlayerAnalysisLoading(false); })
       .catch((requestError) => {
-        if (requestError.name !== "AbortError") setPlayerAnalysisError(requestError.message);
-      })
-      .finally(() => setPlayerAnalysisLoading(false));
+        // A cancelled request has been replaced by a newer one, which owns the loading line.
+        if (isAbort(requestError)) return;
+        setPlayerAnalysis(null);
+        setPlayerAnalysisError(errorMessage(requestError, "The player analysis"));
+        setAnalysisRetryable(canRetry(requestError));
+        setPlayerAnalysisLoading(false);
+      });
     return () => controller.abort();
-  }, [catalogue, playerA, playerB, analysisGameweek, analysisHorizon]);
+  }, [catalogue, playerA, playerB, analysisGameweek, analysisHorizon, catalogueAttempt]);
 
   const weakestIds = useMemo(
     () => new Set(data?.signals.weak_spots.map((player) => player.id) ?? []),
@@ -458,7 +464,12 @@ export function DecisionDashboardPage() {
           </label>
         </div>
 
-        {playerAnalysisError && <div className="decision-error">{playerAnalysisError}</div>}
+        {playerAnalysisError && (
+          <div className="decision-error" role="alert">
+            {playerAnalysisError}{" "}
+            {analysisRetryable && <button type="button" className="aero-button" onClick={() => setCatalogueAttempt((n) => n + 1)}>Try again</button>}
+          </div>
+        )}
         {playerAnalysisLoading && <div className="decision-loading">Calculating minutes, Poisson events, value, and rank exposure...</div>}
 
         {!playerAnalysisLoading && playerAnalysis && (
@@ -580,6 +591,7 @@ export function DecisionDashboardPage() {
         <div className="decision-error">
           <strong>We could not load Decision lab for manager {managerId}.</strong>
           <span>{error}</span>
+          {retryable && <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}
           <a href="/analyse">Open Analyse a manager</a>
         </div>
       </main>

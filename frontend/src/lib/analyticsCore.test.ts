@@ -43,7 +43,7 @@ test("counts, sizes, booleans and short options are kept", () => {
 
 test("values that are not short plain values are dropped", () => {
   const clean = scrubProps({
-    reason: "x".repeat(41), contact: "me@example.com", list: [1, 2], nested: { a: 1 }, nothing: null, missing: undefined, bad: Number.NaN, ok: "scatter",
+    reason: "x".repeat(81), contact: "me@example.com", list: [1, 2], nested: { a: 1 }, nothing: null, missing: undefined, bad: Number.NaN, ok: "scatter",
   });
   assert.deepEqual(clean, { ok: "scatter" });
   assert.equal(scrubProps({ manager_id: 1 }), undefined, "nothing left means no properties at all");
@@ -69,6 +69,23 @@ test("manager ids and typed searches are blanked in page addresses, the rest is 
   });
   assert.doesNotThrow(() => scrubUrlProps(undefined));
   assert.equal(scrubUrlText("https://aerofpl.net/players?q=mo%20salah&status=flagged"), "https://aerofpl.net/players?q=removed&status=flagged", "the Players search lives in ?q=");
+});
+
+test("failed-request addresses: ids in the path and a query with no leading ? are blanked", () => {
+  assert.equal(scrubUrlText("manager_id=123456&risk_profile=balanced"), "manager_id=removed&risk_profile=balanced");
+  assert.equal(scrubUrlText("https://aerofpl.net/api/fpl/entry/123456/history/"), "https://aerofpl.net/api/fpl/entry/removed/history/");
+  assert.equal(scrubUrlText("https://aerofpl.net/api/planner/123456/leagues/"), "https://aerofpl.net/api/planner/removed/leagues/");
+  assert.equal(scrubUrlText("/api/planner/league/314/"), "/api/planner/league/removed/");
+  assert.equal(scrubUrlText("/api/planner/sync/abcd-efgh/"), "/api/planner/sync/removed/");
+  assert.equal(scrubUrlText("/api/rate-my-team/123456/"), "/api/rate-my-team/removed/");
+  assert.equal(scrubUrlText("https://aerofpl.net/api/players/311/gameweeks/"), "https://aerofpl.net/api/players/311/gameweeks/", "footballer ids are public");
+  assert.equal(scrubUrlText("https://aerofpl.net/planner"), "https://aerofpl.net/planner");
+});
+
+test("the crash event keeps its properties through the guard", () => {
+  const crash = { path: "/players/:id/report", error_name: "TypeError", chunk_load: false };
+  assert.deepEqual(scrubProps(crash), crash);
+  assert.equal(scrubProps({ team_name: "Salah Bros" }), undefined, "other names are still dropped");
 });
 
 test("addresses nested inside profile updates ($set, $setOnce) are cleaned too", () => {

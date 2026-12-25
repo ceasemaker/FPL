@@ -41,6 +41,8 @@ export function pretendBrowser(referrer: string) {
   g.self = g;
   g.window = g;
   g.fetch = async (_input: unknown, init?: { body?: unknown }) => {
+    // Our own API is "down" here, so the SDK records each call as a failed request.
+    if (String((_input as { url?: string })?.url ?? _input).includes("/api/")) return new Response("{}", { status: 503 });
     try {
       // Larger uploads are gzipped by the SDK, as they are in a real browser.
       const raw = init?.body;

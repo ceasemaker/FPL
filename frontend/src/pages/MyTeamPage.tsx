@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CHIP_NAMES, lineupAt, money, projected, sheetPoints, type ChipKey, type PlannerData } from "../components/planner/planModel";
 import { SquadPitch, type SquadPlayer } from "../components/SquadPitch";
+import { apiErrorMessage } from "../utils/apiError";
 import "./MyTeamPage.css";
 
 // My team (/my-team): your FPL team for the coming gameweek on the pitch, as
@@ -47,7 +48,7 @@ export function MyTeamPage() {
     setLoading(true); setError(null);
     fetch(`/api/planner/${managerId}/`)
       .then(async (r) => {
-        if (!r.ok) throw new Error(r.status === 404 ? "We couldn't find that FPL manager ID. It's the number in your team's points page address." : "Something went wrong loading your team. Try again in a minute.");
+        if (!r.ok) throw new Error(r.status === 404 ? "We couldn't find that FPL manager ID. It's the number in your team's points page address." : await apiErrorMessage(r, "Something went wrong loading your team. Try again in a minute."));
         return r.json() as Promise<PlannerData>;
       })
       .then((d) => {

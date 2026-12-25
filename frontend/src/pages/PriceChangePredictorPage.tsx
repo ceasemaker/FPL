@@ -4,6 +4,8 @@ import "./PriceChangePredictorPage.css";
 import { PlayerModal } from "../components/PlayerModal";
 import { PriceTracker } from "../components/priceChange/PriceTracker";
 import { colour, series as chartSeries } from "../styles/tokens";
+import { errorMessage, fetchJson } from "../lib/fetchJson";
+import { loadState } from "../lib/loadState";
 
 interface PriceSignalPlayer {
   id: number;
@@ -62,6 +64,8 @@ interface PlayerSearchResult {
 }
 
 const formatCost = (cost: number) => `£${(cost / 10).toFixed(1)}m`;
+// The history API answers for up to 50 hand-picked players (PRICE_HISTORY_MAX_PLAYERS).
+const MAX_TRACKED_PLAYERS = 50;
 
 function Sparkline({
   series,
@@ -264,9 +268,18 @@ export function PriceChangePredictorPage() {
   const [modalPlayerId, setModalPlayerId] = useState<number | null>(null);
 
   const [historySeries, setHistorySeries] = useState<PriceHistorySeries[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  // Each section says when its own load failed, and can be asked again.
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [pulseError, setPulseError] = useState<string | null>(null);
+  const [pulseExtraError, setPulseExtraError] = useState<string | null>(null);
+  const [customError, setCustomError] = useState<string | null>(null);
+  const [pulseSearchError, setPulseSearchError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [attempts, setAttempts] = useState({ signals: 0, history: 0, pulse: 0, pulseExtra: 0, custom: 0 });
+  const retry = (key: keyof typeof attempts) => setAttempts((a) => ({ ...a, [key]: a[key] + 1 }));
   const [pulseSeries, setPulseSeries] = useState<PriceHistorySeries[]>([]);
-  const [pulseLoading, setPulseLoading] = useState(false);
+  const [pulseLoading, setPulseLoading] = useState(true);
   const [pulseDirection, setPulseDirection] = useState<"in" | "out">("in");
   const [pulseSearchQuery, setPulseSearchQuery] = useState("");
   const [pulseSearchResults, setPulseSearchResults] = useState<PlayerSearchResult[]>([]);
@@ -290,69 +303,69 @@ export function PriceChangePredictorPage() {
       setLoading(true);
       setError(null);
       try {
-        const response = await fetch("/api/price-predictor/?limit=10");
-        if (!response.ok) throw new Error("Failed to load price predictors.");
-        const payload = (await response.json()) as PredictorResponse;
-        setData(payload);
+        setData(await fetchJson<PredictorResponse>("/api/price-predictor/?limit=10", undefined, { what: "The transfer signals" }));
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load price predictors.");
+        setError(errorMessage(err, "The transfer signals"));
       } finally {
         setLoading(false);
       }
     };
     load();
-  }, []);
+  }, [attempts.signals]);
 
   useEffect(() => {
     const loadHistory = async () => {
       setHistoryLoading(true);
+      setHistoryError(null);
       try {
-        const response = await fetch("/api/price-predictor/history/?top=5&limit=30");
-        if (!response.ok) throw new Error("Failed to load transfer history.");
-        const payload = (await response.json()) as PriceHistoryResponse;
+        const payload = await fetchJson<PriceHistoryResponse>("/api/price-predictor/history/?top=5&limit=30", undefined, { what: "The transfer momentum charts" });
         setHistorySeries(payload.series || []);
       } catch (err) {
-        console.warn(err);
+        setHistoryError(errorMessage(err, "The transfer momentum charts"));
       } finally {
         setHistoryLoading(false);
       }
     };
     loadHistory();
-  }, []);
+  }, [attempts.history]);
 
   useEffect(() => {
+    let alive = true;
     const loadPulse = async () => {
       setPulseLoading(true);
+      setPulseError(null);
       try {
-        const response = await fetch(
-          `/api/price-predictor/history/?top=5&limit=30&direction=${pulseDirection}`
+        const payload = await fetchJson<PriceHistoryResponse>(
+          `/api/price-predictor/history/?top=5&limit=30&direction=${pulseDirection}`, undefined, { what: "The transfer pulse" }
         );
-        if (!response.ok) throw new Error("Failed to load transfer pulse.");
-        const payload = (await response.json()) as PriceHistoryResponse;
-        setPulseSeries(payload.series || []);
+        if (alive) setPulseSeries(payload.series || []);
       } catch (err) {
-        console.warn(err);
+        // The chart on screen belongs to the other direction, so it goes too.
+        if (alive) { setPulseSeries([]); setPulseError(errorMessage(err, "The transfer pulse")); }
       } finally {
-        setPulseLoading(false);
+        if (alive) setPulseLoading(false);
       }
     };
     loadPulse();
-  }, [pulseDirection]);
+    return () => { alive = false; };
+  }, [pulseDirection, attempts.pulse]);
 
   useEffect(() => {
     if (pulseSearchQuery.trim().length < 2) {
+      setPulseSearchError(null);
       setPulseSearchResults([]);
       return;
     }
     const handle = setTimeout(async () => {
       setPulseSearchLoading(true);
+      setPulseSearchError(null);
       try {
-        const response = await fetch(`/api/players/?search=${encodeURIComponent(pulseSearchQuery)}&page=1&page_size=8`);
-        if (!response.ok) throw new Error("Search failed.");
-        const payload = await response.json();
-        setPulseSearchResults(payload.players as PlayerSearchResult[]);
+        const payload = await fetchJson<{ players: PlayerSearchResult[] }>(`/api/players/?search=${encodeURIComponent(pulseSearchQuery)}&page=1&page_size=8`, undefined, { what: "The player search" });
+        setPulseSearchResults(payload.players);
+        if (payload.players.length === 0) setPulseSearchError(`No players match "${pulseSearchQuery.trim()}".`);
       } catch (err) {
-        console.warn(err);
+        setPulseSearchResults([]);
+        setPulseSearchError(errorMessage(err, "The player search"));
       } finally {
         setPulseSearchLoading(false);
       }
@@ -368,34 +381,35 @@ export function PriceChangePredictorPage() {
     const ids = pulseTrackedPlayers.map((player) => player.id).join(",");
     const directions = pulseTrackedPlayers.map((player) => player.direction).join(",");
     const loadPulseExtras = async () => {
+      setPulseExtraError(null);
       try {
-        const response = await fetch(
-          `/api/price-predictor/history/?player_ids=${ids}&directions=${directions}&limit=30`
+        const payload = await fetchJson<PriceHistoryResponse>(
+          `/api/price-predictor/history/?player_ids=${ids}&directions=${directions}&limit=30`, undefined, { what: "The trend for the players you added" }
         );
-        if (!response.ok) throw new Error("Failed to load transfer pulse.");
-        const payload = (await response.json()) as PriceHistoryResponse;
         setPulseExtraSeries(payload.series || []);
       } catch (err) {
-        console.warn(err);
+        setPulseExtraError(errorMessage(err, "The trend for the players you added"));
       }
     };
     loadPulseExtras();
-  }, [pulseTrackedPlayers]);
+  }, [pulseTrackedPlayers, attempts.pulseExtra]);
 
   useEffect(() => {
     if (searchQuery.trim().length < 2) {
+      setSearchError(null);
       setSearchResults([]);
       return;
     }
     const handle = setTimeout(async () => {
       setSearchLoading(true);
+      setSearchError(null);
       try {
-        const response = await fetch(`/api/players/?search=${encodeURIComponent(searchQuery)}&page=1&page_size=8`);
-        if (!response.ok) throw new Error("Search failed.");
-        const payload = await response.json();
-        setSearchResults(payload.players as PlayerSearchResult[]);
+        const payload = await fetchJson<{ players: PlayerSearchResult[] }>(`/api/players/?search=${encodeURIComponent(searchQuery)}&page=1&page_size=8`, undefined, { what: "The player search" });
+        setSearchResults(payload.players);
+        if (payload.players.length === 0) setSearchError(`No players match "${searchQuery.trim()}".`);
       } catch (err) {
-        console.warn(err);
+        setSearchResults([]);
+        setSearchError(errorMessage(err, "The player search"));
       } finally {
         setSearchLoading(false);
       }
@@ -411,20 +425,20 @@ export function PriceChangePredictorPage() {
     const ids = trackedPlayers.map((player) => player.id).join(",");
     const directions = trackedPlayers.map((player) => player.direction).join(",");
     const loadCustom = async () => {
+      setCustomError(null);
       try {
-        const response = await fetch(
-          `/api/price-predictor/history/?player_ids=${ids}&directions=${directions}&limit=30`
+        const payload = await fetchJson<PriceHistoryResponse>(
+          `/api/price-predictor/history/?player_ids=${ids}&directions=${directions}&limit=30`, undefined, { what: "The trend for your tracked players" }
         );
-        if (!response.ok) throw new Error("Failed to load player history.");
-        const payload = (await response.json()) as PriceHistoryResponse;
         setCustomSeries(payload.series || []);
       } catch (err) {
-        console.warn(err);
+        setCustomError(errorMessage(err, "The trend for your tracked players"));
       }
     };
     loadCustom();
-  }, [trackedPlayers]);
+  }, [trackedPlayers, attempts.custom]);
 
+  const historyState = loadState({ loading: historyLoading, failed: !!historyError, count: historySeries.length });
   const topIn = useMemo(() => historySeries.filter((series) => series.direction === "in"), [historySeries]);
   const topOut = useMemo(() => historySeries.filter((series) => series.direction === "out"), [historySeries]);
 
@@ -432,7 +446,7 @@ export function PriceChangePredictorPage() {
     const alreadyAdded = trackedPlayers.some(
       (tracked) => tracked.id === player.id && tracked.direction === searchDirection
     );
-    if (alreadyAdded) return;
+    if (alreadyAdded || trackedPlayers.length >= MAX_TRACKED_PLAYERS) return;
     setTrackedPlayers((prev) => [
       ...prev,
       { id: player.id, web_name: player.web_name, team: player.team, direction: searchDirection },
@@ -446,7 +460,7 @@ export function PriceChangePredictorPage() {
     const alreadyAdded = pulseTrackedPlayers.some(
       (tracked) => tracked.id === player.id && tracked.direction === direction
     );
-    if (alreadyAdded) return;
+    if (alreadyAdded || pulseTrackedPlayers.length >= MAX_TRACKED_PLAYERS) return;
     setPulseTrackedPlayers((prev) => [
       ...prev,
       { id: player.id, web_name: player.web_name, team: player.team, direction },
@@ -504,7 +518,7 @@ export function PriceChangePredictorPage() {
         </div>
       </div>
 
-      {error && <p className="aero-error">{error}</p>}
+      {error && <p className="aero-error" role="alert">{error} <button type="button" className="aero-button" onClick={() => retry("signals")}>Try again</button></p>}
 
       <PriceTracker onOpen={setModalPlayerId} />
 
@@ -607,6 +621,7 @@ export function PriceChangePredictorPage() {
                 placeholder="Search a player to overlay their trend..."
               />
               {pulseSearchLoading && <div className="predictor-search-loading">Searching...</div>}
+              {!pulseSearchLoading && pulseSearchError && <div className="predictor-search-loading" role="status">{pulseSearchError}</div>}
               {pulseSearchResults.length > 0 && (
                 <div className="predictor-search-results">
                   {pulseSearchResults.map((player) => (
@@ -635,7 +650,10 @@ export function PriceChangePredictorPage() {
               </div>
             )}
           </div>
-          {pulseSeries.length > 0 && (
+          {pulseError && <p className="aero-error" role="alert">{pulseError} <button type="button" className="aero-button" onClick={() => retry("pulse")}>Try again</button></p>}
+          {pulseExtraError && <p className="aero-error" role="alert">{pulseExtraError} <button type="button" className="aero-button" onClick={() => retry("pulseExtra")}>Try again</button></p>}
+          {loadState({ loading: pulseLoading, failed: !!pulseError, count: pulseSeries.length + pulseExtraSeries.length }) === "empty" && <div className="predictor-empty">No transfer history has been recorded yet.</div>}
+          {pulseSeries.length + pulseExtraSeries.length > 0 && (
             <MultiLineChart
               series={[...pulseSeries, ...pulseExtraSeries]}
               yLabel="Transfers"
@@ -648,7 +666,8 @@ export function PriceChangePredictorPage() {
       <section className="glow-card predictor-board">
         <div className="glow-card-content">
           {loading && <div className="predictor-loading">Loading signals...</div>}
-          {!loading && data && (
+          {!loading && data && data.risers.length + data.fallers.length === 0 && <div className="predictor-empty">No transfer signals have been recorded yet.</div>}
+          {!loading && data && data.risers.length + data.fallers.length > 0 && (
             <div className="predictor-grid">
               <div>
                 <h3>Strongest net transfers in</h3>
@@ -712,7 +731,9 @@ export function PriceChangePredictorPage() {
             </div>
             {historyLoading && <div className="predictor-loading">Loading charts...</div>}
           </div>
-          <div className="predictor-chart-grid">
+          {historyError && <p className="aero-error" role="alert">{historyError} <button type="button" className="aero-button" onClick={() => retry("history")}>Try again</button></p>}
+          {historyState === "empty" && <div className="predictor-empty">No transfer history has been recorded yet.</div>}
+          {historyState === "ready" && <div className="predictor-chart-grid">
             <div>
               <h3>Top 5 In</h3>
               <div className="predictor-chart-list">{renderSeriesCards(topIn)}</div>
@@ -721,7 +742,7 @@ export function PriceChangePredictorPage() {
               <h3>Top 5 Out</h3>
               <div className="predictor-chart-list">{renderSeriesCards(topOut)}</div>
             </div>
-          </div>
+          </div>}
         </div>
       </section>
 
@@ -737,6 +758,7 @@ export function PriceChangePredictorPage() {
                 placeholder="Search player..."
               />
               {searchLoading && <span className="predictor-search-loading">Searching...</span>}
+              {!searchLoading && searchError && <span className="predictor-search-loading" role="status">{searchError}</span>}
               {searchResults.length > 0 && (
                 <div className="predictor-search-results">
                   {searchResults.map((player) => (
@@ -762,6 +784,7 @@ export function PriceChangePredictorPage() {
           </div>
 
           {trackedPlayers.length === 0 && <div className="predictor-empty">No players tracked yet.</div>}
+          {trackedPlayers.length > 0 && customError && <p className="aero-error" role="alert">{customError} <button type="button" className="aero-button" onClick={() => retry("custom")}>Try again</button></p>}
           {trackedPlayers.length > 0 && (
             <div className="predictor-chart-list">
               {customSeries.map((series) => (

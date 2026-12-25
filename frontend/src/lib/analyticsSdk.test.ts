@@ -38,6 +38,16 @@ test("the real SDK never sends a manager id or search text in its own first even
   assert.ok(second, "a route change inside the app sends a page view");
   assert.equal(second.event_properties["[Amplitude] Page Location"], "https://aerofpl.net/players?q=removed&status=flagged");
 
+  // A request that fails with a server error is recorded with its address.
+  await fetch("https://aerofpl.net/api/fpl/entry/123456/history/");
+  await fetch("https://aerofpl.net/api/decision-dashboard/?manager_id=123456&risk_profile=balanced");
+  await new Promise((done) => setTimeout(done, 50));
+  await amplitude.flush().promise;
+  const failed = sent.filter((e) => e.event_type === "[Amplitude] Network Request");
+  assert.equal(failed.length, 2, "the SDK recorded both failed requests");
+  assert.equal(failed[0].event_properties["[Amplitude] URL"], "https://aerofpl.net/api/fpl/entry/removed/history/");
+  assert.equal(failed[1].event_properties["[Amplitude] URL Query"], "manager_id=removed&risk_profile=balanced");
+
   // Belt and braces: nothing private anywhere in anything that was sent.
   assert.equal(assertNothingPrivateLeft(), null, "a private value left the browser");
 });

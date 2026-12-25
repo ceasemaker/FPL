@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { buildReport, rankText, type ReportRow } from "../components/seasonReport/reportModel";
 import { loadExplorer } from "../components/statsExplorer/StatSheet";
 import { ordinal, type ExplorerPayload } from "../components/statsExplorer/explorerModel";
+import { FetchError, errorMessage, fetchJson } from "../lib/fetchJson";
 import "./SeasonReportPage.css";
 
 // Season report (/players/:id/report): one player's Premier League season on
@@ -25,15 +26,26 @@ export function SeasonReportPage() {
   const id = Number(playerId);
   const [params, setParams] = useSearchParams();
   const [info, setInfo] = useState<PageInfo | null | undefined>(undefined);
+  // Why the player's details are missing: no such player, or a load that failed.
+  const [infoError, setInfoError] = useState<{ notFound: boolean; message: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [payload, setPayload] = useState<ExplorerPayload | null | undefined>(undefined);
   const current = info?.season ?? null;
   const season = Number(params.get("season")) || current;
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/players/${id}/page/`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (alive) setInfo(d); }).catch(() => { if (alive) setInfo(null); });
+    setInfo(undefined);
+    setInfoError(null);
+    fetchJson<PageInfo>(`/api/players/${id}/page/`, undefined, { what: "This player's report", notFound: "We couldn't find that player." })
+      .then((d) => { if (alive) setInfo(d); })
+      .catch((e) => {
+        if (!alive) return;
+        setInfo(null);
+        setInfoError({ notFound: e instanceof FetchError && e.kind === "not-found", message: errorMessage(e, "This player's report") });
+      });
     return () => { alive = false; };
-  }, [id]);
+  }, [id, attempt]);
 
   useEffect(() => {
     if (!season) return;
@@ -41,7 +53,7 @@ export function SeasonReportPage() {
     setPayload(undefined);
     loadExplorer(season).then((d) => { if (alive) setPayload(d); });
     return () => { alive = false; };
-  }, [season]);
+  }, [season, attempt]);
 
   const report = useMemo(() => (payload ? buildReport(payload, id, { name: info?.short, finished: !!current && payload.season < current }) : null), [payload, id, info, current]);
   useEffect(() => {
@@ -52,7 +64,16 @@ export function SeasonReportPage() {
   const pick = (s: number) => { const next = new URLSearchParams(params); next.set("season", String(s)); setParams(next, { replace: true }); };
 
   if (info === null) {
-    return <main className="aero-page sr-page"><h1>Season report</h1><p className="aero-error">We couldn't find that player.</p></main>;
+    return (
+      <main className="aero-page sr-page">
+        <h1>Season report</h1>
+        <p className="aero-error" role="alert">
+          {infoError?.message ?? "This player's report couldn't be loaded just now. Try again in a minute."}{" "}
+          {!infoError?.notFound && <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}{" "}
+          <Link to="/players">Back to Players</Link>
+        </p>
+      </main>
+    );
   }
 
   return (
@@ -81,7 +102,7 @@ export function SeasonReportPage() {
       </header>
 
       {payload === undefined && <div className="mp-skeleton tall" aria-busy="true" />}
-      {payload === null && <p className="aero-error">The season's stats couldn't be loaded. Try again in a minute.</p>}
+      {payload === null && <p className="aero-error" role="alert">The season's stats couldn't be loaded. <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p>}
       {payload && !report && <p className="aero-note">No Premier League stats for this player in {label(season!)}.</p>}
 
       {report && (

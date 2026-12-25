@@ -170,7 +170,7 @@ function WatchlistSync() {
     setBusy(true);
     const r = await fetch("/api/planner/sync/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ watchlist: readWatchlist() }) }).catch(() => null);
     setBusy(false);
-    if (!r?.ok) { setMsg("Couldn't create a code. Try again."); return; }
+    if (!r?.ok) { setMsg(r?.status === 429 ? "Too many new codes from your network today. Use a code you already have, or try again tomorrow." : "Couldn't create a code. Try again."); return; }
     const d = await r.json();
     setSyncCode(d.code); setCode(d.code); setMsg(null); track("Planner Sync Created", { from: "watchlist" });
   };

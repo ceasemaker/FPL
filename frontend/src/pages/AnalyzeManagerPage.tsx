@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import ManagerSummary from "../components/ManagerSummary";
 import ManagerHistory from "../components/ManagerHistory";
 import ManagerGameweek from "../components/ManagerGameweek";
+import { safeGet, safeRemove, safeSet } from "../lib/safeStorage";
 import "./AnalyzeManagerPage.css";
 
 export function AnalyzeManagerPage() {
@@ -18,10 +19,10 @@ export function AnalyzeManagerPage() {
 
   // Load from localStorage on mount
   useEffect(() => {
-    const savedManagerId = linkedId ?? localStorage.getItem("fpl_manager_id");
-    const savedView = localStorage.getItem("fpl_manager_view");
+    const savedManagerId = linkedId ?? safeGet("fpl_manager_id");
+    const savedView = safeGet("fpl_manager_view");
     // The gameweek isn't remembered: the page always opens on the latest one.
-    localStorage.removeItem("fpl_selected_gameweek");
+    safeRemove("fpl_selected_gameweek");
 
     if (savedManagerId) {
       setManagerId(savedManagerId);
@@ -35,12 +36,12 @@ export function AnalyzeManagerPage() {
   // Save to localStorage whenever state changes
   useEffect(() => {
     if (activeManagerId && activeManagerId !== linkedId) {
-      localStorage.setItem("fpl_manager_id", activeManagerId);
+      safeSet("fpl_manager_id", activeManagerId);
     }
   }, [activeManagerId]);
 
   useEffect(() => {
-    localStorage.setItem("fpl_manager_view", view);
+    safeSet("fpl_manager_view", view);
   }, [view]);
 
   const handleAnalyze = () => {

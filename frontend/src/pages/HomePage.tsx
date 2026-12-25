@@ -9,6 +9,7 @@ import { Crest } from "../components/match/icons";
 import { PriceChangeBadge } from "../components/priceChange/PriceChange";
 import { SquadPitch, type Squad, type SquadPlayer } from "../components/SquadPitch";
 import type { CaptainRecord, PlayerMover, ValuePlayer } from "../types";
+import { loadState, type LoadState } from "../lib/loadState";
 import "./HomePage.css";
 
 interface Fixture { event:number; opponent:string|null; location:"H"|"A"; difficulty:number|null }
@@ -18,10 +19,11 @@ const positions:Record<string,string>={goalkeepers:"GK",defenders:"DEF",midfield
 
 export function HomePage(){
   const navigate=useNavigate();
-  const {data,isLoading,error}=useLandingData();
-  const {data:elite}=useTop100Template();
-  const {data:values}=useBestValuePlayers();
+  const {data,isLoading,error,reload}=useLandingData();
+  const {data:elite,isLoading:eliteLoading,error:eliteError}=useTop100Template();
+  const {data:values,isLoading:valuesLoading,error:valuesError}=useBestValuePlayers();
   const [fixtures,setFixtures]=useState<FixtureResponse|null>(null);
+  const [fixturesFailed,setFixturesFailed]=useState(false);
   const [modalPlayerId,setModalPlayerId]=useState<number|null>(null);
   const [search,setSearch]=useState("");
 
@@ -30,7 +32,7 @@ export function HomePage(){
     fetch("/api/fixtures/ticker/?horizon=5",{signal:controller.signal})
       .then(r=>r.ok?r.json():Promise.reject(new Error("Fixtures unavailable")))
       .then(setFixtures)
-      .catch(e=>{if(e.name!=="AbortError")console.error(e)});
+      .catch(e=>{if(e.name!=="AbortError")setFixturesFailed(true)});
     return()=>controller.abort();
   },[]);
 
@@ -63,7 +65,10 @@ export function HomePage(){
   const movers=[...(data?.movers.price.risers??[]).slice(0,2),...(data?.movers.price.fallers??[]).slice(0,1)];
   const moveCount=(data?.movers.price.risers.length??0)+(data?.movers.price.fallers.length??0);
 
-  if(error)return <main className="command-page"><div className="command-error">Dashboard data could not be loaded.</div></main>;
+  // Each card reports its own load: a failed call is never shown as "nothing there".
+  const moversState=loadState({loading:isLoading,failed:!!error,count:data?movers.length:null});
+  const newsState=loadState({loading:isLoading,failed:!!error,count:data?(data.news??[]).length:null});
+  const watchState=loadState({loading:valuesLoading,failed:!!valuesError,count:values?watchlist.length:null});
 
   return <main className="command-page">
     <header className="command-toolbar">
@@ -78,14 +83,20 @@ export function HomePage(){
       </div>
     </div>
 
+    {/* A failed /api/landing/ only takes out the cards it feeds; the rest have their own data. */}
+    {error&&<p className="command-error" role="alert">
+      The main dashboard feed couldn't be loaded, so the captain pick, gameweek pulse, elite signals, top movers and news are missing. The rest of the page is still up to date.{" "}
+      <button type="button" className="aero-button" onClick={reload}>Try again</button>
+    </p>}
+
     <p className="freshness-strip" role="status">
       <strong>Data status</strong>
-      <span>Official FPL snapshot {data?.pulse.last_updated ? new Date(data.pulse.last_updated).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "not yet available"}</span>
+      <span>Official FPL snapshot {data?.pulse.last_updated ? new Date(data.pulse.last_updated).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : isLoading ? "loading…" : error ? "couldn't be loaded" : "not yet available"}</span>
       <span>Results through GW{latestCompletedGw??"—"}</span>
       <span>Fixtures GW{nextGw??"—"} onward</span>
     </p>
 
-    {eliteGw!==null&&!eliteIsCurrent&&
+    {eliteGw!==null&&latestCompletedGw!==null&&!eliteIsCurrent&&
       <p className="freshness-note" role="status">
         Elite-manager data is from GW{eliteGw}; the latest completed gameweek is GW{latestCompletedGw??"—"}. Captaincy and template signals are hidden until that sync catches up.
       </p>}
@@ -112,7 +123,7 @@ export function HomePage(){
         : <article className="captain-hero">
             <div className="captain-copy">
               <span className="eyebrow">Captain forecast for GW{nextGw??"—"}</span>
-              <h2>Captain pick <em>{isLoading?"loading…":captainOnHold?"on hold":"unavailable"}</em></h2>
+              <h2>Captain pick <em>{isLoading?"loading…":error?"couldn't be loaded":captainOnHold?"on hold":"unavailable"}</em></h2>
               <div className="captain-metrics">
                 {captainOnHold
                   ? <div className="captain-hold"><span>Our points model hasn't been validated against past gameweeks yet, so we're not naming a captain.</span></div>
@@ -129,7 +140,8 @@ export function HomePage(){
       <div className="command-middle">
         <article className="command-card outlook-card">
           <CardTitle title="Five-Week Outlook" subtitle={`${easiest?.team_name??"Best fixture run"} · fixture difficulty`}/>
-          <div className="outlook-chart">{(easiest?.fixtures??Array.from({length:5},(_,i)=>({event:i,difficulty:null,opponent:"—",location:"H" as const}))).map(f=>{
+          {fixturesFailed&&<p className="card-empty" role="alert">The fixture outlook couldn't be loaded.</p>}
+          {!fixturesFailed&&<div className="outlook-chart">{(easiest?.fixtures??Array.from({length:5},(_,i)=>({event:i,difficulty:null,opponent:"—",location:"H" as const}))).map(f=>{
             const score=f.difficulty?6-f.difficulty:1;
             return <div className="outlook-column" key={f.event}>
               <span className="outlook-score">{f.difficulty??"—"}</span>
@@ -137,7 +149,7 @@ export function HomePage(){
               <strong>GW{f.event||"—"}</strong>
               <small>{f.opponent} ({f.location})</small>
             </div>;
-          })}</div>
+          })}</div>}
         </article>
         <ComingUp/>
       </div>
@@ -146,6 +158,7 @@ export function HomePage(){
         <CardTitle title="Players to Watch" subtitle="Best recent value scores" action="View all" href="/players"/>
         <div className="watch-table">
           <div className="watch-head"><span>Player</span><span>Team</span><span>Position</span><span>Price</span><span>Form</span><span>Value</span></div>
+          <CardStatus state={watchState} loading="Loading players to watch…" failed="Players to watch couldn't be loaded." empty="No value scores yet this season."/>
           {watchlist.map(p=>{
             const filled=Math.max(0,Math.min(5,Math.round(p.form)));
             return <button className="watch-row" key={p.athlete_id} onClick={()=>setModalPlayerId(p.athlete_id)}>
@@ -168,13 +181,21 @@ export function HomePage(){
         <div className="snapshot-grid">
           <div><strong>{latestCompletedGw??"—"}</strong><span>Latest completed GW</span></div>
           <div><strong>{data?.pulse.total_points_current?.toLocaleString()??"—"}</strong><span>Points tracked</span></div>
-          <div><strong>{moveCount}</strong><span>Price moves</span></div>
+          <div><strong>{data?moveCount:"—"}</strong><span>Price moves</span></div>
         </div>
       </article>
 
       <article className="command-card signal-card">
         <CardTitle title="Elite signals" subtitle={eliteIsCurrent?`Top managers · GW${eliteGw}`:undefined}/>
-        {eliteIsCurrent
+        {eliteError
+          ? <p className="card-empty" role="alert">Elite-manager signals couldn't be loaded.</p>
+          : eliteLoading||isLoading
+          ? <p className="card-empty">Loading elite-manager signals…</p>
+          : error
+          ? <p className="card-empty">Hidden for now: we couldn't confirm which gameweek is the latest, so these can't be shown as current.</p>
+          : eliteIsCurrent&&(elite?.most_captained??[]).length===0
+          ? <p className="card-empty">No captaincy picks recorded for GW{eliteGw} yet.</p>
+          : eliteIsCurrent
           ? (elite?.most_captained??[]).slice(0,3).map(p=>
               <div className="signal-row" key={p.athlete_id}>
                 <div><strong>{p.web_name}</strong><span>Captaincy</span></div>
@@ -186,11 +207,13 @@ export function HomePage(){
 
       <article className="command-card movers-card">
         <CardTitle title="Top movers" action="View all" href="/price-monitor"/>
+        <CardStatus state={moversState} loading="Loading price movers…" failed="Price movers couldn't be loaded." empty="No price changes recorded yet."/>
         {movers.map((p,i)=><MoverRow key={`${p.id}-${i}`} player={p} onClick={setModalPlayerId}/>)}
       </article>
 
       <article className="command-card latest-card">
         <CardTitle title="Latest News" action="Review flagged players" href="/players?status=flagged"/>
+        <CardStatus state={newsState} loading="Loading the latest news…" failed="The latest news couldn't be loaded." empty="No injury or availability news right now."/>
         {(data?.news??[]).slice(0,3).map(item=>
           <button className="latest-row" key={item.id} onClick={()=>setModalPlayerId(item.id)}>
             <span className="news-status">+</span>
@@ -216,6 +239,13 @@ function Deadline({gameweek,time}:{gameweek:number;time:string}){
     <b>{left}</b>
     <small>{new Date(time).toLocaleString([],{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small>
   </div>;
+}
+
+// The line a card shows instead of its rows while loading, after a failed
+// load, or when there is truly nothing to list.
+function CardStatus({state,loading,failed,empty}:{state:LoadState;loading:string;failed:string;empty:string}){
+  if(state==="ready")return null;
+  return <p className="card-empty" role={state==="failed"?"alert":undefined}>{state==="loading"?loading:state==="failed"?failed:empty}</p>;
 }
 
 function CardTitle({title,subtitle,action,href}:{title:string;subtitle?:string;action?:string;href?:string}){
@@ -330,18 +360,22 @@ function TopManagersBrowser(){
 interface UpNext { matchId: string; kickoff: string; competitionId: number; competition: string; home: { id: string; short: string }; away: { id: string; short: string }; status: string }
 function ComingUp() {
   const [rows, setRows] = useState<UpNext[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const today = new Date().toLocaleDateString("en-CA");
-    fetch(`/api/matches/calendar/?start=${today}&days=10`).then((r) => (r.ok ? r.json() : null))
-      .then((d) => setRows(d ? (d.matches as UpNext[]).filter((m) => m.status === "upcoming" && new Date(m.kickoff) > new Date()).slice(0, 5) : []))
-      .catch(() => setRows([]));
-  }, []);
+    setFailed(false);
+    fetch(`/api/matches/calendar/?start=${today}&days=10`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((d) => setRows((d.matches as UpNext[]).filter((m) => m.status === "upcoming" && new Date(m.kickoff) > new Date()).slice(0, 5)))
+      .catch(() => setFailed(true));
+  }, [attempt]);
   return <article className="command-card fixtures-brief">
     <CardTitle title="Coming up" subtitle="Every competition" action="Calendar" href="/matches"/>
     <div className="fixture-list">
-      {rows === null && <p className="card-empty">Loading the next games…</p>}
-      {rows?.length === 0 && <p className="card-empty">No games in the next ten days.</p>}
-      {rows?.map((m) => {
+      {failed && <p className="card-empty" role="alert">The next games couldn't be loaded. <button type="button" className="aero-button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p>}
+      {!failed && rows === null && <p className="card-empty">Loading the next games…</p>}
+      {!failed && rows?.length === 0 && <p className="card-empty">No games in the next ten days.</p>}
+      {!failed && rows?.map((m) => {
         const comp = compById(m.competitionId, m.competition);
         return <Link className="fixture-row upnext-row" key={m.matchId} to={`/matches/${m.matchId}`}>
           <span className={`club-chip upnext-tag c-${comp.group}`}>{comp.tag}</span>
