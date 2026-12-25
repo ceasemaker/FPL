@@ -35,8 +35,8 @@ Deployment configuration that tells Render:
 The settings file reads from environment variables with fallbacks:
 
 ```python
-# Example: Reads SECRET_KEY, falls back to DJANGO_SECRET_KEY, then to default
-SECRET_KEY = os.getenv("SECRET_KEY", os.getenv("DJANGO_SECRET_KEY", "insecure-default"))
+# Example: Reads SECRET_KEY, falls back to DJANGO_SECRET_KEY. There is no built-in default.
+SECRET_KEY = os.getenv("SECRET_KEY") or os.getenv("DJANGO_SECRET_KEY")
 ```
 
 ### Supported Variable Names
@@ -45,9 +45,9 @@ The code supports both Render-style and custom environment variable names:
 
 | Setting | Primary Name | Fallback Name | Default |
 |---------|-------------|---------------|---------|
-| Secret Key | `SECRET_KEY` | `DJANGO_SECRET_KEY` | (insecure default) |
+| Secret Key | `SECRET_KEY` | `DJANGO_SECRET_KEY` | None. With `DEBUG` off, gunicorn and Celery refuse to start without it; `manage.py` commands and scripts use a random throwaway key and print a warning. With `DEBUG` on, a fixed local-only key. |
 | Debug Mode | `DEBUG` | `DJANGO_DEBUG` | `False` |
-| Allowed Hosts | `ALLOWED_HOSTS` | `DJANGO_ALLOWED_HOSTS` | `*` |
+| Allowed Hosts | `ALLOWED_HOSTS` | `DJANGO_ALLOWED_HOSTS` | `*` only with `DEBUG` on; otherwise the site's own addresses (aerofpl.net, www, api, `.onrender.com`, localhost) |
 | Database | `DATABASE_URL` | Individual vars | (see below) |
 
 ### Database Configuration
@@ -267,7 +267,8 @@ In Render dashboard:
 
 ## Troubleshooting
 
-### "SECRET_KEY not set"
+### "SECRET_KEY is not set"
+- With `DEBUG` off, gunicorn and Celery stop at startup with this error. Set `SECRET_KEY`, or `DEBUG=true` for local development.
 - **Local**: Ensure `.env` file exists and has `SECRET_KEY=...`
 - **Render**: Check Environment tab, SECRET_KEY should be auto-generated
 
