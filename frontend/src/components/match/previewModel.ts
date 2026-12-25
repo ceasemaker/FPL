@@ -11,5 +11,5 @@ export function xiLines(players: LikelyPlayer[]): { code: string; label: string;
 const WORDS = ["", "one", "two", "three", "four", "five"];
 // The label always says how many games the estimate really rests on.
 export function xiBasis(side: LikelySide): string {
-  return `Estimated from the last ${WORDS[side.games] ?? side.games} league games, not a confirmed team.`;
+  return `Estimated from the last ${WORDS[side.games] || side.games} league games, not a confirmed team.`;
 }

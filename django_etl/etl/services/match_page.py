@@ -251,6 +251,10 @@ def _with_live(payload: dict) -> dict:
     """A match under way (or just over) that has nothing stored yet: score, minute, scorers and team stats from the feed."""
     if payload["status"] != "upcoming" or not payload["kickoff"]:
         return payload
+    if payload.get("teamNews") or payload.get("likelyXI"):
+        # A payload cached just before kick-off must not show a pre-match estimate once the game has started.
+        if datetime.fromisoformat(payload["kickoff"]) <= timezone.now():
+            payload = {**payload, "teamNews": None, "likelyXI": None}
     if not timezone.now() - LIVE_WINDOW <= datetime.fromisoformat(payload["kickoff"]) <= timezone.now():
         return payload
     state = live_state(payload["matchId"])

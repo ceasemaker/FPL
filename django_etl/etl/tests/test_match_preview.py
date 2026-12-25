@@ -120,6 +120,32 @@ class MatchPreviewTests(TestCase):
         self.assertEqual([(p["status"], p["chance"]) for p in players if p["name"] == "P6"], [("d", 50)])
         self.assertEqual([(p["status"], p["chance"]) for p in players if p["name"] == "P7"], [(None, None)])
 
+    def test_every_kind_of_unavailable_is_left_out_of_the_xi(self):
+        for n in range(1, 6):
+            self._game(n, [*range(1, 11), 11 if n > 1 else 12])
+        for code, status, chance in ((2, "n", None), (3, "d", 0), (4, "u", 0)):
+            Athlete.objects.filter(code=code).update(status=status, chance_of_playing_next_round=chance)
+            cache.clear()
+            # Eleven regulars and P12 as the only cover: one out still leaves an eleven, without him.
+            names = [p["name"] for p in self._get()["likelyXI"]["home"]["players"]]
+            self.assertEqual((len(names), f"P{code}" in names, "P12" in names), (11, False, True), status)
+            Athlete.objects.filter(code=code).update(status="a", chance_of_playing_next_round=None)
+
+    def test_fpl_managers_are_not_team_news(self):
+        self._player(self.villa, 900, 5, status="i", news="Not a player")
+        self.assertEqual(self._get()["teamNews"]["home"]["players"], [])
+
+    def test_preview_cached_before_kick_off_is_dropped_once_it_passes(self):
+        from unittest.mock import patch
+
+        Athlete.objects.filter(code=3).update(status="i", chance_of_playing_next_round=0)
+        self.assertEqual(len(self._get()["teamNews"]["home"]["players"]), 1)  # now cached
+        later = self.now + timedelta(days=1, minutes=5)
+        with patch("etl.services.match_page.timezone.now", return_value=later), \
+                patch("etl.services.match_page.live_state", return_value=None):
+            d = self._get()
+        self.assertEqual((d["status"], d["teamNews"], d["likelyXI"]), ("upcoming", None, None))
+
     def test_no_likely_xi_from_too_little(self):
         # Two league games this season (and five last season, which must not count).
         for n in (1, 2):

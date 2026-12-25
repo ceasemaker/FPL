@@ -33,7 +33,8 @@ def _unavailable(status: str | None, chance: int | None) -> bool:
 def _squads(codes: list[str]) -> dict[str, list[dict]]:
     """Each club's current FPL squad by club code; a club outside FPL has no entry."""
     squads: dict[str, list[dict]] = {}
-    rows = Athlete.objects.filter(team__code__in=[int(c) for c in codes if c.isdigit()], removed=False).values(
+    rows = Athlete.objects.filter(team__code__in=[int(c) for c in codes if c.isdigit()], removed=False,
+                                  element_type__in=POSITIONS).values(  # players only, not FPL's managers
         "id", "code", "web_name", "element_type", "status", "news", "news_added", "chance_of_playing_next_round", "team__code")
     for a in rows:
         squads.setdefault(str(a["team__code"]), []).append(a)
