@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import requests
+
 from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
@@ -31,8 +33,10 @@ class PlannerRulesTests(TestCase):
 
 class FakeFPL:
     def get_manager_info(self, manager_id):
-        if manager_id == 404:
-            raise RuntimeError("404")
+        if manager_id == 404:  # refuse the way FPL (through requests) does
+            response = requests.Response()
+            response.status_code = 404
+            raise requests.HTTPError("404 Client Error", response=response)
         return {"player_first_name": "Ann", "player_last_name": "Manager", "name": "Ann's XI", "summary_overall_rank": 1000}
 
     def get_manager_picks(self, manager_id, event):
