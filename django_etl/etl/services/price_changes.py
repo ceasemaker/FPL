@@ -20,6 +20,7 @@ from __future__ import annotations
 import logging
 
 from django.core.cache import cache
+from django.db import transaction
 from django.utils.dateparse import parse_datetime
 
 from ..models import Athlete
@@ -74,7 +75,7 @@ def store_meta(bootstrap: dict) -> dict:
 
 
 def refresh_price_changes(client=None) -> dict:
-    """Update only the tracker fields on every player (cheap; runs every 15 minutes)."""
+    """Update the tracker and team-news fields on players that changed (cheap; runs every 15 minutes)."""
     from .fpl_client import FPLClient
 
     if client is None:
@@ -82,21 +83,42 @@ def refresh_price_changes(client=None) -> dict:
             bootstrap = fpl.get_bootstrap_static()
     else:
         bootstrap = client.get_bootstrap_static()
-    fields = {e["id"]: price_change_fields(e) for e in bootstrap.get("elements", []) if "id" in e}
-    # Write only the players whose tracker moved: between FPL's updates (and
+    from .availability import (AVAILABILITY_FIELDS, availability_fields, changed_fields, is_newsworthy,
+                               mark_availability_changed)
+
+    elements = [e for e in bootstrap.get("elements", []) if "id" in e]
+    fields = {e["id"]: price_change_fields(e) for e in elements}
+    # Team news rides along: status, news, chance of playing, price and ownership
+    # come in the same download, and otherwise wait for the daily 03:30 run.
+    availability = {e["id"]: availability_fields(e) for e in elements}
+    # Write only the players whose values moved: between FPL's updates (and
     # overnight) most rows are unchanged, and rewriting all ~700 every 15 minutes
     # builds a large UPDATE in the worker and churns the 256 MB database.
     changed = []
-    for athlete in Athlete.objects.filter(id__in=fields).only("id", *FIELDS).iterator():
+    flags_changed = []
+    newsworthy = False
+    for athlete in Athlete.objects.filter(id__in=fields).only("id", *FIELDS, *AVAILABILITY_FIELDS).iterator():
         new = fields[athlete.id]
         if any(getattr(athlete, name) != value for name, value in new.items()):
             for name, value in new.items():
                 setattr(athlete, name, value)
             changed.append(athlete)
-    if changed:
-        Athlete.objects.bulk_update(changed, FIELDS, batch_size=200)
+        new_flags = availability[athlete.id]
+        moved = changed_fields(athlete, new_flags)
+        if moved:
+            for name in moved:
+                setattr(athlete, name, new_flags[name])
+            flags_changed.append(athlete)
+            newsworthy = newsworthy or is_newsworthy(moved)
+    with transaction.atomic():
+        if changed:
+            Athlete.objects.bulk_update(changed, FIELDS, batch_size=200)
+        if flags_changed:
+            Athlete.objects.bulk_update(flags_changed, AVAILABILITY_FIELDS, batch_size=200)
+    if newsworthy:
+        mark_availability_changed()
     meta = store_meta(bootstrap)
-    return {"updated": len(changed), "lastUpdated": meta["lastUpdated"]}
+    return {"updated": len(changed), "availabilityUpdated": len(flags_changed), "lastUpdated": meta["lastUpdated"]}
 
 
 def build_payload() -> dict:

@@ -22,6 +22,7 @@ from django.views.decorators.http import require_GET
 
 from .query_params import float_param, int_param, strict_int_param
 from .models import Athlete, AthletePrediction, AthleteStat, Fixture, FixtureOdds, PriceSnapshot, RawEndpointSnapshot, Team, SofasportHeatmap
+from .services.availability import LANDING_CACHE_KEY, availability_version
 from .services.fixture_market import remove_vig
 from .services import chart_lab, set_pieces
 from .services.decision_dashboard import _live_next_gameweek, build_decision_dashboard
@@ -960,7 +961,6 @@ def _landing_payload() -> dict:
     return response
 
 
-LANDING_CACHE_KEY = "landing-snapshot"
 LANDING_TTL = 60
 
 
@@ -1305,7 +1305,10 @@ def players_list(request):
     # stays small: no free-text search, and one of a few page sizes. Anything
     # else is answered straight from the database.
     cacheable = not search and page_size in PLAYERS_CACHED_PAGE_SIZES
-    cache_key = f"players_list:team={team_filter}:page={page}:size={page_size}:v6"
+    # availability_version() moves when the 15-minute pass sees new team news or
+    # a price change, so this list never serves the morning's flags all day.
+    cache_key = (f"players_list:team={team_filter}:page={page}:size={page_size}"
+                 f":v6:a{availability_version()}")
 
     cached_response = cache.get(cache_key) if cacheable else None
     if cached_response:
@@ -1462,10 +1465,12 @@ def players_list(request):
         "has_previous": page > 1,
     }
     
-    # Cache for 24 hours (data refreshes daily at 3 AM). Empty pages (an unknown
-    # club, a page past the end) are not kept: there is no end to those.
+    # One hour, not 24: the key changes with team news (above), and copies left
+    # under an old key should not sit in the small shared Redis for a day. Empty
+    # pages (an unknown club, a page past the end) are not kept: there is no end
+    # to those.
     if cacheable and players_data:
-        cache.set(cache_key, response_data, CACHE_TIMEOUT_24H)
+        cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
     
     return JsonResponse(response_data)
 
@@ -1999,6 +2004,8 @@ def optimize_team(request):
     # the same question within half an hour gets the same answer from the cache.
     cache_key = "optimize-team:" + ":".join(str(v) for v in (
         start_gw, manager_id or "-", horizon, free_transfers, budget, risk_profile, allow_wildcard, include_unavailable,
+        # a player ruled out since the last solve must not be recommended
+        f"a{availability_version()}",
     ))
     cached_payload = cache.get(cache_key)
     if cached_payload is not None:
@@ -2865,7 +2872,7 @@ def best_value_players(request):
     """
     from django.db.models import Sum
     
-    cache_key = "best_value_players"
+    cache_key = f"best_value_players:a{availability_version()}"
     cached = cache.get(cache_key)
     if cached:
         return JsonResponse(cached)

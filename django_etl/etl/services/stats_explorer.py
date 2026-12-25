@@ -18,6 +18,7 @@ from django.db.models import Max
 
 from ..models import Athlete, AthleteStat, Fixture, PlayerSeasonStat, TeamSeasonStat
 from . import chart_lab
+from .availability import availability_version
 from .pl_stats_client import COMPETITIONS
 from .sample_size import SMALL_SAMPLE, qualifying_minutes
 
@@ -187,7 +188,7 @@ def gameweeks_played(season: int) -> int:
 
 def build_payload(season: int) -> dict:
     latest = gameweeks_played(season)
-    cache_key = f"stats_explorer:{season}:gw{latest}:v4"
+    cache_key = f"stats_explorer:{season}:gw{latest}:v4:a{availability_version()}"
     cached = cache.get(cache_key)
     if cached:
         return cached
