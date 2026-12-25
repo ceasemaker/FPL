@@ -35,8 +35,8 @@ Deployment configuration that tells Render:
 The settings file reads from environment variables with fallbacks:
 
 ```python
-# Example: Reads SECRET_KEY, falls back to DJANGO_SECRET_KEY, then to default
-SECRET_KEY = os.getenv("SECRET_KEY", os.getenv("DJANGO_SECRET_KEY", "insecure-default"))
+# Example: Reads SECRET_KEY, falls back to DJANGO_SECRET_KEY. There is no built-in default.
+SECRET_KEY = os.getenv("SECRET_KEY") or os.getenv("DJANGO_SECRET_KEY")
 ```
 
 ### Supported Variable Names
@@ -45,9 +45,9 @@ The code supports both Render-style and custom environment variable names:
 
 | Setting | Primary Name | Fallback Name | Default |
 |---------|-------------|---------------|---------|
-| Secret Key | `SECRET_KEY` | `DJANGO_SECRET_KEY` | (insecure default) |
+| Secret Key | `SECRET_KEY` | `DJANGO_SECRET_KEY` | None. With `DEBUG` off, gunicorn and Celery refuse to start without it; `manage.py` commands and scripts use a random throwaway key and print a warning. With `DEBUG` on, a fixed local-only key. |
 | Debug Mode | `DEBUG` | `DJANGO_DEBUG` | `False` |
-| Allowed Hosts | `ALLOWED_HOSTS` | `DJANGO_ALLOWED_HOSTS` | `*` |
+| Allowed Hosts | `ALLOWED_HOSTS` | `DJANGO_ALLOWED_HOSTS` | `*` only with `DEBUG` on; otherwise the site's own addresses (aerofpl.net, www, api, `.onrender.com`, localhost) |
 | Database | `DATABASE_URL` | Individual vars | (see below) |
 
 ### Database Configuration
@@ -105,6 +105,15 @@ Multiple origins separated by commas.
 | `SOFASCORE_ODDS_WINDOW_DAYS` | `3` | With the budgeted source, only matches this close to kick-off get odds, at most once a day each (about 150 calls a month). |
 | `RENDER_API_KEY` | (none) | Lets the Celery worker start heavy scheduled tasks as Render one-off jobs. On Render without it, those tasks skip. |
 | `FORECAST_IN_WORKER` | `false` | Local only: train the forecast inside the worker instead of in a job. |
+
+### Error monitoring (Sentry)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `SENTRY_DSN` | (none) | Turns on Sentry error reporting for the website, the Celery worker and Render jobs. Without it nothing is sent and the SDK is never loaded. Errors only (no performance tracing), and no IP addresses, cookies or request bodies (`send_default_pii` is off). Copy the DSN from the Sentry project's settings and set it in Render; never commit it. |
+| `SENTRY_ENVIRONMENT` | `production` | Optional label for the environment shown in Sentry. |
+
+`/api/health/data/` is a read-only check for an uptime monitor: it lists each scheduled step with the time it last succeeded, and answers 503 when a step that should be running has not succeeded within its allowance (36 hours for daily steps). `/api/landing/` stays the Render health check.
 
 ### Fixture Odds (key-free by default)
 
@@ -258,7 +267,8 @@ In Render dashboard:
 
 ## Troubleshooting
 
-### "SECRET_KEY not set"
+### "SECRET_KEY is not set"
+- With `DEBUG` off, gunicorn and Celery stop at startup with this error. Set `SECRET_KEY`, or `DEBUG=true` for local development.
 - **Local**: Ensure `.env` file exists and has `SECRET_KEY=...`
 - **Render**: Check Environment tab, SECRET_KEY should be auto-generated
 

@@ -1,12 +1,21 @@
 """
 Proxy views for FPL API to bypass CORS restrictions.
 """
+import logging
 import zlib
 
 import requests
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 from django.core.cache import cache
+
+logger = logging.getLogger(__name__)
+
+
+def _fpl_unreachable(exc):
+    """Log a failed FPL request; the reply does not repeat its text (it names internal hosts)."""
+    logger.warning("FPL API request failed: %s", exc)
+    return JsonResponse({"error": "Could not reach the FPL API. Please try again."}, status=500)
 
 
 def _passthrough(url, cache_key, ttl):
@@ -23,7 +32,7 @@ def _passthrough(url, cache_key, ttl):
     try:
         response = requests.get(url, timeout=15)
     except requests.RequestException as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return _fpl_unreachable(e)
     if response.status_code != 200:
         return JsonResponse({"error": f"FPL returned {response.status_code}"}, status=response.status_code)
     body = response.content
@@ -49,7 +58,7 @@ def proxy_manager_summary(request, manager_id):
             return JsonResponse(data, safe=False)
         return JsonResponse({"error": "Manager not found"}, status=response.status_code)
     except requests.RequestException as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return _fpl_unreachable(e)
 
 
 @require_GET
@@ -70,7 +79,7 @@ def proxy_manager_history(request, manager_id):
             return JsonResponse(data, safe=False)
         return JsonResponse({"error": "History not found"}, status=response.status_code)
     except requests.RequestException as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return _fpl_unreachable(e)
 
 
 @require_GET
@@ -91,7 +100,7 @@ def proxy_manager_picks(request, manager_id, event_id):
             return JsonResponse(data, safe=False)
         return JsonResponse({"error": "Picks not found"}, status=response.status_code)
     except requests.RequestException as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return _fpl_unreachable(e)
 
 
 @require_GET
@@ -124,7 +133,7 @@ def proxy_fixtures(request):
             return JsonResponse(data, safe=False)
         return JsonResponse({"error": "Fixtures not found"}, status=response.status_code)
     except requests.RequestException as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return _fpl_unreachable(e)
 
 
 @require_GET
@@ -145,7 +154,7 @@ def proxy_player_summary(request, player_id):
             return JsonResponse(data, safe=False)
         return JsonResponse({"error": "Player summary not found"}, status=response.status_code)
     except requests.RequestException as e:
-        return JsonResponse({"error": str(e)}, status=500)
+        return _fpl_unreachable(e)
 
 
 
