@@ -40,18 +40,24 @@ interface PlayersResponse {
 
 const API_URL = import.meta.env.VITE_API_PLAYERS_URL ?? "/api/players/";
 
-export function usePlayers(search: string = "") {
+/** What to tell the user when the list can't be loaded; never the raw error. */
+export const PLAYERS_LOAD_ERROR = "We couldn't load the players just now. Check your connection and try again.";
+
+/**
+ * Every player, loaded once. Searching and filtering happen in the browser
+ * (see components/players/playerSearch.ts), so typing never refetches.
+ */
+export function usePlayers() {
   const [data, setData] = useState<PlayersResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
 
-    // Fetch all players (page_size=1000) to allow client-side filtering
     const url = new URL(API_URL, window.location.origin);
-    if (search) url.searchParams.append("search", search);
     url.searchParams.append("page_size", "1000");
 
     fetch(url.toString(), {
@@ -62,6 +68,9 @@ export function usePlayers(search: string = "") {
           throw new Error(`Request failed with status ${response.status}`);
         }
         const payload: PlayersResponse = await response.json();
+        if (!Array.isArray(payload?.players)) {
+          throw new Error("Players response had no player list");
+        }
         if (isMounted) {
           setData(payload);
           setError(null);
@@ -70,8 +79,7 @@ export function usePlayers(search: string = "") {
       .catch((err) => {
         if (isMounted) {
           console.error("Failed to load players", err);
-          setError(err.message ?? "Unexpected error");
-          setData(null);
+          setError(PLAYERS_LOAD_ERROR);
         }
       })
       .finally(() => {
@@ -83,11 +91,12 @@ export function usePlayers(search: string = "") {
     return () => {
       isMounted = false;
     };
-  }, [search]);
+  }, [attempt]);
 
   return {
     data,
     isLoading,
     error,
+    retry: () => setAttempt((n) => n + 1),
   };
 }
