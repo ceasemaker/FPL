@@ -590,7 +590,7 @@ function Suggest({ data, plan, freeSlot, onPlan }: { data: PlannerData; plan: Pl
         r = await fetch(`/api/optimize-team/?manager_id=${data.managerId}&horizon=${horizon}&free_transfers=${plan.freeTransfers ?? data.freeTransfers}`);
         if (r.ok || r.status !== 400) break;
       }
-      if (!r || r.status >= 500) { setState("busy-server"); return; }
+      if (!r || r.status >= 500 || r.status === 429) { setState("busy-server"); return; }  // 429: another solve is running, or too many tries
       if (!r.ok) { setState("error"); return; }
       const body = await r.json() as { gameweeks: { gameweek: number; transfers: { in: { id: number; web_name: string; position: string; now_cost: number }[]; out: { id: number; web_name: string; position: string }[] } }[] };
       const draft: Plan = { name: `Plan ${freeSlot}`, transfers: [] };
@@ -708,7 +708,7 @@ function SyncPanel({ code, managerId, stored, onLinked, onUnlinked, onPulled }: 
   const [msg, setMsg] = useState<string | null>(null);
   const create = async () => {
     const r = await fetch("/api/planner/sync/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ managerId, plans: stored, watchlist: readWatchlist() }) });
-    if (!r.ok) { setMsg("Couldn't create a code. Try again."); return; }
+    if (!r.ok) { setMsg(r.status === 429 ? "Too many new codes from your network today. Use a code you already have, or try again tomorrow." : "Couldn't create a code. Try again."); return; }
     const d = await r.json(); onLinked(d.code); setMsg(null); track("Planner Sync Created");
   };
   const join = async () => {
