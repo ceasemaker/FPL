@@ -174,8 +174,6 @@ class StartupMemoryTests(SimpleTestCase):
             "print('LOADED=' + ','.join(m for m in ('pandas', 'numpy', 'scipy', 'sklearn', 'joblib') if m in sys.modules))\n"
         )
         env = {**os.environ, "DJANGO_SETTINGS_MODULE": "fpl_platform.settings"}
-        # A server process refuses to start without a key, as it does in production.
-        env.setdefault("SECRET_KEY", "startup-memory-test-key")
         out = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2], env=env,
                              capture_output=True, text=True, timeout=120)
         self.assertEqual(out.returncode, 0, out.stderr[-2000:])

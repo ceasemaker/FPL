@@ -70,19 +70,30 @@ def _env(**overrides):
     return env
 
 
-def _server_process(**env):
-    """Import settings the way gunicorn or celery would (not through manage.py)."""
+def _run(args, **env):
     return subprocess.run(
-        [sys.executable, "-c", _READ_SETTINGS],
+        [sys.executable, *args],
         cwd=DJANGO_DIR, env=_env(**env), capture_output=True, text=True, timeout=120,
     )
+
+
+def _script(**env):
+    """Load settings the way a standalone ETL or analysis script does."""
+    return _run(["-c", _READ_SETTINGS], **env)
+
+
+def _gunicorn(**env):
+    """Load the real web app with gunicorn, without binding a port."""
+    return _run(["-m", "gunicorn", "--check-config", "fpl_platform.wsgi:application"], **env)
+
+
+def _celery(**env):
+    """Load the real Celery app; `report` needs no broker connection."""
+    return _run(["-m", "celery", "-A", "fpl_platform", "report"], **env)
 
 
 def _manage_py(code, **env):
-    return subprocess.run(
-        [sys.executable, "manage.py", "shell", "-c", code],
-        cwd=DJANGO_DIR, env=_env(**env), capture_output=True, text=True, timeout=120,
-    )
+    return _run(["manage.py", "shell", "-c", code], **env)
 
 
 def _json(result):
@@ -91,13 +102,30 @@ def _json(result):
 
 
 class SecretKeyTests(SimpleTestCase):
-    def test_server_refuses_to_start_without_a_secret_key_when_debug_is_off(self):
-        result = _server_process()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("SECRET_KEY is not set", result.stderr)
+    def test_gunicorn_and_celery_refuse_to_start_without_a_secret_key_when_debug_is_off(self):
+        for start in (_gunicorn, _celery):
+            with self.subTest(start=start.__name__):
+                result = start()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("SECRET_KEY is not set", result.stdout + result.stderr)
+
+    def test_gunicorn_and_celery_start_with_a_secret_key(self):
+        for start in (_gunicorn, _celery):
+            with self.subTest(start=start.__name__):
+                result = start(SECRET_KEY="k" * 50)
+                self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+
+    def test_standalone_scripts_run_without_a_key_but_never_with_a_known_one(self):
+        # The ETL and analysis scripts call django.setup() directly; they sign
+        # nothing and must keep running on a machine with no key exported.
+        first, second = _script(), _script()
+        key_one, key_two = _json(first)["secret_key"], _json(second)["secret_key"]
+        self.assertGreaterEqual(len(key_one), 50)
+        self.assertNotEqual(key_one, key_two)
+        self.assertIn("SECRET_KEY is not set", first.stderr)
 
     def test_django_secret_key_alias_is_accepted(self):
-        got = _json(_server_process(DJANGO_SECRET_KEY="alias-key"))
+        got = _json(_script(DJANGO_SECRET_KEY="alias-key"))
         self.assertEqual(got["secret_key"], "alias-key")
 
     def test_build_commands_run_without_a_key_but_never_with_a_known_one(self):
@@ -111,7 +139,7 @@ class SecretKeyTests(SimpleTestCase):
         self.assertIn("SECRET_KEY is not set", first.stderr)
 
     def test_local_development_with_debug_on_needs_no_environment(self):
-        got = _json(_server_process(DEBUG="true"))
+        got = _json(_script(DEBUG="true"))
         self.assertTrue(got["debug"])
         self.assertTrue(got["secret_key"])
         self.assertEqual(got["allowed_hosts"], ["*"])
@@ -122,7 +150,7 @@ class SecretKeyTests(SimpleTestCase):
 
 class ProductionSettingsTests(SimpleTestCase):
     def test_debug_off_turns_on_hsts_and_secure_cookies(self):
-        got = _json(_server_process(SECRET_KEY="k" * 50))
+        got = _json(_script(SECRET_KEY="k" * 50))
         self.assertFalse(got["debug"])
         self.assertEqual(got["hsts_seconds"], 7 * 24 * 60 * 60)
         self.assertFalse(got["hsts_subdomains"])
@@ -134,13 +162,13 @@ class ProductionSettingsTests(SimpleTestCase):
         self.assertFalse(got["cors_credentials"])
 
     def test_allowed_hosts_never_falls_back_to_any_host_in_production(self):
-        got = _json(_server_process(SECRET_KEY="k" * 50))
+        got = _json(_script(SECRET_KEY="k" * 50))
         self.assertNotIn("*", got["allowed_hosts"])
         self.assertIn("aerofpl.net", got["allowed_hosts"])
         self.assertIn(".onrender.com", got["allowed_hosts"])
 
     def test_allowed_hosts_from_the_environment_wins(self):
-        got = _json(_server_process(SECRET_KEY="k" * 50, ALLOWED_HOSTS="a.example,b.example"))
+        got = _json(_script(SECRET_KEY="k" * 50, ALLOWED_HOSTS="a.example,b.example"))
         self.assertEqual(got["allowed_hosts"], ["a.example", "b.example"])
 
     def test_https_responses_carry_hsts_and_plain_http_is_not_redirected(self):
@@ -159,7 +187,7 @@ class ProductionSettingsTests(SimpleTestCase):
 
 class ConnectionDetailsNotLoggedTests(SimpleTestCase):
     def test_starting_up_prints_nothing_about_the_database_url(self):
-        result = _server_process(
+        result = _script(
             SECRET_KEY="k" * 50,
             DATABASE_URL="postgresql://dbuser:hunter2@db-host.internal:5432/fpl_db",
         )

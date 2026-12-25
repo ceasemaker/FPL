@@ -13,26 +13,23 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEBUG = env_bool("DEBUG", default=env_bool("DJANGO_DEBUG", default=False))
 
-# manage.py commands (migrate, collectstatic, test) as opposed to the processes
-# that serve traffic or run jobs (gunicorn, celery).
-_IS_MANAGE_PY = os.path.basename(sys.argv[0]) in {"manage.py", "django-admin"}
+def _is_server_process() -> bool:
+    """True for the programs that serve traffic or run jobs (gunicorn, Celery).
+
+    Everything else that loads these settings is a one-off: manage.py commands
+    (the build's migrate and collectstatic, the tests, the dev runserver) and
+    the standalone ETL and analysis scripts that call django.setup().
+    """
+    program = Path(sys.argv[0])
+    name = program.parent.name if program.name == "__main__.py" else program.name  # python -m gunicorn
+    return name in {"gunicorn", "celery", "uvicorn", "daphne", "hypercorn"}
+
 
 SECRET_KEY = os.getenv("SECRET_KEY") or os.getenv("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     if DEBUG:
         SECRET_KEY = "insecure-local-dev-key-debug-only"
-    elif _IS_MANAGE_PY:
-        # The build runs migrate and collectstatic, which never sign anything a
-        # visitor sees. A random key that dies with the process lets them (and
-        # the tests) run without a known, guessable key ever being in use.
-        import secrets
-
-        SECRET_KEY = secrets.token_urlsafe(50)
-        print(
-            "WARNING: SECRET_KEY is not set; using a throwaway key for this command only.",
-            file=sys.stderr,
-        )
-    else:
+    elif _is_server_process():
         from django.core.exceptions import ImproperlyConfigured
 
         raise ImproperlyConfigured(
@@ -40,14 +37,26 @@ if not SECRET_KEY:
             "(or DJANGO_SECRET_KEY) before starting the server or Celery. "
             "For local development set DEBUG=true instead."
         )
+    else:
+        # One-off commands and scripts must keep working without a key (a
+        # missing key must not break the build), but never on a key anyone can
+        # read in the repo: they get a random one that dies with the process.
+        import secrets
+
+        SECRET_KEY = secrets.token_urlsafe(50)
+        print(
+            "WARNING: SECRET_KEY is not set; using a throwaway key for this process only.",
+            file=sys.stderr,
+        )
 
 _allowed_hosts = os.getenv("ALLOWED_HOSTS") or os.getenv("DJANGO_ALLOWED_HOSTS")
 if _allowed_hosts:
-    ALLOWED_HOSTS = _allowed_hosts.split(",")
+    ALLOWED_HOSTS = [host.strip() for host in _allowed_hosts.split(",") if host.strip()]
 elif DEBUG:
     ALLOWED_HOSTS = ["*"]
 else:
     # Never fall back to "any host" in production: use the known addresses.
+    # A safety net only; render.yaml sets ALLOWED_HOSTS and is the real source.
     ALLOWED_HOSTS = [
         "aerofpl.net",
         "www.aerofpl.net",
