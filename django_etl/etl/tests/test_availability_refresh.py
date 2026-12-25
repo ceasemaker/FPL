@@ -115,7 +115,7 @@ class AvailabilityRefreshTests(TestCase):
         refresh_price_changes(client_for(with_element(1, **INJURY)))
         Athlete.objects.filter(id=1).update(cost_change_start_fall=3)
         bare = {**BOOTSTRAP, "elements": [{"id": 1, **TRACKER, "now_cost": None, "cost_change_start_fall": None,
-                                           "news_added": "not a date"}]}
+                                           "news_added": "not a date", "chance_of_playing_next_round": "soon"}]}
 
         self.assertEqual(refresh_price_changes(client_for(bare))["availabilityUpdated"], 0)
         saka = Athlete.objects.get(id=1)

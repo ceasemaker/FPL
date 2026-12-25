@@ -26,21 +26,32 @@ from .etl_runner import _parse_datetime, _to_decimal
 VERSION_KEY = "availability:version"
 LANDING_CACHE_KEY = "landing-snapshot"
 
+def _to_int(value):
+    """An integer column's value, or None when FPL sent something unreadable.
+
+    One bad value must not fail the whole bulk update and lose every player's news.
+    """
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 # Bootstrap key -> how the daily ETL (etl_runner._sync_athletes) stores it. The
 # Athlete column has the same name as the bootstrap key.
 _CONVERTERS = {
     "status": lambda v: v,
     "news": lambda v: v,
     "news_added": _parse_datetime,
-    "chance_of_playing_this_round": lambda v: v,
-    "chance_of_playing_next_round": lambda v: v,
-    "now_cost": lambda v: v,
+    "chance_of_playing_this_round": _to_int,
+    "chance_of_playing_next_round": _to_int,
+    "now_cost": _to_int,
     # The price deltas travel with the price: Home's risers and fallers and the
     # price predictor read them next to now_cost.
-    "cost_change_event": lambda v: v,
-    "cost_change_event_fall": lambda v: v,
-    "cost_change_start": lambda v: v,
-    "cost_change_start_fall": lambda v: v,
+    "cost_change_event": _to_int,
+    "cost_change_event_fall": _to_int,
+    "cost_change_start": _to_int,
+    "cost_change_start_fall": _to_int,
     "selected_by_percent": _to_decimal,
 }
 AVAILABILITY_FIELDS = list(_CONVERTERS)
