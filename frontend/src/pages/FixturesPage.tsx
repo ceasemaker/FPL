@@ -81,7 +81,7 @@ export function FixturesPage() {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) { if (v == null) next.delete(k); else next.set(k, v); }
     setParams(next, { replace: true });
-    track("Fixtures Filter Changed", { filter: Object.keys(patch).join(",") });
+    if (Object.entries(patch).some(([k, v]) => params.get(k) !== v)) track("Fixtures Filter Changed", { filter: Object.keys(patch).join(",") });
   };
 
   useEffect(() => {

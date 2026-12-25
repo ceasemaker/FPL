@@ -13,7 +13,9 @@ export default defineConfig(({ mode }) => {
       alias: {
         // The Amplitude "unified" bundle (session replay, experiments) is no
         // longer installed. Anything still importing `track` from it gets our
-        // own small wrapper instead of a broken build.
+        // own small wrapper instead of a broken build. Here for branches that
+        // were in flight when the package was removed; delete this and the
+        // matching "paths" line in tsconfig.json once those have merged.
         "@amplitude/unified": fileURLToPath(new URL("./src/lib/analytics.ts", import.meta.url)),
       },
     },

@@ -30,10 +30,12 @@ function words(key: string): string[] {
   return key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 }
 
-export function isBlockedKey(key: string): boolean {
+// `value` matters for the count/size exemption: it only holds for a number, so
+// `{ team_name_size: "Salah Bros" }` is still dropped.
+export function isBlockedKey(key: string, value?: unknown): boolean {
   const parts = words(key);
   if (!parts.length) return true;
-  if (SAFE_ENDINGS.has(parts[parts.length - 1])) return false;
+  if (SAFE_ENDINGS.has(parts[parts.length - 1]) && typeof value === "number") return false;
   return parts.some((part) => BLOCKED_WORDS.has(part));
 }
 
@@ -41,7 +43,7 @@ export function scrubProps(props?: EventProps): CleanProps | undefined {
   if (!props) return undefined;
   const clean: CleanProps = {};
   for (const [key, value] of Object.entries(props)) {
-    if (isBlockedKey(key)) continue;
+    if (isBlockedKey(key, value)) continue;
     if (typeof value === "boolean") clean[key] = value;
     else if (typeof value === "number") { if (Number.isFinite(value)) clean[key] = value; }
     else if (typeof value === "string") { if (value.length <= MAX_TEXT && !value.includes("@")) clean[key] = value; }
@@ -57,17 +59,21 @@ export function createEventQueue(limit = 100, now: () => number = Date.now) {
   let send: Send | null = null;
   let off = false;
   let waiting: Array<[string, CleanProps | undefined, number]> = [];
+  // Analytics must never break the page: a throw from the SDK stops here.
+  const safely = (sender: Send, name: string, props: CleanProps | undefined, time: number) => {
+    try { sender(name, props, time); } catch { /* the event is lost, the page carries on */ }
+  };
   return {
     track(name: string, props?: EventProps) {
       if (off) return;
       const clean = scrubProps(props);
-      if (send) send(name, clean, now());
+      if (send) safely(send, name, clean, now());
       else if (waiting.length < limit) waiting.push([name, clean, now()]);
     },
     attach(sender: Send) {
       if (off) return;
       send = sender;
-      for (const [name, props, time] of waiting) sender(name, props, time);
+      for (const [name, props, time] of waiting) safely(sender, name, props, time);
       waiting = [];
     },
     disable() {

@@ -318,7 +318,7 @@ export function DecisionDashboardPage() {
     }
     localStorage.setItem("fpl_manager_id", nextManagerId);
     localStorage.setItem("optimizer_manager_id", nextManagerId);
-    loadRequested.current = nextManagerId !== managerId; // only an explicit new load is counted
+    loadRequested.current = mode === "decisions" && nextManagerId !== managerId; // only an explicit new load is counted
     setManagerId(nextManagerId);
     const params = new URLSearchParams(searchParams);
     params.set("manager_id", nextManagerId);

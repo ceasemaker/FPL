@@ -35,7 +35,8 @@ test("properties that identify someone or hold typed text are dropped", () => {
 test("counts, sizes, booleans and short options are kept", () => {
   const props = { query_length: 5, player_count: 2, id_count: 4, league_count: 3, on: true, chip: "wildcard", risk_profile: "balanced", horizon: 3, from: "watchlist" };
   assert.deepEqual(scrubProps(props), props);
-  assert.equal(isBlockedKey("query_length"), false);
+  assert.equal(isBlockedKey("query_length", 5), false);
+  assert.deepEqual(scrubProps({ team_name_size: "Salah Bros", search_text_length: "haaland", query_length: "5" }), undefined, "the count exemption is for numbers only");
   assert.equal(isBlockedKey("query"), true);
   assert.equal(isBlockedKey("valid"), false, "'id' inside another word is not an id");
 });
@@ -64,6 +65,16 @@ test("events fired before the SDK loads are held, then sent in order with their 
   assert.equal(queue.pending(), 0);
   queue.track("Third", { on: true });
   assert.deepEqual(sent[2], ["Third", { on: true }, 5000]);
+});
+
+test("a sender that throws never breaks the caller, and later events still go out", () => {
+  const queue = createEventQueue();
+  const sent: string[] = [];
+  queue.track("Queued");
+  queue.attach((name) => { if (name !== "Fine") throw new Error("SDK blew up"); sent.push(name); });
+  assert.doesNotThrow(() => queue.track("Boom"));
+  queue.track("Fine");
+  assert.deepEqual(sent, ["Fine"]);
 });
 
 test("a switched-off queue sends nothing, even if a sender turns up later", () => {
