@@ -22,12 +22,15 @@ WINDOW = timedelta(days=14)
 GAMES = 5       # league games an estimate looks back over
 MIN_GAMES = 3   # fewer than this (new season) and no estimate is made
 POSITIONS = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}
-ORDER = {"GK": 0, "DEF": 1, "MID": 2, "FWD": 3}
+# Fewest and most players a line can hold in the estimate (FPL's own formation limits).
+SHAPE = {1: (1, 1), 2: (3, 5), 3: (2, 5), 4: (1, 3)}
 
 
 def _unavailable(status: str | None, chance: int | None) -> bool:
     """Out, suspended, not in the squad or gone: the same reading as the site's availability chips."""
-    return status in ("i", "s", "n", "u") or (status == "d" and chance == 0)
+    if not status or status == "a":  # FPL says available: no flag, as in availability.ts
+        return False
+    return status in ("i", "s", "n", "u") or chance == 0
 
 
 def _squads(codes: list[str]) -> dict[str, list[dict]]:
@@ -71,11 +74,19 @@ def _likely_xi(club: str, match: PlMatch, squad: list[dict]) -> dict | None:
     pool = [a for a in squad if starts.get(str(a["code"])) and a["element_type"] in POSITIONS
             and not _unavailable(a["status"], a["chance_of_playing_next_round"])]
     pool.sort(key=lambda a: (-starts[str(a["code"])], a["web_name"]))
-    keepers = [a for a in pool if a["element_type"] == 1]
-    outfield = [a for a in pool if a["element_type"] != 1]
-    if not keepers or len(outfield) < 10:
+    # One keeper, then each line's minimum from its most regular starters, then the
+    # most regular of the rest up to each line's maximum: never a team without a forward.
+    eleven = [a for line, (low, _) in SHAPE.items() for a in [x for x in pool if x["element_type"] == line][:low]]
+    if len(eleven) < sum(low for low, _ in SHAPE.values()):
         return None
-    eleven = sorted([keepers[0], *outfield[:10]], key=lambda a: (a["element_type"], -starts[str(a["code"])], a["web_name"]))
+    for a in pool:
+        if len(eleven) == 11:
+            break
+        if a not in eleven and sum(1 for x in eleven if x["element_type"] == a["element_type"]) < SHAPE[a["element_type"]][1]:
+            eleven.append(a)
+    if len(eleven) < 11:
+        return None
+    eleven.sort(key=lambda a: (a["element_type"], -starts[str(a["code"])], a["web_name"]))
     return {
         "games": len(games),
         "players": [{"fplId": a["id"], "name": a["web_name"], "position": POSITIONS[a["element_type"]],

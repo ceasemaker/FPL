@@ -131,6 +131,22 @@ class MatchPreviewTests(TestCase):
             self.assertEqual((len(names), f"P{code}" in names, "P12" in names), (11, False, True), status)
             Athlete.objects.filter(code=code).update(status="a", chance_of_playing_next_round=None)
 
+    def test_likely_xi_keeps_a_shape_a_team_can_play(self):
+        # The four forwards (P10..P13) start once each, every defender and midfielder five times,
+        # with two more regular midfielders: by starts alone the ten outfield players have no forward.
+        self._player(self.villa, 20, 3)
+        self._player(self.villa, 21, 3)
+        for n in range(1, 6):
+            self._game(n, [1, 2, 3, 4, 5, 6, 7, 8, 9, 20, 21] if n > 1 else [1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 20])
+        players = self._get()["likelyXI"]["home"]["players"]
+        count = lambda pos: sum(1 for p in players if p["position"] == pos)
+        self.assertEqual((count("GK"), count("DEF"), count("MID"), count("FWD")), (1, 4, 5, 1))
+        self.assertEqual(players[-1]["name"], "P10")  # forwards level on starts: by name
+        # No forward available at all: no estimate rather than a team without one.
+        Athlete.objects.filter(code__in=[10, 11, 12, 13]).update(status="i")
+        cache.clear()
+        self.assertIsNone(self._get()["likelyXI"])
+
     def test_fpl_managers_are_not_team_news(self):
         self._player(self.villa, 900, 5, status="i", news="Not a player")
         self.assertEqual(self._get()["teamNews"]["home"]["players"], [])
