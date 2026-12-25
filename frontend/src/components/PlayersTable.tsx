@@ -13,6 +13,8 @@ interface PlayersTableProps {
     compareMode: boolean;
     onToggleSelection: (playerId: number) => void;
     defaultSort?: SortConfig;
+    /** Draw only the first rows of the sorted list; the page offers "Show more". */
+    limit?: number;
 }
 
 export type SortField =
@@ -71,7 +73,8 @@ export function PlayersTable({
     selectedPlayers,
     compareMode,
     onToggleSelection,
-    defaultSort = { field: "total_points", direction: "desc" }
+    defaultSort = { field: "total_points", direction: "desc" },
+    limit
 }: PlayersTableProps) {
     const [sortConfig, setSortConfig] = useState<SortConfig>(defaultSort);
     const prices = usePriceChanges();
@@ -166,9 +169,17 @@ export function PlayersTable({
         return 0;
     });
 
-    const SortIcon = ({ field }: { field: SortField }) => {
-        if (sortConfig.field !== field) return <span className="sort-icon">↕</span>;
-        return <span className="sort-icon">{sortConfig.direction === "asc" ? "↑" : "↓"}</span>;
+    // A sortable column heading: a real button (keyboard and screen readers),
+    // with the current order announced through aria-sort.
+    const sortTh = (field: SortField, label: string, className?: string, title?: string) => {
+        const active = sortConfig.field === field;
+        return (
+            <th scope="col" className={className} aria-sort={active ? (sortConfig.direction === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" className="pt-sort" title={title} onClick={() => handleSort(field)}>
+                    {label} <span className="sort-icon" aria-hidden="true">{active ? (sortConfig.direction === "asc" ? "↑" : "↓") : "↕"}</span>
+                </button>
+            </th>
+        );
     };
 
     return (
@@ -177,36 +188,26 @@ export function PlayersTable({
                 <thead>
                     <tr>
                         {compareMode && <th className="th-checkbox"></th>}
-                        <th className="text" onClick={() => handleSort("web_name")}>Name <SortIcon field="web_name" /></th>
-                        <th className="text" onClick={() => handleSort("team")}>Team <SortIcon field="team" /></th>
-                        <th className="text" onClick={() => handleSort("element_type")}>Pos <SortIcon field="element_type" /></th>
-                        <th onClick={() => handleSort("now_cost")}>Cost <SortIcon field="now_cost" /></th>
-                        <th
-                            onClick={() => handleSort("price_change")}
-                            title="FPL's own tracker: how far each player is towards the next price change, shown when FPL rates a rise or drop likely."
-                        >
-                            Price change <SortIcon field="price_change" />
-                        </th>
-                        <th onClick={() => handleSort("selected_by_percent")}>Owned <SortIcon field="selected_by_percent" /></th>
-                        <th onClick={() => handleSort("total_points")}>Pts <SortIcon field="total_points" /></th>
-                        <th onClick={() => handleSort("form")}>Form <SortIcon field="form" /></th>
-                        <th onClick={() => handleSort("avg_fdr")}>FDR <SortIcon field="avg_fdr" /></th>
-                        <th onClick={() => handleSort("goals_scored")}>G <SortIcon field="goals_scored" /></th>
-                        <th onClick={() => handleSort("assists")}>A <SortIcon field="assists" /></th>
-                        <th onClick={() => handleSort("expected_goals")}>xG <SortIcon field="expected_goals" /></th>
-                        <th onClick={() => handleSort("expected_assists")}>xA <SortIcon field="expected_assists" /></th>
-                        <th onClick={() => handleSort("clean_sheets")}>CS <SortIcon field="clean_sheets" /></th>
-                        <th
-                            onClick={() => handleSort("expected_clean_sheets")}
-                            title="Estimated expected clean sheets: chance of keeping a clean sheet in each 60+ minute appearance, from expected goals conceded. FPL does not publish this."
-                        >
-                            xCS <SortIcon field="expected_clean_sheets" />
-                        </th>
-                        <th onClick={() => handleSort("best_value")}>Value <SortIcon field="best_value" /></th>
+                        {sortTh("web_name", "Name", "text")}
+                        {sortTh("team", "Team", "text")}
+                        {sortTh("element_type", "Pos", "text")}
+                        {sortTh("now_cost", "Cost")}
+                        {sortTh("price_change", "Price change", undefined, "FPL's own tracker: how far each player is towards the next price change, shown when FPL rates a rise or drop likely.")}
+                        {sortTh("selected_by_percent", "Owned")}
+                        {sortTh("total_points", "Pts")}
+                        {sortTh("form", "Form")}
+                        {sortTh("avg_fdr", "FDR")}
+                        {sortTh("goals_scored", "G")}
+                        {sortTh("assists", "A")}
+                        {sortTh("expected_goals", "xG")}
+                        {sortTh("expected_assists", "xA")}
+                        {sortTh("clean_sheets", "CS")}
+                        {sortTh("expected_clean_sheets", "xCS", undefined, "Estimated expected clean sheets: chance of keeping a clean sheet in each 60+ minute appearance, from expected goals conceded. FPL does not publish this.")}
+                        {sortTh("best_value", "Value")}
                     </tr>
                 </thead>
                 <tbody>
-                    {sortedPlayers.map((player) => {
+                    {(limit ? sortedPlayers.slice(0, limit) : sortedPlayers).map((player) => {
                         const isSelected = selectedPlayers.has(player.id);
                         const bestValue = calculateBestValue(player);
 
@@ -221,15 +222,24 @@ export function PlayersTable({
                                         <input
                                             type="checkbox"
                                             checked={isSelected}
+                                            aria-label={`Compare ${player.web_name}`}
                                             onChange={() => onToggleSelection(player.id)}
                                         />
                                     </td>
                                 )}
                                 <td className="td-name">
                                     <div className="player-cell">
-                                        {player.image_url && <img src={player.image_url} alt="" className="player-thumb" />}
+                                        {player.image_url && <img src={player.image_url} alt="" className="player-thumb" loading="lazy" decoding="async" width={32} height={32} />}
                                         <div className="pc-text">
-                                            <span className="pc-name">{player.web_name}</span>
+                                            {/* The keyboard way in; the whole row stays clickable for the mouse. */}
+                                            <button
+                                                type="button"
+                                                className="pc-name pc-name-btn"
+                                                aria-pressed={compareMode ? isSelected : undefined}
+                                                onClick={(e) => { e.stopPropagation(); onPlayerClick(player); }}
+                                            >
+                                                {player.web_name}
+                                            </button>
                                             <PlayerNotes player={player} />
                                         </div>
                                         <WatchStar id={player.id} name={player.web_name} size={14} />
