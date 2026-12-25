@@ -12,7 +12,7 @@ from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from .. import tasks
-from ..models import PipelineStepRun
+from ..models import Fixture, PipelineStepRun, Team
 from ..services import pipeline_health
 
 LOCMEM = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
@@ -162,6 +162,17 @@ class ScheduledTaskFailureTests(TestCase):
                 tasks.run_daily_pipeline()
 
 
+    def test_the_pre_deadline_refresh_raises_when_it_cannot_start_its_job(self):
+        soon = (datetime.now(dt_timezone.utc) + timedelta(hours=5)).isoformat()
+        client = mock.MagicMock()
+        client.__enter__.return_value.get_bootstrap_static.return_value = {"events": [{"id": 19, "deadline_time": soon}]}
+        env = {"RENDER_API_KEY": "test", "RENDER_SERVICE_ID": "srv-test"}
+        with mock.patch.dict("os.environ", env), mock.patch("etl.services.fpl_client.FPLClient", return_value=client), \
+                mock.patch("urllib.request.urlopen", side_effect=OSError("render is down")):
+            with self.assertRaises(tasks.JobFailed):
+                tasks.refresh_before_deadline()
+
+
 NOW = datetime(2026, 12, 25, 12, 0, tzinfo=dt_timezone.utc)
 
 
@@ -220,9 +231,12 @@ class DataHealthTests(TestCase):
 
     def test_every_expected_step_is_one_the_pipeline_or_a_job_can_stamp(self):
         # A typo here would be a step that can never go green.
+        home = Team.objects.create(id=1, code=3, name="Arsenal", short_name="ARS")
+        away = Team.objects.create(id=2, code=7, name="Aston Villa", short_name="AVL")
+        Fixture.objects.create(id=1, event=1, team_h=home, team_a=away,
+                               kickoff_time=datetime(2026, 8, 15, 14, tzinfo=dt_timezone.utc))
         with mock.patch.object(tasks, "run_manage", return_value=OK), \
                 mock.patch.object(tasks, "run_etl_script", return_value={"returncode": 0, "stdout": "", "stderr": ""}), \
-                mock.patch.object(tasks, "sync_season_sheets", return_value={"pl_sdp": OK}), \
                 mock.patch.dict("os.environ", {tasks.IN_JOB_ENV: "1", "SOFASPORT_ENABLED": "true",
                                                "SOFASCORE_ODDS_ENABLED": "true", "FORECAST_IN_WORKER": "true"}):
             pipeline_steps = set(pipeline_health.outcomes(tasks.JOBS["run_daily_pipeline"]()))
@@ -246,6 +260,18 @@ class SwallowedExceptionViewTests(TestCase):
         self.assertEqual(response.json(), {"error": "Something went wrong on our side. Please try again."})
         self.assertNotIn("sofasport_player_radar", response.content.decode())
         self.assertIn(secret, logs.output[0], "the traceback goes to the log (and to Sentry when it is on)")
+
+
+    def test_a_failed_fpl_request_does_not_leak_its_text(self):
+        import requests
+
+        detail = "HTTPSConnectionPool(host='fantasy.premierleague.com'): Max retries exceeded via proxy 10.0.0.9"
+        with mock.patch("etl.fpl_proxy_views.requests.get", side_effect=requests.ConnectionError(detail)), \
+                self.assertLogs("etl.fpl_proxy_views", level=logging.WARNING) as logs:
+            response = self.client.get("/api/fpl/fixtures/")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json(), {"error": "Could not reach the FPL API. Please try again."})
+        self.assertIn("10.0.0.9", logs.output[0])
 
 
 class SentryTests(SimpleTestCase):

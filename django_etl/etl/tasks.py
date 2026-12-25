@@ -735,7 +735,10 @@ def refresh_before_deadline():
         return {"status": "skipped", "reason": "already attempted this slot"}
     # Team news, the deadline snapshot, then the forecast and shadow picks.
     if offload_enabled():
-        return start_render_job("deadline_refresh", DEADLINE_COMMAND)
+        result = start_render_job("deadline_refresh", DEADLINE_COMMAND)
+        if result["status"] == "error":
+            raise JobFailed(f"deadline_refresh: {result['output']}")
+        return result
     if on_render_without_jobs():
         return NO_JOBS
     if not forecast_allowed():

@@ -2235,7 +2235,7 @@ def optimize_team(request):
         chips = solution["chips"]
         bank_by_gw = solution["bank"]
 
-    except Exception as e:
+    except Exception:
         return _server_error("optimise_team")
 
     # Build response: gameweeks array
@@ -2427,7 +2427,7 @@ def player_radar_attributes(request, player_id: int):
         
         return JsonResponse(data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("player_radar_attributes")
 
 
@@ -2513,7 +2513,7 @@ def player_season_stats(request, player_id: int):
         
         return JsonResponse(data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("player_season_stats")
 
 
@@ -2560,7 +2560,7 @@ def player_heatmap(request, player_id: int, gameweek: int):
         
         return JsonResponse(data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("player_heatmap")
 
 
@@ -2606,7 +2606,7 @@ def player_match_stats(request, player_id: int, gameweek: int):
         
         return JsonResponse(data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("player_match_stats")
 
 
@@ -2688,7 +2688,7 @@ def compare_players_radar(request):
         
         return JsonResponse(response_data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("compare_players_radar")
 
 
@@ -2805,7 +2805,7 @@ def top100_template(request):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("top100_template")
 
 
@@ -2932,7 +2932,7 @@ def best_value_players(request):
         cache.set(cache_key, result, CACHE_TIMEOUT_1H)
         return JsonResponse(result)
         
-    except Exception as e:
+    except Exception:
         return _server_error("best_value_players")
 
 
@@ -3025,7 +3025,7 @@ def top100_points_chart(request):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("top100_points_chart")
 
 
@@ -3099,7 +3099,7 @@ def top100_transfers(request):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("top100_transfers")
 
 
@@ -3185,7 +3185,7 @@ def top100_differentials(request):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("top100_differentials")
 
 
@@ -3341,7 +3341,7 @@ def player_recent_matches(request, player_id: int):
         cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
         return JsonResponse(response_data)
         
-    except Exception as e:
+    except Exception:
         return _server_error("player_recent_matches")
 
 

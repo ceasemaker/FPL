@@ -26,7 +26,11 @@ EXPECTED = {
     "populate_predictions": (DAILY, None),
     "sync_match_goals": (DAILY, None),
     "sync_match_details": (DAILY, None),
-    "sync_season_stats": (DAILY, None),
+    # The season sheets are watched one by one: the Champions League sheet can be
+    # missing for a season, and that must not hide whether the Premier League ones ran.
+    "sync_season_stats.pl_sdp": (DAILY, None),
+    "sync_season_stats.pl_classic": (DAILY, None),
+    "sync_season_stats.teams": (DAILY, None),
     "run_forecast": (DAILY, None),
     "backtest_price_forecast": (DAILY, None),
     "backtest_fixture_model": (DAILY, None),
