@@ -8,7 +8,7 @@ from unittest.mock import patch
 from django.core.cache import cache
 from django.test import TestCase
 
-from ..models import Athlete, Team
+from ..models import Athlete, AthleteStat, Team
 from ..services.availability import availability_version
 from ..services.etl_runner import _sync_athletes
 from ..services.price_changes import refresh_price_changes
@@ -65,10 +65,41 @@ class AvailabilityRefreshTests(TestCase):
         self.assertEqual((rice.status, rice.news, rice.chance_of_playing_next_round), ("a", "", None))
 
     def test_price_and_ownership_follow_the_feed(self):
-        refresh_price_changes(client_for(with_element(2, now_cost=81, selected_by_percent="21.4")))
+        refresh_price_changes(client_for(with_element(2, now_cost=81, cost_change_event=1, cost_change_start=1,
+                                                      selected_by_percent="20.1")))
 
         rice = Athlete.objects.get(id=2)
-        self.assertEqual((rice.now_cost, rice.selected_by_percent), (81, Decimal("21.40")))
+        self.assertEqual((rice.now_cost, rice.cost_change_event, rice.cost_change_start, rice.selected_by_percent),
+                         (81, 1, 1, Decimal("20.10")))
+
+    def test_small_ownership_drift_alone_does_not_write_the_row(self):
+        # Ownership moves a little for hundreds of players every pass; rewriting them
+        # all every 15 minutes would churn the small database.
+        self.assertEqual(refresh_price_changes(client_for(with_element(2, selected_by_percent="20.4")))["availabilityUpdated"], 0)
+        self.assertEqual(Athlete.objects.get(id=2).selected_by_percent, Decimal("20.00"))
+
+        self.assertEqual(refresh_price_changes(client_for(with_element(2, selected_by_percent="20.5")))["availabilityUpdated"], 1)
+        self.assertEqual(Athlete.objects.get(id=2).selected_by_percent, Decimal("20.50"))
+
+    def test_a_lost_version_key_starts_a_new_version(self):
+        first = availability_version()
+        cache.delete("availability:version")  # what Redis does when it evicts the key
+
+        self.assertNotIn(availability_version(), (0, None))
+        self.assertEqual(availability_version(), availability_version(), "stable between changes")
+        self.assertGreaterEqual(availability_version(), first)
+
+    def test_best_value_list_drops_a_player_ruled_out_after_the_pass(self):
+        AthleteStat.objects.create(athlete_id=1, game_week=5, minutes=90, total_points=8)
+
+        def ids():
+            return [p["athlete_id"] for p in self.client.get("/api/top100/best-value/").json()["midfielders"]]
+
+        self.assertIn(1, ids())  # now cached
+
+        refresh_price_changes(client_for(with_element(1, status="i", news="Knee injury - Expected back 01 Feb")))
+
+        self.assertNotIn(1, ids())
 
     def test_unchanged_rows_are_not_written(self):
         with patch.object(Athlete.objects, "bulk_update", wraps=Athlete.objects.bulk_update) as write:
@@ -117,8 +148,8 @@ class AvailabilityRefreshTests(TestCase):
     def test_ownership_drift_alone_does_not_rebuild_cached_pages(self):
         before = availability_version()
 
-        result = refresh_price_changes(client_for(with_element(2, selected_by_percent="20.1")))
+        result = refresh_price_changes(client_for(with_element(2, selected_by_percent="20.9")))
 
         self.assertEqual((result["availabilityUpdated"], availability_version()), (1, before))
-        refresh_price_changes(client_for(with_element(2, selected_by_percent="20.1", now_cost=81)))
+        refresh_price_changes(client_for(with_element(2, selected_by_percent="20.9", now_cost=81)))
         self.assertNotEqual(availability_version(), before, "a price change does")

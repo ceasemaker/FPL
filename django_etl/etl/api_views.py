@@ -1811,9 +1811,8 @@ def dream_team(request):
         }
     }
     
-    # One hour, not 24: the key changes with team news (above), and copies left
-    # under an old key should not sit in the small shared Redis for a day.
-    cache.set(cache_key, response_data, CACHE_TIMEOUT_1H)
+    # Cache for 24 hours (data refreshes daily at 3 AM)
+    cache.set(cache_key, response_data, CACHE_TIMEOUT_24H)
     
     return JsonResponse(response_data)
 
@@ -2841,7 +2840,7 @@ def best_value_players(request):
     """
     from django.db.models import Sum
     
-    cache_key = "best_value_players"
+    cache_key = f"best_value_players:a{availability_version()}"
     cached = cache.get(cache_key)
     if cached:
         return JsonResponse(cached)

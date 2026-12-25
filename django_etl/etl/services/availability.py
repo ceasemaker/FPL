@@ -13,6 +13,7 @@ here calls ``cache.clear()``: the cache shares its Redis with the Celery queue.
 from __future__ import annotations
 
 import time
+from decimal import Decimal
 
 from django.core.cache import cache
 
@@ -30,28 +31,42 @@ _CONVERTERS = {
     "chance_of_playing_this_round": lambda v: v,
     "chance_of_playing_next_round": lambda v: v,
     "now_cost": lambda v: v,
+    # The price deltas travel with the price: Home's risers and fallers and the
+    # price predictor read them next to now_cost.
+    "cost_change_event": lambda v: v,
+    "cost_change_event_fall": lambda v: v,
+    "cost_change_start": lambda v: v,
+    "cost_change_start_fall": lambda v: v,
     "selected_by_percent": _to_decimal,
 }
 AVAILABILITY_FIELDS = list(_CONVERTERS)
-# Ownership drifts for hundreds of players on every pass; on its own it is not
-# worth rebuilding every cached page for, so it does not move the version.
+# NOT NULL columns: a null from FPL is skipped rather than stored.
+_REQUIRED = {"now_cost", "cost_change_event", "cost_change_event_fall", "cost_change_start", "cost_change_start_fall"}
+# Ownership drifts by a tenth of a point for hundreds of players on every pass.
+# On its own it neither rebuilds cached pages nor writes the row until it has
+# moved this far (percentage points); the daily run stores the exact figure.
 _QUIET_FIELDS = {"selected_by_percent"}
+OWNERSHIP_STEP = Decimal("0.5")
 
 
 def availability_fields(element: dict) -> dict:
     """The availability columns for one bootstrap element.
 
     Only keys FPL actually sent are returned: a missing key must never blank a
-    flag the daily run stored. A null price is skipped too (the column is NOT NULL).
+    flag the daily run stored. A null for a NOT NULL column is skipped too.
     """
     out = {name: convert(element[name]) for name, convert in _CONVERTERS.items() if name in element}
-    if out.get("now_cost", 0) is None:
-        del out["now_cost"]
-    return out
+    return {name: value for name, value in out.items() if value is not None or name not in _REQUIRED}
 
 
 def changed_fields(athlete, new: dict) -> list[str]:
-    return [name for name, value in new.items() if getattr(athlete, name) != value]
+    """The columns worth writing for this player; empty when the row can be left alone."""
+    moved = [name for name, value in new.items() if getattr(athlete, name) != value]
+    if moved == ["selected_by_percent"]:
+        old, value = athlete.selected_by_percent, new["selected_by_percent"]
+        if old is not None and value is not None and abs(value - old) < OWNERSHIP_STEP:
+            return []
+    return moved
 
 
 def is_newsworthy(names) -> bool:
@@ -61,14 +76,19 @@ def is_newsworthy(names) -> bool:
 
 def availability_version() -> int:
     """Part of the cache key of every cached page that shows a flag or price."""
-    return cache.get(VERSION_KEY) or 0
+    version = cache.get(VERSION_KEY)
+    if version is None:
+        # Never set, or dropped by Redis: start a new version rather than fall
+        # back to a fixed number that pages cached earlier may still be under.
+        cache.add(VERSION_KEY, int(time.time() * 1000), None)
+        version = cache.get(VERSION_KEY) or 0
+    return version
 
 
 def mark_availability_changed() -> None:
     """Make cached pages that show flags rebuild on their next request.
 
-    A timestamp rather than a counter: if Redis ever drops the key, a counter
-    would restart and could match pages cached under an old number.
+    A timestamp rather than a counter, so a version is never used twice.
     """
     cache.set(VERSION_KEY, int(time.time() * 1000), None)
     cache.delete(LANDING_CACHE_KEY)

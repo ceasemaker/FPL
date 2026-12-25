@@ -27,6 +27,7 @@ from datetime import timedelta
 from ..models import (
     Athlete, Fixture, ForecastPrediction, GameweekSummary, MatchLineupPlayer, ModelEvaluation, PlannerSync, PlMatch, Team,
 )
+from .availability import availability_version
 from .fpl_client import FPLClient
 from .match_goals import COMPETITIONS
 
@@ -110,7 +111,7 @@ def team_fixtures(next_gw: int, deadlines: dict) -> dict[str, dict[int, dict]]:
 
 
 def player_list() -> list[dict]:
-    key = "planner:players:v1"
+    key = f"planner:players:v1:a{availability_version()}"
     cached = cache.get(key)
     if cached:
         return cached
