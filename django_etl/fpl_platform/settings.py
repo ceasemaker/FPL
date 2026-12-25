@@ -11,9 +11,68 @@ def env_bool(name: str, default: bool = False) -> bool:
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv("SECRET_KEY", os.getenv("DJANGO_SECRET_KEY", "insecure-default-secret-key-change-me"))
 DEBUG = env_bool("DEBUG", default=env_bool("DJANGO_DEBUG", default=False))
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", os.getenv("DJANGO_ALLOWED_HOSTS", "*")).split(",")
+
+# manage.py commands (migrate, collectstatic, test) as opposed to the processes
+# that serve traffic or run jobs (gunicorn, celery).
+_IS_MANAGE_PY = os.path.basename(sys.argv[0]) in {"manage.py", "django-admin"}
+
+SECRET_KEY = os.getenv("SECRET_KEY") or os.getenv("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "insecure-local-dev-key-debug-only"
+    elif _IS_MANAGE_PY:
+        # The build runs migrate and collectstatic, which never sign anything a
+        # visitor sees. A random key that dies with the process lets them (and
+        # the tests) run without a known, guessable key ever being in use.
+        import secrets
+
+        SECRET_KEY = secrets.token_urlsafe(50)
+        print(
+            "WARNING: SECRET_KEY is not set; using a throwaway key for this command only.",
+            file=sys.stderr,
+        )
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            "SECRET_KEY is not set. Set the SECRET_KEY environment variable "
+            "(or DJANGO_SECRET_KEY) before starting the server or Celery. "
+            "For local development set DEBUG=true instead."
+        )
+
+_allowed_hosts = os.getenv("ALLOWED_HOSTS") or os.getenv("DJANGO_ALLOWED_HOSTS")
+if _allowed_hosts:
+    ALLOWED_HOSTS = _allowed_hosts.split(",")
+elif DEBUG:
+    ALLOWED_HOSTS = ["*"]
+else:
+    # Never fall back to "any host" in production: use the known addresses.
+    ALLOWED_HOSTS = [
+        "aerofpl.net",
+        "www.aerofpl.net",
+        "api.aerofpl.net",
+        ".onrender.com",
+        "localhost",
+        "127.0.0.1",
+        "[::1]",
+    ]
+
+if not DEBUG:
+    # Render's proxy (behind Cloudflare) terminates HTTPS and tells us so with
+    # this header. Without it Django thinks every request is plain HTTP and
+    # never sends the HSTS header.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # One week, this host only, no preload: easy to back out. Raise it once it
+    # has been live without trouble.
+    SECURE_HSTS_SECONDS = 7 * 24 * 60 * 60
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # SECURE_SSL_REDIRECT stays off on purpose: Render already forces HTTPS, and
+    # its health check calls /api/landing/ over plain HTTP inside the network,
+    # so a redirect here would fail the health check.
 
 # The homepage captain pick comes from the points model, which has not been
 # validated against past gameweeks. Keep it off until it has.
@@ -68,18 +127,16 @@ from typing import Any
 
 
 def _postgres_database() -> dict[str, Any]:
-    # Support Render's DATABASE_URL format
+    # Support Render's DATABASE_URL format. Nothing about the connection is
+    # printed: process logs are not a safe place for hosts or credentials.
     database_url = os.getenv("DATABASE_URL")
-    print(f"DEBUG: DATABASE_URL exists: {bool(database_url)}")
     if database_url:
-        print(f"DEBUG: DATABASE_URL value (masked): {database_url[:20]}...")
         # Parse DATABASE_URL (format: postgresql://user:password@host:port/dbname)
         try:
             from urllib.parse import urlparse
             result = urlparse(database_url)
-            print(f"DEBUG: Parsed scheme: {result.scheme}, hostname: {result.hostname}")
             if result.scheme in ['postgresql', 'postgres']:
-                config = {
+                return {
                     "ENGINE": "django.db.backends.postgresql",
                     "NAME": result.path[1:],  # Remove leading '/'
                     "USER": result.username,
@@ -87,15 +144,13 @@ def _postgres_database() -> dict[str, Any]:
                     "HOST": result.hostname,
                     "PORT": result.port or 5432,
                 }
-                print(f"DEBUG: Using parsed DATABASE_URL with host: {config['HOST']}")
-                return config
-        except Exception as e:
-            print(f"ERROR: Failed to parse DATABASE_URL: {e}")
-            # Fall through to individual env vars
-    
+        except Exception:
+            # Fall through to individual env vars. The error text can quote the
+            # URL, so it is not printed.
+            print("ERROR: DATABASE_URL could not be parsed; using POSTGRES_* variables", file=sys.stderr)
+
     # Fallback to individual environment variables
-    print("DEBUG: Using individual environment variables")
-    config = {
+    return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.getenv("POSTGRES_DB", "fpl_db"),
         "USER": os.getenv("POSTGRES_USER", "fpl_user"),
@@ -103,8 +158,6 @@ def _postgres_database() -> dict[str, Any]:
         "HOST": os.getenv("POSTGRES_HOST", "localhost"),
         "PORT": os.getenv("POSTGRES_PORT", "5432"),
     }
-    print(f"DEBUG: Fallback config host: {config['HOST']}")
-    return config
 
 
 def _sqlite_database() -> dict[str, Any]:
@@ -114,13 +167,9 @@ def _sqlite_database() -> dict[str, Any]:
     }
 
 
-print(f"DEBUG: Checking database config - DATABASE_URL: {bool(os.getenv('DATABASE_URL'))}, POSTGRES_HOST: {bool(os.getenv('POSTGRES_HOST'))}, USE_POSTGRES: {env_bool('USE_POSTGRES', default=False)}")
-
 if os.getenv("DATABASE_URL") or os.getenv("POSTGRES_HOST") or env_bool("USE_POSTGRES", default=False):
-    print("DEBUG: Using PostgreSQL")
     DATABASES = {"default": _postgres_database()}
 else:
-    print("DEBUG: Using SQLite")
     DATABASES = {"default": _sqlite_database()}
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -233,5 +282,7 @@ CELERY_WORKER_MAX_TASKS_PER_CHILD = 50
 
 # CORS Configuration
 CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:3000").split(",")
-CORS_ALLOW_CREDENTIALS = True
+# The site and its API share one origin and nothing sends cookies across
+# origins, so other sites are not allowed to make credentialed requests.
+CORS_ALLOW_CREDENTIALS = False
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
