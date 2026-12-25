@@ -61,6 +61,7 @@ from etl.api_views import (
     top100_transfers,
     top100_differentials,
 )
+from etl.health_views import data_health
 from etl.fpl_proxy_views import (
     proxy_manager_summary,
     proxy_manager_history,
@@ -75,6 +76,7 @@ from etl.fpl_proxy_views import (
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/landing/", landing_snapshot, name="landing-snapshot"),
+    path("api/health/data/", data_health, name="data-health"),
     path("api/fixtures/", fixtures_by_gameweek, name="fixtures-by-gameweek"),
     path("api/fixtures/ticker/", fixtures_ticker, name="fixtures-ticker"),
     path("api/price-predictor/", price_change_predictor, name="price-change-predictor"),
