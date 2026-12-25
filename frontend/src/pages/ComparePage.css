@@ -448,3 +448,110 @@
     font-size: var(--fs-caption);
   }
 }
+
+/* ------------------------------------------------------------ player picker */
+
+.compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.compare-picker {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.compare-picker-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.compare-picker-chosen .aero-button {
+  margin-left: auto;
+}
+
+.compare-picker-search {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--aero-line);
+  border-radius: var(--aero-radius-sm);
+  background: var(--aero-surface);
+  color: var(--aero-text);
+  font: inherit;
+}
+
+.compare-picker-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.compare-picker-results li + li {
+  border-top: 1px solid var(--aero-line);
+}
+
+.compare-picker-results button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--aero-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.compare-picker-results button:hover:not(:disabled) {
+  background: var(--aero-surface-raised);
+}
+
+.compare-picker-results button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.compare-picker-results button span {
+  grid-column: 1;
+  color: var(--aero-text-muted);
+  font-size: var(--fs-caption);
+}
+
+.compare-picker-results button i {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-style: normal;
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+  color: var(--aero-text-dim);
+}
+
+.compare-picker-results button[aria-pressed="true"] i {
+  color: var(--aero-lime-text);
+}
+
+.compare-picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--aero-surface-hover);
+  color: var(--aero-text);
+  font: inherit;
+  font-size: var(--fs-footnote);
+  font-weight: 600;
+  cursor: pointer;
+}
