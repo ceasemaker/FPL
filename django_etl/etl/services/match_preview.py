@@ -93,7 +93,8 @@ def build(match: PlMatch) -> dict:
     fewer than eleven available regular starters).
     """
     out = {"teamNews": None, "likelyXI": None}
-    if match.home_score is not None or match.kickoff is None or not timezone.now() <= match.kickoff <= timezone.now() + WINDOW:
+    # Kick-off still to come (so never a played match) and close enough for today's flags to matter.
+    if match.kickoff is None or not timezone.now() <= match.kickoff <= timezone.now() + WINDOW:
         return out
     sides = (("home", match.home_team_id), ("away", match.away_team_id))
     squads = _squads([club for _, club in sides])
