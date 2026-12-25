@@ -46,9 +46,10 @@ export function FeedLineups({ data, state, slotMap, timeline, title, note, clock
   data: MatchData; state: MinuteState; slotMap: Record<string, Slot>; timeline: Timeline; title: string; note: string; clock?: string;
 }) {
   const pitch = canDrawPitch(data);
+  const oneSide = squadSheets(data).some((s) => s.squad.length === 0);
   return (
     <>
-      <div className="mp-sec-title"><div><h2>{title}</h2><p>{note}{pitch ? "" : " The feed gives no formation positions, so the teams are listed rather than drawn."}</p></div></div>
+      <div className="mp-sec-title"><div><h2>{title}</h2><p>{note}{pitch ? "" : oneSide ? " Only one club's team is in so far, so the teams are listed rather than drawn." : " The feed gives no formation positions, so the teams are listed rather than drawn."}</p></div></div>
       {pitch ? (
         clock
           ? <div className="mp-at"><MatchPitch data={data} state={state} slotMap={slotMap} timeline={timeline} clock={clock} label="Who is on the pitch" /><NowPanel data={data} state={state} timeline={timeline} clock={clock} score={data.score} /></div>
