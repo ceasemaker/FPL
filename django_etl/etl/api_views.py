@@ -117,7 +117,7 @@ def _player_image(photo: str | None) -> str | None:
 
 
 def _price_change_predictor_cache_key(limit: int) -> str:
-    return f"price_predictor:limit={limit}:v2:a{availability_version()}"
+    return f"price_predictor:limit={limit}:v2"
 
 
 def _price_predictor_history_cache_key(

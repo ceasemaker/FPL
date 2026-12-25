@@ -10,7 +10,9 @@ Cached pages that show a flag put ``availability_version()`` in their cache key.
 request instead of serving the morning's news until their own timeout. Nothing
 here calls ``cache.clear()``: the cache shares its Redis with the Celery queue.
 
-Deliberately not versioned: the dream team (a finished gameweek's best eleven;
+Deliberately not versioned: the price predictor (heavy to build, warmed every
+30 minutes by its own task; a version change would throw the warm copy away),
+the dream team (a finished gameweek's best eleven;
 its prices are decoration and it is rebuilt daily) and the DEFCON and chart-lab
 tables (price only, 10 to 30 minute timeouts).
 """
